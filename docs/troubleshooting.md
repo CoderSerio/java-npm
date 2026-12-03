@@ -4,8 +4,8 @@ Start with `jpm --version`, `node --version`, and `jpm doctor --json` from the p
 
 | Symptom | What to check |
 | --- | --- |
-| `jpm: command not found` | Install `java-npm` globally, then check your npm global bin directory is on PATH. Restart/reconfigure your terminal if needed. |
-| npm cannot find `java-npm@alpha` | The first alpha may not be published yet. Check npm availability; use the source-build path in CONTRIBUTING meanwhile. |
+| `jpm: command not found` | Install `@seriohhhh/java-npm` globally, then check your npm global bin directory is on PATH. Restart/reconfigure your terminal if needed. |
+| npm cannot find `@seriohhhh/java-npm@alpha` | The first alpha may not be published yet. Check npm availability; use the source-build path in CONTRIBUTING meanwhile. |
 | Node 22 required | Select Node 22+ with your version manager. Check `node --version` in the same shell running jpm. |
 | No project manifest | Run project commands from the generated application's root, not the jpm source repository or a source subdirectory. |
 | JDK not found | Run `jpm jdk list`; select a complete JDK with both java and javac, or explicitly run `jpm jdk install <major>`. |

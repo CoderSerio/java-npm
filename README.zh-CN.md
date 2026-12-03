@@ -56,7 +56,7 @@ jpm dev
 
 `jpm jdk use 21` 仅在本地找不到可用的 Java 21 时下载 Temurin。如果只想安装、不改变当前选择，可以执行 `jpm jdk install 21` 或 `jpm jdk i 21`。创建工程不会安装工具或依赖。首次使用需要联网获取未缓存的资源。
 
-npm 包名是 **`java-npm`**，安装后的命令是 **`jpm`**。
+npm 包名是 **`@seriohhhh/java-npm`**，安装后的命令是 **`jpm`**。
 
 直接运行 `jpm` 打开交互欢迎菜单，或运行 `jpm create` 进入项目名称和 Java 版本向导。终端页眉显示 `; jpm`。`jpm doctor` 展示环境摘要、检查结果和修复提示。管道和 CI 保持纯文本输出，`NO_COLOR=1` 可关闭颜色。
 

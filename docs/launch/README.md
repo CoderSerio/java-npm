@@ -18,7 +18,7 @@ This directory contains **draft material for the first alpha**. Do not announce 
 - [English and Chinese announcement drafts](announcement.md)
 - [Short demo recording script](demo.md)
 - [Brand story and usage notes](brand.md)
-- [Release note draft](../releases/0.1.0-alpha.0.md)
+- [Release note draft](../releases/0.1.0-alpha.1.md)
 
 Lead with the workflow and a runnable example. Explain that npm distributes jpm, while Maven still resolves Java dependencies and builds the application. Avoid unsupported claims about speed, full npm compatibility, production readiness, offline installs, or replacing Maven.
 

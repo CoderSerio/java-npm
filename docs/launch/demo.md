@@ -12,4 +12,4 @@ Aim for a 45–60 second edited walkthrough, not a claim that first-time setup t
 
 Use a second terminal or browser for the HTTP response. Find the generated controller under `src/main/java`; change only the response string and wait for a successful restart. Do not show a successful response over a failed compile. If port 8080 is occupied, pass `-- -Dspring-boot.run.arguments=--server.port=8081` to `dev` and use that port consistently.
 
-End with the repository URL and `npm install --global java-npm@alpha` only after publication. Keep the alpha label and Node/platform requirements visible in the caption. Avoid personal directory names, credentials, private registry URLs, or unrelated terminal history.
+End with the repository URL and `npm install --global @seriohhhh/java-npm@alpha` only after publication. Keep the alpha label and Node/platform requirements visible in the caption. Avoid personal directory names, credentials, private registry URLs, or unrelated terminal history.

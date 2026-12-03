@@ -56,7 +56,7 @@ Open **<http://localhost:8080/>** to see the generated application's response. E
 
 `jpm jdk use 21` downloads Temurin only when no usable Java 21 is found locally. To install without changing your selection, use `jpm jdk install 21` or `jpm jdk i 21`. Project creation does not install tools or dependencies. Initial setup needs network access for uncached artifacts.
 
-The npm package is **`java-npm`**; the installed command is **`jpm`**.
+The npm package is **`@seriohhhh/java-npm`**; the installed command is **`jpm`**.
 
 Run `jpm` without arguments for an interactive welcome menu, or `jpm create` for the project-name and Java-version wizard. The terminal header reads `; jpm`. Run `jpm doctor` for an environment summary and actionable checks. Pipes and CI keep plain output, and `NO_COLOR=1` disables colors.
 

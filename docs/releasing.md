@@ -1,6 +1,6 @@
 # Publishing an alpha
 
-This is a maintainer procedure, not an automatic release workflow. The package is `java-npm`; the command is `jpm`. Alpha versions use the `alpha` dist-tag. Do not move `latest` to an alpha.
+This is a maintainer procedure, not an automatic release workflow. The package is `@seriohhhh/java-npm`; the command is `jpm`. Alpha versions use the `alpha` dist-tag. Do not move `latest` to an alpha.
 
 ## Prepare the release
 
@@ -55,7 +55,7 @@ tar -czf "$release_dir/jpm-$version-homebrew.tar.gz" -C "$release_dir" "jpm-$ver
 shasum -a 256 "$release_dir/jpm-$version-homebrew.tar.gz"
 ```
 
-Test the bundled CLI and confirm its dependencies are portable to the supported platforms. Attach that exact archive to the GitHub prerelease for the verified commit. Set the URL, version and SHA-256 in `Formula/jpm.rb` in `CoderSerio/homebrew-tap`. Verify `brew install coderserio/tap/jpm` and `brew test coderserio/tap/jpm` against the published archive. If npm ships later, use the same source tag.
+Test the bundled CLI and confirm its dependencies are portable to the supported platforms. Attach that exact archive to the GitHub prerelease for the verified commit. Set the URL, version and SHA-256 in `Formula/jpm.rb` in `CoderSerio/homebrew-tap`. Verify `brew install coderserio/tap/jpm` and `brew test coderserio/tap/jpm` against the published archive. Build npm and Homebrew artifacts for the same version from the same source tag.
 
 ## Authenticate and publish to npm
 
@@ -64,10 +64,10 @@ The maintainer signs in locally with npm. Do not paste tokens, passwords, or one
 ```sh
 npm login --registry=https://registry.npmjs.org/
 npm whoami --registry=https://registry.npmjs.org/
-npm view java-npm dist-tags --json --registry=https://registry.npmjs.org/
+npm view @seriohhhh/java-npm dist-tags --json --registry=https://registry.npmjs.org/
 ```
 
-Check the exact candidate version with `npm view java-npm@<version> version`. For a first publication, an explicit registry 404 means the package/version was not found at that moment; authentication, permission, or network errors are not proof that a name is available. Never overwrite or reuse a published version.
+Check the exact candidate version with `npm view @seriohhhh/java-npm@<version> version`. For a first publication, an explicit registry 404 means the package/version was not found at that moment; authentication, permission, or network errors are not proof that a name is available. Never overwrite or reuse a published version.
 
 Once publication is authorized, publish the exact archive that was inspected above:
 
@@ -80,10 +80,10 @@ Do not depend on package lifecycle hooks to validate an already-built tarball. R
 ## Verify distribution and document the result
 
 ```sh
-npm view java-npm@0.1.0-alpha.0 version dist.integrity dist.tarball --json --registry=https://registry.npmjs.org/
-npm view java-npm dist-tags --json --registry=https://registry.npmjs.org/
+npm view @seriohhhh/java-npm@0.1.0-alpha.1 version dist.integrity dist.tarball --json --registry=https://registry.npmjs.org/
+npm view @seriohhhh/java-npm dist-tags --json --registry=https://registry.npmjs.org/
 verify_dir=$(mktemp -d)
-npm install --prefix "$verify_dir" --cache "$verify_dir/cache" --omit=dev --ignore-scripts java-npm@0.1.0-alpha.0 --registry=https://registry.npmjs.org/
+npm install --prefix "$verify_dir" --cache "$verify_dir/cache" --omit=dev --ignore-scripts @seriohhhh/java-npm@0.1.0-alpha.1 --registry=https://registry.npmjs.org/
 "$verify_dir/node_modules/.bin/jpm" --version
 "$verify_dir/node_modules/.bin/jpm" --help
 ```
