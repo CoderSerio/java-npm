@@ -49,3 +49,9 @@ Keep the repository description, topics, documentation, issue forms, and default
 The repository may remain private during preparation. Publishing code, changing visibility, merging a PR, and publishing npm are distinct actions. A green build does not authorize an agent to perform those actions on a maintainer's behalf.
 
 Follow the [release guide](releasing.md) for packages and the [launch checklist](launch/README.md) before announcing availability.
+
+## Product site
+
+The English and Chinese homepages and guides live in `site/`. To preview them, run `python3 -m http.server --directory site` from the repository root and open <http://localhost:8000/>. Keep internal links relative so they also work under `/java-npm/` on GitHub Pages.
+
+Changes to `site/` on `main` trigger the **Deploy product site** workflow. It uploads the static files and deploys them to [GitHub Pages](https://coderserio.github.io/java-npm/). The repository's Pages publishing source is GitHub Actions. For the wordmark and its exports, see the [brand guide](launch/brand.md).

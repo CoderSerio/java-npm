@@ -15,9 +15,9 @@ test('release archive contains built modules and no source, tests, or compiler',
   t.after(() => rm(directory, { recursive: true, force: true }));
   const root = fileURLToPath(new URL('../', import.meta.url));
   const metadata = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-  await execute('npm', ['pack', '--offline', '--ignore-scripts', '--pack-destination', directory,
+  const { stdout } = await execute('npm', ['pack', '--json', '--offline', '--ignore-scripts', '--pack-destination', directory,
     '--cache', path.join(directory, 'cache')], { cwd: root, timeout: 30_000 });
-  const archive = path.join(directory, `java-npm-${metadata.version}.tgz`);
+  const archive = path.join(directory, JSON.parse(stdout)[0].filename);
   const entries = [];
   await tar.t({ file: archive, strict: true, onReadEntry: entry => entries.push(entry.path) });
   for (const required of ['package/package.json', 'package/bin/jpm.js', 'package/dist/cli.js', 'package/dist/config.js',
@@ -31,7 +31,7 @@ test('release archive contains built modules and no source, tests, or compiler',
   await mkdir(extracted);
   await tar.x({ file: archive, cwd: extracted, strict: true, preserveOwner: false });
   const manifest = JSON.parse(await readFile(path.join(extracted, 'package/package.json'), 'utf8'));
-  assert.equal(manifest.name, 'java-npm');
+  assert.equal(manifest.name, '@seriohhhh/java-npm');
   assert.equal(manifest.version, metadata.version);
   assert.deepEqual(manifest.bin, { jpm: 'bin/jpm.js' });
   assert.equal(manifest.private, undefined);

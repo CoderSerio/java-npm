@@ -1,8 +1,10 @@
 # Changelog
 
-Changes are recorded here before release. An entry under **Unreleased** is not evidence that a package has been published.
+## 0.1.0-alpha.1 (npm prerelease)
 
-## Unreleased — 0.1.0-alpha.0
+- Published the first npm alpha as `@seriohhhh/java-npm`. Install it with `npm install -g @seriohhhh/java-npm@alpha` to get the `jpm` command. [Release notes](docs/releases/0.1.0-alpha.1.md)
+
+## 0.1.0-alpha.0 (Homebrew prerelease)
 
 ### Added
 

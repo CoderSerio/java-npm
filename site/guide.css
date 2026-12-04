@@ -1,0 +1,34 @@
+.guide-layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(0, 44rem);
+  gap: clamp(2rem, 6vw, 7rem);
+  align-items: start;
+  padding-block: clamp(2.25rem, 6vw, 5.5rem);
+}
+.guide-index { position: sticky; top: 2rem; }
+.guide-index p { font-size: .9rem; font-weight: 650; margin: .25rem 0 1rem; }
+.guide-index ol, .guide-more ul { list-style: none; margin: 0; padding: 0; }
+.guide-index li + li, .guide-more li + li { margin-top: .6rem; }
+.guide-index a { color: var(--muted); font-size: .94rem; }
+.guide-page a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.guide-index a:hover, .guide-more a:hover { text-decoration: underline; }
+.guide-copy h1 { font: 600 clamp(2.5rem, 5.7vw, 4.8rem)/1.04 var(--sans); letter-spacing: -.062em; margin: 0 0 1.1rem; text-wrap: balance; }
+.guide-copy h2 { font: 580 clamp(1.55rem, 3.5vw, 2.25rem)/1.15 var(--sans); letter-spacing: -.045em; margin: 0 0 1rem; }
+.guide-copy p { font: 400 1.04rem/1.72 var(--sans); margin: 1rem 0; }
+.guide-copy .guide-intro { color: var(--muted); font-size: 1.2rem; }
+.guide-copy section { margin-top: 2.25rem; padding-top: 2rem; border-top: 1px solid var(--rule); scroll-margin-block: 2rem; }
+.guide-copy pre { overflow: auto; background: #11231c; color: #e4f9e4; padding: 1.2rem 1.35rem; border-radius: .5rem; margin: 1rem 0; }
+.guide-copy pre code { font: 400 .94rem/1.65 var(--mono); }
+.guide-copy p code { font: 500 .91em var(--mono); overflow-wrap: anywhere; }
+.guide-copy a { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+.guide-skip { position: absolute; left: 1rem; top: -10rem; z-index: 5; padding: .7rem; background: var(--paper); }
+.guide-skip:focus { top: .5rem; }
+:lang(zh-CN) .guide-copy h1, :lang(zh-CN) .guide-copy h2 { letter-spacing: -.045em; line-height: 1.2; }
+@media (max-width: 760px) {
+  .guide-layout { display: flex; flex-direction: column; gap: 2rem; }
+  .guide-copy { min-width: 0; max-width: 100%; }
+  .guide-index { position: static; }
+  .guide-index ol { display: flex; flex-wrap: wrap; gap: .55rem 1rem; }
+  .guide-index li + li { margin: 0; }
+  .guide-index a { text-decoration: underline; text-underline-offset: .2em; }
+}
