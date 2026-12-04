@@ -1,0 +1,33 @@
+package.json
+  s_37b9d008a9f9ee::t_177189e3b2595d 4
+src/validation.ts
+  s_37b9d008a9f9ee::t_a493bfab90390d 12-45
+src/jdk.ts
+  s_37b9d008a9f9ee::t_21bbcacfe2b13f 1,46,53,57
+src/create.ts
+  s_37b9d008a9f9ee::t_69c3d1dd21905d 22
+  s_37b9d008a9f9ee::t_9f5f58f0eac96f 33-45,47
+  s_37b9d008a9f9ee::t_10e52bac710f7f 1,175,181
+src/cli.ts
+  s_37b9d008a9f9ee::t_367a1c7023ca77 1,195,205
+src/config.ts
+  s_37b9d008a9f9ee::t_18487a7a796abf 1,8
+src/project.ts
+  s_37b9d008a9f9ee::t_0951fe647a6f79 1,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "54f8bcdb2bf1079443cd1fecf897d7f8765e2c34",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
