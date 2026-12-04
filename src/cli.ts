@@ -1,4 +1,4 @@
-import { errorCode, errorMessage, isRecord } from './validation.js';
+import { errorCode, errorMessage, isJavaMajor, isProjectName, isRecord } from './validation.js';
 import { parseArgs } from 'node:util';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { createProject } from './create.js';
@@ -192,8 +192,7 @@ async function create(args: string[]) {
   if (wizard) {
     banner(await cliVersion(), 'Create a Spring application', ['Spring MVC · Maven Wrapper', 'No tools or dependencies are installed during creation.']);
     if (!name) name = await question('Project name', 'my-app', value =>
-      /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(value) && value.length <= 80
-        ? undefined : 'Use lowercase letters, numbers, and single hyphens (for example my-app).');
+      isProjectName(value) ? undefined : 'Use lowercase letters, numbers, and single hyphens (for example my-app).');
     console.log(`  ${color('✓', 'blue')} Project name  ${cleanText(name)}`);
     if (!java) {
       const installed = [...new Set((await listJdks()).map(jdk => String(jdk.version)))].filter(version => Number(version) >= 17);
@@ -203,7 +202,7 @@ async function create(args: string[]) {
         { label: 'Choose another version', value: 'custom' },
       ]);
       if (java === 'custom') java = await question('Java major version', defaultJava, value =>
-        /^\d{2}$/.test(value) && Number(value) >= 17 ? undefined : 'Enter a Java major version from 17 to 99.');
+        isJavaMajor(value) ? undefined : 'Enter a Java major version from 17 to 99.');
       console.log(`  ${color('✓', 'blue')} Java target   ${java}`);
     }
   }

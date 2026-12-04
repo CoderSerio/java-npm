@@ -1,11 +1,11 @@
-import { errorCode } from './validation.js';
+import { errorCode, isJavaMajor } from './validation.js';
 import { randomUUID } from 'node:crypto';
 import { chmod, lstat, readFile, realpath, rename, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
 function javaVersion(value: unknown, source: string) {
-  if (!/^\d{2}$/.test(String(value)) || Number(value) < 17) {
+  if (!isJavaMajor(value)) {
     throw new Error(`${source}: java must be a major version from 17 to 99, such as java=21.`);
   }
   return String(value);

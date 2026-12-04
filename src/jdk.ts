@@ -1,4 +1,4 @@
-import { errorCode, isRecord } from './validation.js';
+import { errorCode, httpsBase, isJavaMajor, isRecord, secureFetch } from './validation.js';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
@@ -43,28 +43,18 @@ const execute = promisify(execFile);
 const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 
 export function majorVersion(version: unknown) {
-  if (!/^\d{2}$/.test(String(version)) || Number(version) < 17) {
+  if (!isJavaMajor(version)) {
     throw new Error('Java version must be a major version from 17 to 99, such as 21.');
   }
   return Number(version);
 }
 
 function adoptiumApi(options: JdkOptions) {
-  const base = options.apiBase ?? process.env.JPM_ADOPTIUM_API ?? 'https://api.adoptium.net';
-  const url = new URL(base);
-  if (url.protocol !== 'https:') throw new Error('JPM_ADOPTIUM_API must use https.');
-  if (url.username || url.password) throw new Error('JPM_ADOPTIUM_API must not contain credentials.');
-  if (/[?#\s]/.test(base)) throw new Error('JPM_ADOPTIUM_API must not contain a query string, fragment, or whitespace.');
-  return base.replace(/\/+$/, '');
+  return httpsBase(options.apiBase ?? process.env.JPM_ADOPTIUM_API ?? 'https://api.adoptium.net', 'JPM_ADOPTIUM_API');
 }
 
 function adoptiumDownload(options: JdkOptions) {
-  const base = options.downloadBase ?? process.env.JPM_ADOPTIUM_DOWNLOAD ?? 'https://github.com/adoptium';
-  const url = new URL(base);
-  if (url.protocol !== 'https:') throw new Error('JPM_ADOPTIUM_DOWNLOAD must use https.');
-  if (url.username || url.password) throw new Error('JPM_ADOPTIUM_DOWNLOAD must not contain credentials.');
-  if (/[?#\s]/.test(base)) throw new Error('JPM_ADOPTIUM_DOWNLOAD must not contain a query string, fragment, or whitespace.');
-  return base.replace(/\/+$/, '');
+  return httpsBase(options.downloadBase ?? process.env.JPM_ADOPTIUM_DOWNLOAD ?? 'https://github.com/adoptium', 'JPM_ADOPTIUM_DOWNLOAD');
 }
 
 function settings(options: JdkOptions) {
@@ -201,22 +191,6 @@ async function readResponse(response: Response, limit: number) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString('utf8');
-}
-
-async function secureFetch(request: typeof globalThis.fetch, input: string | URL, init: RequestInit = {}) {
-  let current = input;
-  for (let redirects = 0; redirects <= 5; redirects++) {
-    const response = await request(current, { ...init, redirect: 'manual' });
-    if (response.status < 300 || response.status >= 400) return response;
-    await response.body?.cancel();
-    const location = response.headers.get('location');
-    if (!location) throw new Error('Redirect without a Location header.');
-    const next = new URL(location, current);
-    if (next.protocol !== 'https:') throw new Error('Refusing to follow a redirect to a non-HTTPS URL.');
-    if (next.username || next.password) throw new Error('Refusing to follow a redirect to a URL with credentials.');
-    current = next;
-  }
-  throw new Error('Too many redirects.');
 }
 
 function downloadTarget(options: JdkOptions) {
