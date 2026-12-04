@@ -1,15 +1,15 @@
 # Demo recording script
 
-Aim for a 45–60 second edited walkthrough, not a claim that first-time setup takes under a minute. Use a new disposable directory, the published CLI, Node 22+, and JDK 21. Preflight network access, Maven cache, and the application port. If downloads are cut or sped up, label that edit.
+Aim for a 45–60 second edited walkthrough. Install the npm alpha with `npm install -g @seriohhhh/java-npm@alpha` and start in a new disposable directory. Use Node.js 22+ on macOS or Linux. Check network access, the Maven cache and the application port before recording. Label edits that shorten download time.
 
 | Segment | Action | Explanation |
 | --- | --- | --- |
 | 0–8 s | Show `jpm --version`, then `jpm create demo --java 21 -y` | A Spring MVC starting point from Initializr |
-| 8–18 s | `cd demo`; show `package.json` and `.jpmrc` | Java dependencies in JSON; project JDK choice |
+| 8–18 s | `cd demo`, then `jpm jdk use 21`. Show `package.json` and `.jpmrc` | Java dependencies in JSON and a JDK choice for this project |
 | 18–28 s | `jpm install`, then `jpm doctor` | Maven resolves dependencies; doctor checks the environment |
-| 28–45 s | `jpm dev`; open localhost:8080; edit the controller's response | Compilation and a DevTools restart update the response |
-| 45–60 s | Stop dev with Ctrl-C; `jpm build`; show the JAR | The result is a standard Java application |
+| 28–45 s | Start `jpm dev`. In another terminal run `curl http://localhost:8080/`, edit the controller and run curl again | The initial response is `{"message":"Hello from jpm!"}`. After compilation and a DevTools restart, the response shows your edit. |
+| 45–60 s | Stop dev with Ctrl-C, restore the original greeting, run `jpm build`, then show the JAR | The generated HTTP test checks the greeting while Maven packages the application |
 
 Use a second terminal or browser for the HTTP response. Find the generated controller under `src/main/java`; change only the response string and wait for a successful restart. Do not show a successful response over a failed compile. If port 8080 is occupied, pass `-- -Dspring-boot.run.arguments=--server.port=8081` to `dev` and use that port consistently.
 
-End with the repository URL and `npm install --global @seriohhhh/java-npm@alpha` only after publication. Keep the alpha label and Node/platform requirements visible in the caption. Avoid personal directory names, credentials, private registry URLs, or unrelated terminal history.
+End with the [product page](https://coderserio.github.io/java-npm/) and `npm install -g @seriohhhh/java-npm@alpha`. Keep the alpha label and Node/platform requirements visible in the caption. Use clean terminal paths and public registry URLs.

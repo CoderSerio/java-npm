@@ -1,6 +1,6 @@
 # Publishing an alpha
 
-This is a maintainer procedure, not an automatic release workflow. The package is `@seriohhhh/java-npm`; the command is `jpm`. Alpha versions use the `alpha` dist-tag. Do not move `latest` to an alpha.
+Maintainers publish `@seriohhhh/java-npm` manually. The package installs the `jpm` command. Publish prereleases with `--tag alpha`. The [first npm release](releases/0.1.0-alpha.1.md) also received the `latest` tag, so record the registry's actual tags before and after publishing.
 
 ## Prepare the release
 
@@ -88,7 +88,7 @@ npm install --prefix "$verify_dir" --cache "$verify_dir/cache" --omit=dev --igno
 "$verify_dir/node_modules/.bin/jpm" --help
 ```
 
-Replace the example version consistently for later releases. Verify that `alpha` points to that version and `latest` was not moved to it. Confirm a new installation from the registry, not just the local tarball. Record the registry integrity and tested source commit.
+Replace the example version consistently for later releases. Verify that `alpha` points to that version and compare `latest` with its pre-publish value. Record any unexpected tag change alongside the registry integrity and tested source commit. Verify the CLI from the new registry installation.
 
 With maintainer authorization, tag the released source commit as `v<version>` and publish a GitHub release marked **pre-release**, using the reviewed notes. Do not move an existing release tag. Update the changelog/status and then use the [launch kit](launch/README.md).
 

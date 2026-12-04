@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>jpm social card</title>
+<link rel="icon" type="image/png" href="../site/icon.png">
+<style>
+@font-face {font-family:Geist;src:url("../site/fonts/geist-latin.woff2");font-weight:400 700}
+@font-face {font-family:Instrument;src:url("../site/fonts/instrument-serif-italic-latin.woff2");font-style:italic}
+* {box-sizing:border-box}
+body {margin:0;color:#17251e;background:#fafbf7;font-family:Geist,sans-serif}
+main {width:1200px;height:630px;padding:45px 47px 47px 62px;display:grid;grid-template-columns:minmax(0,1fr) 389px;gap:35px}
+.copy {display:flex;flex-direction:column;align-items:flex-start}
+.copy img {width:126px;height:61px;object-fit:contain;object-position:left center}
+h1 {margin:78px 0 0;font-size:82px;font-weight:545;line-height:1.04;letter-spacing:-5.2px}
+h1 em {display:block;color:#206142;font:italic 94px/.95 Instrument,Georgia,serif;letter-spacing:-3.2px;white-space:nowrap}
+p {margin:26px 0 0;font:26px/1.4 Geist,sans-serif;color:#526057}
+.command {margin-top:auto;border-top:1px solid #b6c4b9;padding-top:18px;width:100%;font:22px/1.2 Menlo,monospace;letter-spacing:-.9px}
+.command span {color:#397052}
+figure {margin:0;border-radius:16px;background:#173629;overflow:hidden;position:relative;display:grid;place-items:center}
+figure::before {content:"";position:absolute;inset:0;opacity:.58;background:repeating-radial-gradient(ellipse 295px 360px at 50% 48%,transparent 0 23px,#38604b 23px 24px,transparent 24px 38px)}
+figure img {position:relative;width:272px;height:272px;padding:32px;object-fit:contain;border-radius:50%;background:#fafbf7}
+</style>
+</head>
+<body>
+<main>
+<div class="copy">
+<img src="../site/wordmark.png" alt="jpm">
+<h1>Spring Boot,<em>from your terminal.</em></h1>
+<p>An npm-style CLI for Java.</p>
+<div class="command"><span>$</span> npm install -g @seriohhhh/java-npm@alpha</div>
+</div>
+<figure aria-hidden="true"><img src="../assets/brand/jpm-icon.png" alt=""></figure>
+</main>
+</body>
+</html>

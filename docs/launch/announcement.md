@@ -1,6 +1,6 @@
 # Announcement drafts
 
-**Use only after the alpha is published, installed from npm, and the repository is publicly accessible.** Check the exact version and links before posting. These are drafts, not evidence of publication.
+Draft copy for the first npm alpha. [Release notes](../releases/0.1.0-alpha.1.md)
 
 ## 中文
 
@@ -12,17 +12,16 @@
 npm install --global @seriohhhh/java-npm@alpha
 jpm create my-app --java 21 -y
 cd my-app
+jpm jdk use 21
 jpm install
 jpm dev
 ```
 
-需要 Node 22+、macOS/Linux 和 JDK 21；没有合适 JDK 时，可以显式执行 `jpm jdk install 21`。初次创建和下载依赖需要联网。
+在 macOS 或 Linux 上安装 Node.js 22+ 后就可以开始。`jpm jdk use 21` 会优先使用本机已有的 JDK 21，缺少时下载 Temurin。首次创建和下载依赖需要联网。启动后，另开终端执行 `curl http://localhost:8080/` 就能看到 `{"message":"Hello from jpm!"}`。
 
 这一版聚焦新建的单模块 Spring MVC 项目，也提供 JDK 选择、依赖查看和 `doctor` 环境检查。Windows、Gradle、多模块以及任意现有 Maven 项目的导入还不在支持范围内。Alpha 阶段的命令和配置可能调整，欢迎带着具体场景来试用和反馈。
 
-- 源码与文档：[CoderSerio/java-npm](https://github.com/CoderSerio/java-npm)
-- npm：[java-npm](https://www.npmjs.com/package/@seriohhhh/java-npm)
-- 许可证：MIT
+[项目主页](https://coderserio.github.io/java-npm/) · [源码与文档](https://github.com/CoderSerio/java-npm) · [npm 包](https://www.npmjs.com/package/@seriohhhh/java-npm) · MIT 许可
 
 ## English
 
@@ -34,12 +33,13 @@ It brings familiar `create`, `add`, `dev`, `test`, and `build` commands to a Jav
 npm install --global @seriohhhh/java-npm@alpha
 jpm create my-app --java 21 -y
 cd my-app
+jpm jdk use 21
 jpm install
 jpm dev
 ```
 
-You'll need Node 22+, macOS/Linux, and JDK 21. If needed, explicitly install the JDK with `jpm jdk install 21`. Initial project creation and dependency downloads require network access.
+Start with Node.js 22+ on macOS or Linux. `jpm jdk use 21` reuses a local JDK 21 or downloads Temurin. The initial setup needs network access. In a second terminal, run `curl http://localhost:8080/` to see `{"message":"Hello from jpm!"}`.
 
 This alpha focuses on new single-module Spring MVC projects. It also includes JDK selection, dependency inspection, and a `doctor` command. Windows, Gradle, multi-module builds, and arbitrary existing Maven project imports are outside its current scope. Commands and configuration may change during alpha; concrete bug reports and workflow feedback are welcome.
 
-[Source and docs](https://github.com/CoderSerio/java-npm) · [npm package](https://www.npmjs.com/package/@seriohhhh/java-npm) · MIT licensed
+[Product page](https://coderserio.github.io/java-npm/) · [Source and docs](https://github.com/CoderSerio/java-npm) · [npm package](https://www.npmjs.com/package/@seriohhhh/java-npm) · MIT licensed

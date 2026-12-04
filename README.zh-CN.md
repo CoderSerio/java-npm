@@ -1,112 +1,89 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/jpm-readme-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/jpm-readme.png">
     <img src="assets/brand/jpm-readme.png" alt="jpm" width="264">
   </picture>
-</p>
+</h1>
 
-<p align="center"><strong>用熟悉的 npm 风格工作流开发 Java 和 Spring Boot。</strong></p>
-
-<p align="center">
-  <a href="https://github.com/CoderSerio/java-npm/actions/workflows/ci.yml"><img src="https://github.com/CoderSerio/java-npm/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/node-%E2%89%A522-004c34" alt="Node.js 22 或更新版本"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/status-alpha-27cd77" alt="Alpha"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-004c34" alt="MIT 许可"></a>
-</p>
+<p align="center"><strong>用 npm 风格的命令开发 Spring Boot 应用。</strong></p>
 
 <p align="center">
+  <a href="https://coderserio.github.io/java-npm/zh/">官网与演示</a> ·
   <a href="#快速开始">快速开始</a> ·
-  <a href="docs/README.md">文档</a> ·
-  <a href="CONTRIBUTING.md">参与贡献</a> ·
-  <a href="README.md">English</a>
+  <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md">命令参考</a> ·
+  <a href="https://github.com/CoderSerio/java-npm/blob/main/README.md">English</a>
 </p>
 
----
-
-**jpm** 把前端开发者熟悉的命令带到 Java：创建应用、添加依赖、启动开发、构建 JAR。Java 依赖写在 `package.json` 中，jpm 生成 POM，并通过项目的 Maven Wrapper 执行构建。
-
-Spring Initializr 提供初始工程，Maven 负责依赖解析和构建。最终应用在 JVM 上运行，无需 Node.js 运行环境。
-
-- **从可运行的应用开始。** 创建包含 HTTP 接口和测试的 Spring MVC 工程。
-- **清晰地声明依赖。** 在 JSON 中维护 Maven 坐标、同步 POM，并保护手工修改不被覆盖。
-- **保存后编译、重启。** `jpm dev` 监听 Java 和资源文件，编译改动，通过 Spring DevTools 重启应用。
-- **按项目选择 Java。** `jpm jdk use 21` 复用已安装的 JDK，缺少时自动下载，再将选择保存到 `.jpmrc`。用 `jpm doctor` 排查配置问题。
-
-> **Alpha 阶段：** 当前聚焦 macOS 和 Linux 上新建的单模块 Spring MVC 项目，命令与配置可能调整。
+如果你已经习惯了 `npm install` 和 `npm run dev`，上手 Java 项目也可以沿用这套习惯。用 jpm 把 Java 依赖写进 `package.json`，改好控制器后保存就能重启应用，交付时打成可执行的 JAR。jpm 通过项目自带的 Maven Wrapper 解析依赖、运行构建，打好的 JAR 在 JVM 上运行。
 
 ## 快速开始
 
-在 macOS 或 Linux 上准备 **Node.js 22+**。jpm 可以代为安装 **JDK 21**，无需另外安装 Maven。
-
 <!-- publication-status:start -->
-Homebrew 会自动安装所需的 Node 运行时。首个 npm 版本仍在准备中，也可以[从源码构建](CONTRIBUTING.md#development-setup)。
-<!-- publication-status:end -->
+
+在 macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/@seriohhhh/java-npm)。
 
 ```sh
-brew install coderserio/tap/jpm
-jpm create my-app --java 21 -y
-cd my-app
+npm install --global @seriohhhh/java-npm@alpha
+```
+
+习惯 Homebrew 的话，`brew install coderserio/tap/jpm` 会一起装好 Node。当前 [Homebrew 配方](https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb)提供 `0.1.0-alpha.0`，npm 提供 `0.1.0-alpha.1`。
+
+<!-- publication-status:end -->
+
+下面几行会创建并启动一个单模块 Spring MVC 应用，里面已经有一个控制器和对应的 HTTP 测试。
+
+```sh
+jpm create hello-jpm --java 21 -y
+cd hello-jpm
 jpm jdk use 21
 jpm install
 jpm dev
 ```
 
-打开 **<http://localhost:8080/>** 查看生成应用的响应。修改 Java Controller 并保存，即可观察开发模式下的自动重启。
+首次运行需要从 Spring Initializr 获取模板，并从 Maven 仓库下载依赖。`jpm jdk use 21` 会优先使用本机已有的 JDK 21，找不到时再下载 Temurin。
 
-`jpm jdk use 21` 仅在本地找不到可用的 Java 21 时下载 Temurin。如果只想安装、不改变当前选择，可以执行 `jpm jdk install 21` 或 `jpm jdk i 21`。创建工程不会安装工具或依赖。首次使用需要联网获取未缓存的资源。
+等 Spring Boot 启动后，另开一个终端访问首页。
 
-npm 包名是 **`@seriohhhh/java-npm`**，安装后的命令是 **`jpm`**。
+```console
+$ curl http://localhost:8080/
+{"message":"Hello from jpm!"}
+```
 
-直接运行 `jpm` 打开交互欢迎菜单，或运行 `jpm create` 进入项目名称和 Java 版本向导。终端页眉显示 `; jpm`。`jpm doctor` 展示环境摘要、检查结果和修复提示。管道和 CI 保持纯文本输出，`NO_COLOR=1` 可关闭颜色。
+试着改一下 `HelloController.java` 里的问候语并保存。编译成功后，Spring DevTools 会重启应用，再运行一次 curl 就能看到改动。如果保留新文案，记得同步修改 `JpmHelloTests.java` 中的预期响应。
 
-## 熟悉的开发循环
+## 从添加依赖到打包
+
+在项目目录下运行这几条命令。
 
 ```sh
 jpm add org.springframework.boot:spring-boot-starter-validation
-jpm test      # 运行应用测试
-jpm build     # 测试并打包可执行 JAR
+jpm test
+jpm build
 ```
 
-`jpm list` 查看直接依赖声明，`jpm tree` 查看解析后的依赖树，`jpm doctor` 检查环境。Maven 参数放在 `--` 后，例如 `jpm build -- -DskipTests`。
-
-[查看完整 CLI 用法 →](docs/cli.md)
-
-## 用 JSON 声明 Java 依赖
-
-通过 `jpm add` 添加依赖，或编辑工程 `package.json` 中的 `java.dependencies`：
+`jpm add` 会把依赖写入 `package.json` 的 `java.dependencies`，同步 `pom.xml`，再交给 Maven 解析。由 Spring Boot 管理版本的依赖，写一个空对象就够了。
 
 ```json
 {
   "java": {
     "dependencies": {
-      "org.springframework.boot:spring-boot-starter-validation": {},
-      "org.assertj:assertj-core": { "scope": "test" }
+      "org.springframework.boot:spring-boot-starter-validation": {}
     }
   }
 }
 ```
 
-以上是配置片段。空对象使用 Spring Boot 管理的依赖版本；其他依赖需要明确指定 Maven 版本。修改后运行 `jpm install`，同步 POM 并解析依赖。
+如果手动修改了 `package.json`，运行 `jpm install` 即可同步 POM。同步前，jpm 会检查生成的 POM 是否被手动改过。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
 
-npm 用于分发 CLI；`jpm install` 通过 **Maven 解析 Java 依赖**。每位开发者单独安装 jpm，生成工程不携带 CLI 归档。
+## 使用 alpha 版
 
-[阅读配置指南 →](docs/configuration.md)
+当前支持在 **macOS 和 Linux 上新建单模块 Spring MVC 项目**。已有 Maven 项目的导入、Gradle、多模块构建和 Windows 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
-## 文档
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 在终端里浏览命令 | 运行 `jpm` 打开交互菜单，或用 `jpm --help` 查看列表。 |
+| 查看项目选用的 JDK 和依赖树 | 运行 `jpm jdk` 和 `jpm tree`。[配置指南](https://github.com/CoderSerio/java-npm/blob/main/docs/configuration.md) |
+| 排查环境问题 | 运行 `jpm doctor`。[故障排查](https://github.com/CoderSerio/java-npm/blob/main/docs/troubleshooting.md) |
+| 报告问题或提交修复 | 欢迎用中文或英文交流。[反馈问题](https://github.com/CoderSerio/java-npm/issues) · [贡献指南](https://github.com/CoderSerio/java-npm/blob/main/CONTRIBUTING.md) · [安全问题报告](https://github.com/CoderSerio/java-npm/blob/main/SECURITY.md) |
 
-[命令参考](docs/cli.md) · [配置与 JDK 选择](docs/configuration.md) · [故障排查](docs/troubleshooting.md) · [架构](docs/architecture.md) · [路线图](docs/roadmap.md)
-
-Alpha 支持新建的单模块 Maven 项目。现有 POM 导入、Gradle、Windows、多模块、JSON 中的自定义 BOM/插件以及 Java 依赖锁定不在当前范围内。已测试的环境与限制见[验证记录](VALIDATION.md)。
-
-## 参与贡献
-
-欢迎提交缺陷复现、文档改进和范围明确的代码改动。请先阅读[贡献指南](CONTRIBUTING.md)，再使用 Issue 或 PR 模板。中英文均可。
-
-[行为准则](CODE_OF_CONDUCT.md) · [私密报告安全漏洞](SECURITY.md)
-
-## 许可证
-
-[MIT](LICENSE) © 2026 Carbon 与贡献者。
-
-jpm 是独立项目，与 Java、npm、Maven 和 Spring 项目无隶属关系。
+由 Carbon 与贡献者共同维护的独立开源项目。[MIT 许可证](https://github.com/CoderSerio/java-npm/blob/main/LICENSE)

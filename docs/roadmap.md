@@ -1,8 +1,8 @@
 # Scope and roadmap
 
-This is a direction for discussion, not a delivery schedule. Features become supported only when implemented, documented, and verified.
+The [first npm alpha](releases/0.1.0-alpha.1.md) is available for feedback on the workflow below.
 
-## Available in the alpha candidate
+## Available in the alpha
 
 - New single-module Spring MVC projects through Initializr.
 - JSON-managed Maven dependencies and POM synchronization.
@@ -12,7 +12,7 @@ This is a direction for discussion, not a delivery schedule. Features become sup
 
 ## Next priorities
 
-1. Publish and validate the first alpha on a fresh machine.
+1. Exercise first-time project setup on fresh macOS and Linux machines, including JDK and Maven downloads.
 2. Gather feedback on installation, failure messages, and the create-to-dev workflow.
 3. Stabilize the supported configuration and document any migrations between alpha releases.
 4. Improve reproducibility and CI coverage where real user reports reveal gaps.

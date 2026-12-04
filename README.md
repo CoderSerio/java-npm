@@ -1,112 +1,89 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/jpm-readme-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/jpm-readme.png">
     <img src="assets/brand/jpm-readme.png" alt="jpm" width="264">
   </picture>
-</p>
+</h1>
 
-<p align="center"><strong>An npm-style workflow for Java and Spring Boot.</strong></p>
-
-<p align="center">
-  <a href="https://github.com/CoderSerio/java-npm/actions/workflows/ci.yml"><img src="https://github.com/CoderSerio/java-npm/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/node-%E2%89%A522-004c34" alt="Node.js 22 or newer"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/status-alpha-27cd77" alt="Alpha"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-004c34" alt="MIT license"></a>
-</p>
+<p align="center"><strong>An npm-style CLI for Spring Boot.</strong></p>
 
 <p align="center">
+  <a href="https://coderserio.github.io/java-npm/">Website &amp; demo</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="docs/README.md">Documentation</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="README.zh-CN.md">简体中文</a>
+  <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md">CLI reference</a> ·
+  <a href="https://github.com/CoderSerio/java-npm/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 
----
-
-**jpm** brings familiar frontend commands to Java: create an application, add a dependency, start development, and build a JAR. Java dependencies live in `package.json`; jpm generates the POM and runs Maven through the project's Wrapper.
-
-Spring Initializr provides the starting project. Maven handles dependency resolution and builds. Your application runs on the JVM, with no Node.js runtime dependency.
-
-- **Start with a working application.** Generate a Spring MVC project with an HTTP endpoint and tests.
-- **Keep dependencies readable.** Declare Maven coordinates in JSON and synchronize the POM, with protection against overwriting manual edits.
-- **Edit, compile, restart.** `jpm dev` watches Java and resource files, recompiles changes, and restarts the application through Spring DevTools.
-- **Choose Java per project.** `jpm jdk use 21` reuses an installed JDK or downloads one if needed, then saves the choice in `.jpmrc`. Use `jpm doctor` to diagnose configuration problems.
-
-> **Alpha:** currently focused on new, single-module Spring MVC projects on macOS and Linux. Commands and configuration may change.
+If you already reach for `npm install` and `npm run dev`, jpm gives you a familiar way to start a Java project. Declare Java dependencies in `package.json`, save a controller to restart the app, and build an executable JAR. Maven resolves and builds through the project's Wrapper. The JAR runs on the JVM.
 
 ## Quick start
 
-Use **Node.js 22+** on macOS or Linux. jpm can install **JDK 21** for you; a separate Maven installation is not required.
-
 <!-- publication-status:start -->
-Homebrew installs the required Node runtime. The first npm registry release is still pending. You can also [build from source](CONTRIBUTING.md#development-setup).
-<!-- publication-status:end -->
+
+Install the [npm alpha](https://www.npmjs.com/package/@seriohhhh/java-npm) on macOS or Linux with Node.js 22 or later.
 
 ```sh
-brew install coderserio/tap/jpm
-jpm create my-app --java 21 -y
-cd my-app
+npm install --global @seriohhhh/java-npm@alpha
+```
+
+Prefer Homebrew? `brew install coderserio/tap/jpm` includes Node. The [tap](https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb) currently ships `0.1.0-alpha.0` and npm ships `0.1.0-alpha.1`.
+
+<!-- publication-status:end -->
+
+Create a single-module Spring MVC app with a working controller and an HTTP test.
+
+```sh
+jpm create hello-jpm --java 21 -y
+cd hello-jpm
 jpm jdk use 21
 jpm install
 jpm dev
 ```
 
-Open **<http://localhost:8080/>** to see the generated application's response. Edit its Java controller and save to see the development restart.
+The first run fetches a template from Spring Initializr and dependencies from Maven repositories. `jpm jdk use 21` reuses a local JDK 21 or downloads Temurin when needed.
 
-`jpm jdk use 21` downloads Temurin only when no usable Java 21 is found locally. To install without changing your selection, use `jpm jdk install 21` or `jpm jdk i 21`. Project creation does not install tools or dependencies. Initial setup needs network access for uncached artifacts.
+Once Spring Boot starts, try the endpoint in a second terminal.
 
-The npm package is **`@seriohhhh/java-npm`**; the installed command is **`jpm`**.
+```console
+$ curl http://localhost:8080/
+{"message":"Hello from jpm!"}
+```
 
-Run `jpm` without arguments for an interactive welcome menu, or `jpm create` for the project-name and Java-version wizard. The terminal header reads `; jpm`. Run `jpm doctor` for an environment summary and actionable checks. Pipes and CI keep plain output, and `NO_COLOR=1` disables colors.
+Change the greeting in `HelloController.java` and save. Spring DevTools restarts the app after compilation. Run the same curl command to see your edit. The generated `JpmHelloTests.java` checks the greeting, so update its expectation if you keep the change.
 
-## A familiar development loop
+## From a dependency to a JAR
+
+Run these commands from the project directory.
 
 ```sh
 jpm add org.springframework.boot:spring-boot-starter-validation
-jpm test      # Run the application's tests
-jpm build     # Test and package an executable JAR
+jpm test
+jpm build
 ```
 
-Use `jpm list` for direct declarations, `jpm tree` for resolved dependencies, and `jpm doctor` for environment checks. Pass Maven arguments after `--`, for example `jpm build -- -DskipTests`.
-
-[Explore the CLI →](docs/cli.md)
-
-## Java dependencies in JSON
-
-Add a dependency with `jpm add`, or edit the `java.dependencies` section of your project's `package.json`:
+`jpm add` records the dependency under `java.dependencies` in `package.json`, updates `pom.xml`, and asks Maven to resolve it. For a Spring Boot–managed version, the declaration is just an empty object.
 
 ```json
 {
   "java": {
     "dependencies": {
-      "org.springframework.boot:spring-boot-starter-validation": {},
-      "org.assertj:assertj-core": { "scope": "test" }
+      "org.springframework.boot:spring-boot-starter-validation": {}
     }
   }
 }
 ```
 
-This is a manifest fragment. Empty objects use Spring Boot dependency management; other dependencies need an explicit Maven version. Run `jpm install` after editing the manifest to synchronize the POM and resolve dependencies.
+If you edit the manifest yourself, run `jpm install` to synchronize the POM. jpm detects manual edits to its generated POM before overwriting it. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
 
-npm distributes the CLI. `jpm install` resolves **Java dependencies through Maven**. Each developer installs jpm separately; generated projects contain no bundled CLI archive.
+## Working with the alpha
 
-[Read the configuration guide →](docs/configuration.md)
+This release targets **new, single-module Spring MVC projects on macOS and Linux**. See the roadmap for existing Maven projects, Gradle, multi-module builds, and Windows. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
-## Documentation
+| When you want to… | Start here |
+| --- | --- |
+| Explore commands in your terminal | Run `jpm` for the interactive menu, or `jpm --help` for a list. |
+| See which JDK and dependencies a project uses | Run `jpm jdk` and `jpm tree`. [Configuration guide](https://github.com/CoderSerio/java-npm/blob/main/docs/configuration.md) |
+| Diagnose a setup problem | Run `jpm doctor`. [Troubleshooting](https://github.com/CoderSerio/java-npm/blob/main/docs/troubleshooting.md) |
+| Report a bug or contribute a fix | English and Chinese are both welcome. [Issues](https://github.com/CoderSerio/java-npm/issues) · [Contributing](https://github.com/CoderSerio/java-npm/blob/main/CONTRIBUTING.md) · [Security](https://github.com/CoderSerio/java-npm/blob/main/SECURITY.md) |
 
-[Commands](docs/cli.md) · [Configuration and JDK selection](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md)
-
-The alpha supports new single-module Maven projects. Existing POM import, Gradle, Windows, multi-module builds, custom BOMs/plugins in JSON, and Java dependency locking are outside the current scope. See the [validation record](VALIDATION.md) for tested environments and limitations.
-
-## Contributing
-
-Bug reports, documentation improvements, and focused patches are welcome. Read the [contributing guide](CONTRIBUTING.md), then use the issue or PR template. English and Chinese are both welcome.
-
-[Code of Conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability privately](SECURITY.md)
-
-## License
-
-[MIT](LICENSE) © 2026 Carbon and contributors.
-
-jpm is an independent project, unaffiliated with Java, npm, Maven, or Spring.
+An independent open-source project by Carbon and contributors. [MIT license](https://github.com/CoderSerio/java-npm/blob/main/LICENSE)
