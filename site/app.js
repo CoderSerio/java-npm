@@ -4,22 +4,32 @@ for (const install of document.querySelectorAll('.install')) {
   const meta = install.querySelector('.install-meta');
   const button = install.querySelector('.copy');
   const status = install.querySelector('[role="status"]');
+  // copies counts copy attempts, so feedback from an earlier command never lands after a channel switch.
+  let reset, copies = 0;
+  const clearFeedback = () => {
+    clearTimeout(reset);
+    button?.classList.remove('copied');
+    if (status) status.textContent = '';
+  };
 
   for (const tab of install.querySelectorAll('[data-command]')) {
     tab.addEventListener('click', () => {
       for (const other of install.querySelectorAll('[data-command]')) other.setAttribute('aria-pressed', String(other === tab));
       command.textContent = tab.dataset.command;
       if (meta) meta.textContent = tab.dataset.meta;
+      copies++;
+      clearFeedback();
     });
   }
 
   if (!button || !status || !navigator.clipboard?.writeText) continue;
   button.classList.add('ready');
-  let reset;
   button.addEventListener('click', async () => {
+    const copy = ++copies;
     clearTimeout(reset);
     try {
       await navigator.clipboard.writeText(command.textContent.trim());
+      if (copy !== copies) return;
       status.textContent = button.dataset.success;
       button.classList.add('copied');
     } catch {
@@ -30,10 +40,7 @@ for (const install of document.querySelectorAll('.install')) {
       selection.addRange(range);
       status.textContent = button.dataset.manual;
     }
-    reset = setTimeout(() => {
-      button.classList.remove('copied');
-      status.textContent = '';
-    }, 2800);
+    reset = setTimeout(clearFeedback, 2800);
   });
 }
 

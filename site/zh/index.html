@@ -23,7 +23,7 @@
   <link rel="icon" href="../icon.png" type="image/png">
   <link rel="preload" href="../fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../style.css">
-  <script>document.documentElement.classList.add('js'); setTimeout(() => document.documentElement.classList.add('hero-done'), 8000);</script>
+  <script>{ const root = document.documentElement; root.classList.add('js'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('hero-done'); window.heroFallback = setTimeout(() => root.classList.add('hero-done'), 8000); }</script>
   <script src="../app.js" defer></script>
   <script src="../hero.js" defer></script>
 </head>
@@ -54,7 +54,7 @@
       <div class="chips" aria-hidden="true"></div>
 
       <div class="hero-content">
-        <svg class="mark" viewBox="196 62 1118 863" role="img" aria-label="jpm">
+        <button class="replay" type="button" aria-label="重播 jpm 喷发动画" disabled><svg class="mark" viewBox="196 62 1118 863" aria-hidden="true">
           <defs>
             <linearGradient id="wipeGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".42" stop-color="#000"/><stop offset=".52" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></linearGradient>
             <mask id="mSteam" maskUnits="userSpaceOnUse" x="250" y="-410" width="420" height="1760"><rect id="steamWipe" x="250" y="-410" width="420" height="880" fill="url(#wipeGrad)"/></mask>
@@ -69,7 +69,7 @@
           <g id="jIn"><g id="j"><g id="jShake"><rect x="230" y="454" width="170" height="96" rx="48" fill="#256fa3"/><path fill="#256fa3" d="M 395 454 C 325.3 454.3 324.7 454.4 318.3 456.2 C 307.4 459.4 294.5 469 289.6 477.7 C 282.4 490.3 280.4 502.5 283.5 514.2 C 284.8 519.2 289.3 528.5 291.8 531.5 C 297 537.7 306.1 544.3 313.2 547 C 322.4 550.4 318.3 550.2 380.4 550.5 C 435.5 550.7 442.6 550.8 443 551.5 C 443.3 552 443.4 587.2 443.4 648.5 C 442 752.3 442.9 745.1 439.2 756.2 C 437.9 760.1 433.1 768.5 429.2 773.5 C 416.4 789 400.7 799.8 383.2 803.6 C 378.1 804.7 362.2 804.4 356.6 803.1 C 342.4 799.8 329.4 790.9 324.2 780.7 C 320.3 773.4 319.4 769.7 317.5 753.4 C 316.4 743.9 313.5 735.8 308.4 728.1 C 302.3 718.9 297.2 714.5 286.8 709.5 C 280 706.2 274.4 705 266.8 704.9 C 247.4 704.6 230.9 715.1 220.6 734.1 C 213.6 747.1 210.9 767.5 213.8 785.7 C 215.5 796.4 218 805.9 220.6 811.4 C 221.3 813.2 222 814.8 222 815 C 222 816.7 229.1 830.6 232.9 836.6 C 239.9 847.4 244.2 852.8 252.7 861.3 C 260.7 869.2 264.4 872.3 275 879.9 C 289.3 890 310 899.2 329.5 903.9 C 353.5 909.8 384.5 910.3 408.8 905.2 C 442 898.2 473.9 881.9 499.8 858.8 C 510.1 849.6 517 842.1 525.4 830.9 C 542.9 807.7 551.4 779.9 550.7 751.7 C 550.5 747.4 550 707 550 645.6 L 550 546.4 552.9 545.2 C 563.3 540.7 576.4 534.9 579.5 528.2 C 581.2 524.8 583.6 515.2 584.5 509.2 C 585.1 504.5 584.2 495.6 582.5 489 C 578.8 475.4 567.4 462.9 553.8 457.6 C 551.5 456.8 548.7 455.9 547.5 455.6 C 546.3 455.3 544.7 454.9 544 454.7 C 541.9 454.1 467.8 453.7 395 454"/></g></g></g>
           <rect id="rim" x="307" y="450" width="200" height="6" fill="none"/>
           <rect id="anchor" x="405" y="490" width="4" height="4" fill="none"/>
-        </svg>
+        </svg></button>
         <h1 id="intro"><span class="reveal">在终端里，</span> <em class="reveal">开发 Spring Boot。</em></h1>
         <p class="lede reveal">习惯了 npm 的命令？用 jpm，你可以沿用这套工作方式，在本机创建 Spring 应用、添加 Maven 依赖，再构建出可运行的 JAR。</p>
         <div class="install reveal">
@@ -103,7 +103,7 @@
           <div class="map-row map-head" role="row"><span role="columnheader">用 npm</span><span aria-hidden="true"></span><span role="columnheader">用 jpm</span></div>
           <div class="map-row" role="row"><code class="from" role="cell">npm create vite@latest</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm create</b> hello-jpm</code></div>
           <div class="map-row" role="row"><code class="from" role="cell">npm install</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm install</b></code></div>
-          <div class="map-row" role="row"><code class="from" role="cell">npm install lodash</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm add</b> com.google.guava:guava</code></div>
+          <div class="map-row" role="row"><code class="from" role="cell">npm install lodash</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm add</b> com.google.guava:guava@33.5.0-jre</code></div>
           <div class="map-row" role="row"><code class="from" role="cell">npm run dev</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm dev</b></code></div>
           <div class="map-row" role="row"><code class="from" role="cell">npm test</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm test</b></code></div>
           <div class="map-row" role="row"><code class="from" role="cell">npm run build</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm build</b></code></div>

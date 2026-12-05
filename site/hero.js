@@ -36,11 +36,14 @@
   ];
 
   /* ---------- timeline helpers ---------- */
-  let pending = [], anims = [], ambient = false, steamLife = 0, particles = [], visible = true, raf = 0;
-  const later = (ms, fn) => { const job = { fn, id: setTimeout(() => { job.done = true; fn(); }, ms) }; pending.push(job); };
+  let pending = [], anims = [], held = [], paused = false, ambient = false, steamLife = 0, particles = [], visible = true, raf = 0;
+  const arm = job => { job.at = performance.now(); job.id = setTimeout(() => { job.done = true; job.fn(); }, job.ms); };
+  const later = (ms, fn) => { const job = { fn, ms }; pending.push(job); if (!paused) arm(job); };
   const play = (el, keyframes, { duration, delay = 0, easing = 'linear', fill = 'both' }) => {
     const a = el.animate(keyframes, { duration, delay, easing, fill });
-    anims.push(a); return a;
+    anims.push(a);
+    if (paused) { a.pause(); held.push(a); }
+    return a;
   };
   const rand = (a, b) => a + Math.random() * (b - a);
   // Geometry relative to the hero, which is also the canvas and chip coordinate space.
@@ -159,9 +162,20 @@
 
   /* ---------- the sequence ---------- */
   const root = document.documentElement;
+  // Off screen or in a background tab, the whole sequence holds still: animations, timers and the bobbing chips.
+  function hold(next) {
+    if (next === paused) return;
+    paused = next;
+    root.classList.toggle('hero-paused', paused);
+    for (const job of pending) {
+      if (job.done) continue;
+      if (paused) { clearTimeout(job.id); job.ms = Math.max(0, job.ms - (performance.now() - job.at)); } else arm(job);
+    }
+    if (paused) { held = anims.filter(a => a.playState === 'running'); held.forEach(a => a.pause()); } else { held.forEach(a => a.play()); held = []; }
+  }
   function reset() {
     pending.forEach(job => clearTimeout(job.id)); pending = [];
-    anims.forEach(a => a.cancel()); anims = [];
+    anims.forEach(a => a.cancel()); anims = []; held = [];
     chipsLayer.replaceChildren(); particles = []; ambient = false; steamLife = 0;
     sway.style.transform = ''; disp.setAttribute('scale', '0');
     for (const el of [wipe, pG, mG, lava, heat]) el.removeAttribute('style');
@@ -257,23 +271,34 @@
       jobs.forEach(job => { clearTimeout(job.id); job.done = true; job.fn(); });
     }
     anims.forEach(a => { try { a.finish(); } catch {} });
+    held = [];
     particles = [];
     settle();
   }
 
   /* ---------- wiring ---------- */
+  // The mark is a button: during the intro it skips, afterwards it replays. Its own key and pointer events never skip.
+  const replay = mark.closest('.replay');
+  const skipUnlessReplay = e => { if (!replay?.contains(e.target)) skip(); };
   hero.addEventListener('pointerdown', e => { if (!e.target.closest('a, button, code')) skip(); });
-  for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, skip, { passive: true });
-  mark.addEventListener('click', () => { if (!reduce && !root.classList.contains('hero-running')) erupt(true); });
+  for (const type of ['wheel', 'touchmove']) addEventListener(type, skip, { passive: true });
+  addEventListener('keydown', skipUnlessReplay, { passive: true });
+  if (replay) {
+    replay.disabled = reduce;
+    replay.addEventListener('click', () => { if (root.classList.contains('hero-running')) skip(); else if (!reduce) erupt(true); });
+  }
   addEventListener('resize', () => { sizeCanvas(); chipsLayer.querySelectorAll('.chip').forEach(placeChip); });
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }).observe(hero);
-  document.addEventListener('visibilitychange', schedule);
+  const sync = () => { hold(!visible || document.hidden); schedule(); };
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(hero);
+  document.addEventListener('visibilitychange', sync);
 
   sizeCanvas();
   const start = () => {
     let seen = false;
     try { seen = sessionStorage.getItem('jpm-hero') === '1'; sessionStorage.setItem('jpm-hero', '1'); } catch {}
-    if (reduce || seen || scrollY > 40) settle(); else erupt(false);
+    // The inline 8s fallback may already have revealed the page; never hide it again.
+    clearTimeout(window.heroFallback);
+    if (reduce || seen || scrollY > 40 || root.classList.contains('hero-done')) settle(); else erupt(false);
     schedule();
   };
   const ready = () => document.fonts.ready.then(() => requestAnimationFrame(start));
