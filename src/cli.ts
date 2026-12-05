@@ -7,7 +7,8 @@ import { readJavaConfig, writeJavaConfig } from './config.js';
 import { runMaven, runDev, wrapperPath } from './maven.js';
 import { latestRelease, managedCoordinates } from './repository.js';
 import { inspectDoctor } from './doctor.js';
-import { readProject, saveProject, syncPom, parseDependency, validateManifest, isScope, type JavaDependency } from './project.js';
+import { readProject, saveProject, syncPom, parseDependency, validateManifest, isScope, isManual, type JavaDependency } from './project.js';
+import { initProject } from './init.js';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { banner, choose, cleanText, color, interactive, PromptCancelled, question, terminalOutput } from './terminal.js';
@@ -16,6 +17,7 @@ const help = `jpm — an npm-style CLI for Spring Boot
 
   jpm                            Open the interactive welcome page
   jpm create <name> [--java 21] [--boot <version>] [--group com.example] [--initializr <url>] [-y]
+  jpm init [--java 21]            Use jpm in this Spring Boot Maven project
   jpm doctor [--json]             Inspect the project and environment without changing files
   jpm install                    Resolve Java dependencies with Maven Wrapper (alias: i)
   jpm add <group:artifact[@version]> [--scope test] [--optional]
@@ -39,9 +41,9 @@ Pass Maven arguments after --, for example jpm build -- -DskipTests.
 Requires Node.js 22+. Supports Windows, macOS and Linux.
 `;
 
-const commands = ['create', 'doctor', 'install', 'add', 'remove', 'list', 'tree', 'sync', 'dev', 'build', 'test', 'run', 'jdk'];
+const commands = ['create', 'init', 'doctor', 'install', 'add', 'remove', 'list', 'tree', 'sync', 'dev', 'build', 'test', 'run', 'jdk'];
 // npm habits that have a jpm counterpart under another name.
-const npmCommands: Record<string, string> = { start: 'dev', serve: 'dev', init: 'create', uninstall: 'remove', un: 'remove', rm: 'remove', ls: 'list', pack: 'build' };
+const npmCommands: Record<string, string> = { start: 'dev', serve: 'dev', uninstall: 'remove', un: 'remove', rm: 'remove', ls: 'list', pack: 'build' };
 
 function distance(a: string, b: string) {
   let row = Array.from({ length: b.length + 1 }, (_, index) => index);
@@ -87,7 +89,7 @@ async function welcome() {
     subtitle: 'An npm-style CLI for Spring Boot.',
     details: [
       `Node     ${process.versions.node}`,
-      `Project  ${project?.java.artifactId ?? (problem ? 'Needs attention' : 'Not selected')}`,
+      `Project  ${project ? (isManual(project) ? path.basename(process.cwd()) : project.java.artifactId) : problem ? 'Needs attention' : 'Not selected'}`,
       ...(project ? [`Target   Java ${project.java.version}`, 'Build    Maven Wrapper'] : []),
       ...(problem ? [problem] : []),
     ],
@@ -99,7 +101,7 @@ function printDoctor(report: Awaited<ReturnType<typeof inspectDoctor>>, version:
     const summary = ['Node.js', 'Platform', 'Project', 'JDK', 'Maven Wrapper', 'POM'].flatMap(name => {
       const check = report.checks.find(check => check.name === name);
       if (!check) return [];
-      const detail = name === 'Maven Wrapper' ? 'Ready' : name === 'POM' ? 'In sync'
+      const detail = name === 'Maven Wrapper' ? 'Ready' : name === 'POM' ? (check.detail.includes('by hand') ? 'Maintained by hand' : 'In sync')
         : name === 'Project' ? check.detail.replace(/ \(.*\)$/, '')
         : name === 'JDK' ? check.detail.split(': ')[0] : check.detail;
       return [`${name.padEnd(14)}${check.status === 'ok' ? detail : check.status.toUpperCase()}`];
@@ -200,6 +202,8 @@ async function showJdks(cwd: string, major?: number, remote = false) {
   return 0;
 }
 
+const mavenGoals: Record<string, string> = { install: 'dependency:go-offline', tree: 'dependency:tree', build: 'package', test: 'test' };
+
 function requireCompatibleJdk(version: string | number | undefined, target: string | number | undefined) {
   if (target !== undefined && Number(version) < Number(target)) throw new Error(`JDK ${version} cannot build this project's Java ${target} target. Select JDK ${target} or newer in .jpmrc; package.json java.version controls the compile target.`);
 }
@@ -256,6 +260,19 @@ export async function main(args = process.argv.slice(2)) {
   const ownArgs = rest.includes('--') ? rest.slice(0, rest.indexOf('--')) : rest;
   if (ownArgs.includes('--help') || ownArgs.includes('-h')) { console.log(help); return 0; }
   if (command === 'create') { await create(rest); return 0; }
+  if (command === 'init') {
+    const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { java: { type: 'string' } } });
+    if (positionals.length) throw new Error('Usage: jpm init [--java 21]');
+    const result = await initProject(process.cwd(), { java: values.java });
+    const version = result.manifest.java.version;
+    if (result.mode === 'managed') {
+      console.log(`Added a java configuration to package.json. jpm now generates pom.xml from it; the Maven model is unchanged.${result.backup ? ` The original pom.xml, with its comments, is saved as ${result.backup}.` : ''}\nManage dependencies with jpm add and jpm remove instead of editing pom.xml.`);
+    } else {
+      console.log(`Added a java configuration to package.json. pom.xml stays yours to edit, because ${result.reason}.\njpm dev, test, build, install, tree and jdk work as usual; edit dependencies in pom.xml rather than with jpm add.`);
+    }
+    console.log(`\nNext:\n  jpm jdk use ${version}\n  jpm dev`);
+    return 0;
+  }
   if (command === 'doctor') {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { json: { type: 'boolean' } } });
     if (positionals.length) throw new Error('Usage: jpm doctor [--json]');
@@ -300,7 +317,22 @@ export async function main(args = process.argv.slice(2)) {
     return 0;
   }
   if (!['install', 'add', 'remove', 'list', 'tree', 'sync', 'dev', 'build', 'test'].includes(command)) throw new Error(`Unknown command: ${command}.${didYouMean(command)} Run jpm --help for all commands.`);
-  const manifest = await readProject(cwd);
+  const project = await readProject(cwd);
+  if (isManual(project)) {
+    if (['add', 'remove', 'list', 'sync'].includes(command)) throw new Error(`jpm ${command} works with dependencies in package.json, but this project keeps them in pom.xml (java.pom is "manual"). Edit pom.xml, then run jpm install; jpm tree shows the resolved dependencies.`);
+    if (rest.length && rest[0] !== '--') throw new Error('Pass Maven arguments after --, for example jpm build -- -DskipTests.');
+    const { version } = await readJavaConfig(cwd, { fallbackVersion: project.java.version });
+    requireCompatibleJdk(version, project.java.version);
+    const jdk = await resolveJdk(version);
+    if (command === 'dev') {
+      if (!/<artifactId>\s*spring-boot-devtools\s*<\/artifactId>/.test(await readFile(path.join(cwd, 'pom.xml'), 'utf8'))) {
+        console.error('jpm: pom.xml does not declare spring-boot-devtools, so the app will not restart after edits. Add org.springframework.boot:spring-boot-devtools (optional) to pom.xml.');
+      }
+      return runDev(cwd, { env: jdk.env, args: rest.slice(1) });
+    }
+    return runMaven(cwd, [mavenGoals[command], ...rest.slice(1)], { env: jdk.env });
+  }
+  const manifest = project;
   if (command === 'list') {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { json: { type: 'boolean' } } });
     if (positionals.length) throw new Error('Usage: jpm list [--json]');
@@ -371,8 +403,7 @@ export async function main(args = process.argv.slice(2)) {
     if (!Object.hasOwn(manifest.java.dependencies, 'org.springframework.boot:spring-boot-devtools')) throw new Error('jpm dev requires org.springframework.boot:spring-boot-devtools. Add it with jpm add org.springframework.boot:spring-boot-devtools --optional.');
     return runDev(cwd, { env: jdk.env, args: forwarded });
   }
-  const goals: Record<string, string> = { install: 'dependency:go-offline', tree: 'dependency:tree', build: 'package', test: 'test' };
-  const goal = goals[command];
+  const goal = mavenGoals[command];
   if (!goal) throw new Error(`Unknown Maven command: ${command}.`);
   let code;
   try { code = await runMaven(cwd, [goal, ...forwarded], { env: jdk.env }); }

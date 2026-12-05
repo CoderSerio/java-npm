@@ -1,0 +1,139 @@
+import { errorCode, errorMessage, isJavaMajor, isRecord } from './validation.js';
+import { lstat, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { wrapperPath } from './maven.js';
+import { atomicWrite, renderPom, validateManifest, type AnyManifest, type JavaDependency, type ProjectManifest } from './project.js';
+
+export interface InitResult {
+  mode: 'managed' | 'manual';
+  manifest: AnyManifest;
+  /** Why the POM stays hand-maintained. */
+  reason?: string;
+  /** Copy of a POM whose comments the generated POM does not keep. */
+  backup?: string;
+}
+
+const parser = new XMLParser({ parseTagValue: false, ignoreAttributes: true });
+const records = (value: unknown) => [value].flat().filter(isRecord);
+const field = (value: unknown, key: string) => isRecord(value) ? value[key] : undefined;
+
+// Compare Maven models without formatting, list order or empty placeholders such as Initializr's <url/>.
+function normalize(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    const items = value.map(normalize).filter(item => item !== undefined);
+    if (items.length < 2) return items[0];
+    return items.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  }
+  if (isRecord(value)) {
+    const entries = Object.entries(value).map(([key, item]) => [key, normalize(item)] as const).filter(([, item]) => item !== undefined);
+    return entries.length ? Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))) : undefined;
+  }
+  const text = String(value ?? '').trim();
+  return text === '' ? undefined : text;
+}
+
+/** The manifest that regenerates the same Maven model, or why there is none. */
+function adopt(project: Record<string, unknown>, version: string, existing?: Record<string, unknown>): ProjectManifest | string {
+  if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent') return 'it does not use spring-boot-starter-parent as its parent';
+  const dependencies: Record<string, JavaDependency> = {};
+  for (const dependency of records(field(project.dependencies, 'dependency'))) {
+    const value: Record<string, unknown> = {};
+    for (const key of ['version', 'scope']) if (dependency[key] !== undefined) value[key] = dependency[key];
+    if (dependency.optional !== undefined) value.optional = dependency.optional === 'true' ? true : dependency.optional === 'false' ? false : dependency.optional;
+    dependencies[`${dependency.groupId}:${dependency.artifactId}`] = value as JavaDependency;
+  }
+  const base = existing ?? {
+    name: project.artifactId, version: project.version, description: project.description, private: true,
+    scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' },
+  };
+  const manifest = { ...base, java: {
+    version, springBoot: field(project.parent, 'version'), groupId: project.groupId, artifactId: project.artifactId, dependencies,
+  } } as ProjectManifest;
+  let rendered;
+  try {
+    validateManifest(manifest);
+    rendered = normalize(field(parser.parse(renderPom(manifest)), 'project'));
+  } catch (error) {
+    return `package.json cannot describe it: ${errorMessage(error)}`;
+  }
+  const original = normalize(project);
+  if (isDeepStrictEqual(original, rendered)) return manifest;
+  const keys = [...new Set([original, rendered].flatMap(model => isRecord(model) ? Object.keys(model) : []))];
+  const differences = keys.filter(key => !isDeepStrictEqual(field(original, key), field(rendered, key)));
+  const identity = existing ? differences.filter(key => ['name', 'version', 'description'].includes(key)) : [];
+  const settings = differences.filter(key => !identity.includes(key)).map(key => `<${key}>`);
+  return [
+    ...(settings.length ? [`package.json cannot describe its ${settings.join(', ')}`] : []),
+    ...(identity.length ? [`the ${identity.join(', ')} in pom.xml differ from package.json`] : []),
+  ].join(' and ');
+}
+
+/** Adopt the Spring Boot Maven project in cwd by adding a java configuration to package.json. */
+export async function initProject(cwd: string, options: { java?: string } = {}): Promise<InitResult> {
+  const packageFile = path.join(cwd, 'package.json');
+  let existing: Record<string, unknown> | undefined;
+  let indent: string | number = 2;
+  try {
+    if ((await lstat(packageFile)).isSymbolicLink()) throw new Error('Refusing to change a symlinked package.json.');
+    const text = await readFile(packageFile, 'utf8');
+    let parsed: unknown;
+    try { parsed = JSON.parse(text); }
+    catch (error) { throw new Error(`Invalid package.json: ${errorMessage(error)}`); }
+    if (!isRecord(parsed)) throw new Error('package.json must contain a JSON object.');
+    if (parsed.java !== undefined) throw new Error('This is already a jpm project: package.json has a java configuration.');
+    existing = parsed;
+    indent = /^\{\r?\n([ \t]+)"/.exec(text)?.[1] ?? 2;
+  } catch (error) {
+    if (errorCode(error) !== 'ENOENT') throw error;
+  }
+
+  const pomFile = path.join(cwd, 'pom.xml');
+  let xml;
+  try { xml = await readFile(pomFile, 'utf8'); }
+  catch (error) {
+    if (errorCode(error) === 'ENOENT') throw new Error('No pom.xml here. jpm init adopts an existing Maven project; to start a new one, run jpm create <name>.');
+    throw error;
+  }
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error('pom.xml is not valid XML.');
+  const project = field(parser.parse(xml), 'project');
+  if (!isRecord(project)) throw new Error('pom.xml has no <project> element.');
+  if (project.modules !== undefined) throw new Error('Multi-module Maven projects are not supported yet. Run jpm init in a single-module Spring Boot project.');
+  const plugins = records(field(field(project.build, 'plugins'), 'plugin'));
+  if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent' && !plugins.some(plugin => plugin.artifactId === 'spring-boot-maven-plugin')) {
+    throw new Error('jpm init supports Spring Boot projects built with Maven, but pom.xml has neither the Spring Boot parent nor spring-boot-maven-plugin.');
+  }
+  try { await wrapperPath(cwd); }
+  catch {
+    throw new Error(`jpm runs Maven through the Maven Wrapper, but ./${process.platform === 'win32' ? 'mvnw.cmd' : 'mvnw'} is missing or not executable. Add it with mvn wrapper:wrapper, then run jpm init again.`);
+  }
+
+  const declared = ['java.version', 'maven.compiler.release', 'maven.compiler.target'].map(key => field(project.properties, key)).find(value => typeof value === 'string');
+  const version = options.java ?? declared;
+  if (!isJavaMajor(version)) {
+    if (options.java !== undefined) throw new Error('Use a Java major version from 17 to 99, for example jpm init --java 21.');
+    if (typeof declared === 'string' && /^[\d.]+$/.test(declared)) throw new Error(`pom.xml targets Java ${declared}; jpm supports Java 17 or newer.`);
+    throw new Error('Could not read the Java version from pom.xml. Pass it explicitly, for example jpm init --java 21.');
+  }
+
+  const adopted = adopt(project, String(version), existing);
+  if (typeof adopted !== 'string') {
+    // The generated POM has the same Maven model; only comments would be lost, so keep a copy when there are some.
+    let backup;
+    if (xml.replaceAll('<!-- lookup parent from repository -->', '').includes('<!--')) {
+      backup = 'pom.xml.bak';
+      try { await writeFile(path.join(cwd, backup), xml, { flag: 'wx' }); }
+      catch (error) {
+        if (errorCode(error) === 'EEXIST') throw new Error('pom.xml.bak already exists. Move it aside, then run jpm init again.');
+        throw error;
+      }
+    }
+    await atomicWrite(packageFile, `${JSON.stringify(adopted, null, indent)}\n`);
+    await atomicWrite(pomFile, renderPom(adopted));
+    return { mode: 'managed', manifest: adopted, backup };
+  }
+  const manifest = { ...(existing ?? { name: path.basename(path.resolve(cwd)), private: true, scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' } }), java: { version: String(version), pom: 'manual' as const } };
+  await atomicWrite(packageFile, `${JSON.stringify(manifest, null, indent)}\n`);
+  return { mode: 'manual', manifest, reason: adopted };
+}
