@@ -1,0 +1,44 @@
+site/zh/index.html
+  s_37b9d008a9f9ee::t_52a465198bbda5 6-7,21,24,26,28,34-35,38,46-56,73-81,83-89,92,94-100,102-105,107-134,158-159,162-165,170,175,179,184,186-191,207-215,217-222,224,228,232
+  s_37b9d008a9f9ee::t_74143c801fc6fb 106
+  s_37b9d008a9f9ee::t_1bfc79c2ce6af4 57-72,82,216
+site/app.js
+  s_37b9d008a9f9ee::t_f2c9d363d6700c 1-6,8-16,39-61
+site/guide/index.html
+  s_37b9d008a9f9ee::t_6d0f1390b7882a 20
+  s_37b9d008a9f9ee::t_5e9a185e9b8a37 4,12,18,56
+site/hero.js
+  s_37b9d008a9f9ee::t_5e7956ac6b2b07 1-15,26-110,112-281
+  s_37b9d008a9f9ee::t_1286fbb72d15aa 16-25,111
+site/style.css
+  s_37b9d008a9f9ee::t_58828bf4128102 16,18-35,38-40,43,46,48,50,53,57-59,68-70,73-88,90-141,143-153,155,157-158,160,162-166,168-184,187-189,191,193-195,198-201,204,206-258,260-285,287-290,292-335,337-344,346-347,349,351-356,358-374,379-380,382,384-387,389-414,416-425,427,429-456,459-463
+  s_37b9d008a9f9ee::t_49cbbecf483966 167
+  s_37b9d008a9f9ee::t_74143c801fc6fb 142,161,259,291
+site/guide.css
+  s_37b9d008a9f9ee::t_6d0f1390b7882a 6,8-9,11-33,40
+site/index.html
+  s_37b9d008a9f9ee::t_1bfc79c2ce6af4 57-72,82,216
+  s_37b9d008a9f9ee::t_74143c801fc6fb 106
+  s_37b9d008a9f9ee::t_6b3c4695a868d8 6-7,24,26,28,34-35,38,46-56,73-81,83-89,92,94-100,102-105,107-134,158-159,162-165,170,175,179,184,186-191,207-215,217-222,224,228,232
+scripts/social-card.html
+  s_37b9d008a9f9ee::t_49cbbecf483966 11-25,31
+site/zh/guide/index.html
+  s_37b9d008a9f9ee::t_6d0f1390b7882a 20
+  s_37b9d008a9f9ee::t_5e9a185e9b8a37 4,12,18,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "d533bf9e8e55cd97258406b425f9f133c993589c",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
