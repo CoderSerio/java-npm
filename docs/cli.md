@@ -35,13 +35,25 @@ For Maven arguments, put `--` after the command, as in `jpm test -- -Dtest=JpmHe
 
 ## Interactive terminal
 
+### `jpm`
+
 Run `jpm` without arguments to open the welcome menu. Outside a valid jpm project, it offers project creation, the command guide, and exit. In a valid project, it also offers development, tests, and diagnostics. Use the arrow keys to move and Enter to select; an action starts only after selection.
 
 The welcome page, creation wizard, and doctor use a single-column layout. The header pairs `; jpm` with the version in the terminal’s normal foreground. A blue arrow marks the selected action. Menus show as many choices as the available rows permit and hide the header when space is tight.
 
 Interactive prompts require both input and output to be terminals. Pipes, redirected output, CI, and `TERM=dumb` use plain output without menus or cursor movement. Bare `jpm` shows help in those environments. `NO_COLOR=1` disables colors while retaining terminal interaction. `--help`, `--version`, `--json`, and `jdk env` do not gain a banner or interactive menu.
 
+### `jpm help`
+
+Print the command guide with `jpm help`, `jpm --help` or `jpm -h`.
+
+### `jpm --version`
+
+Print the installed CLI version. The short form is `jpm -v`.
+
 ## Create a project
+
+### `jpm create`
 
 ```sh
 jpm create my-app --java 21 -y
@@ -64,69 +76,95 @@ Creation fetches a Maven template from the configured Spring Initializr endpoint
 
 ## Dependencies and POM
 
+### `jpm add`
+
 ```sh
-jpm install
 jpm add org.springframework.boot:spring-boot-starter-validation
 jpm add org.assertj:assertj-core --scope test
 jpm add org.apache.commons:commons-lang3@3.20.0
-jpm remove org.apache.commons:commons-lang3
-jpm sync
 ```
 
-`install` synchronizes the POM and invokes Maven `dependency:go-offline`. It does not install npm dependencies. `add` supports `--scope compile|runtime|provided|test` and `--optional`, then resolves dependencies. Preflight errors leave the manifest/POM unchanged; a Maven failure after saving leaves the declaration in place. Retry `jpm install` or remove it explicitly.
+Use `group:artifact[@version]`, optionally followed by `--scope` (`compile`, `runtime`, `provided` or `test`) and `--optional`. jpm records the dependency, syncs the POM and runs Maven. A preflight error leaves the files unchanged. If Maven fails after the files are saved, fix the coordinate or network issue and retry with `jpm install`.
 
-`remove` updates JSON/POM without a Maven invocation. `sync` only writes the generated POM. Both preserve the guard against overwriting manual POM edits.
+### `jpm install`
+
+Run `jpm install` in the project directory to synchronize the POM and fetch Java dependencies and plugins through Maven’s `dependency:go-offline` goal.
+
+### `jpm list`
+
+Run `jpm list` for the project’s direct declarations or `jpm list --json` for structured output. Both work without a JDK or network connection. An omitted version requests Spring Boot dependency management. Use `jpm tree` to see the actual resolved version.
+
+### `jpm remove`
+
+`jpm remove org.apache.commons:commons-lang3` removes the coordinate from the project manifest and POM without invoking Maven.
+
+### `jpm sync`
+
+After editing `package.json`, run `jpm sync` to regenerate the POM. jpm checks for manual POM edits before writing.
+
+### `jpm tree`
 
 ```sh
-jpm list --json
-jpm tree -- -Dverbose
+jpm tree
 jpm tree -- '-Dincludes=org.apache.commons:*'
 ```
 
-`list` reads direct declarations only, without a JDK or network. Its missing-version label means Boot management was requested, not that the coordinate is known to Boot. `tree` runs Maven and shows resolved direct/transitive versions; it needs a usable JDK and Wrapper and may download artifacts.
+Maven displays resolved direct and transitive dependencies. This requires a usable JDK and Maven Wrapper and may download artifacts.
 
 ## Development, tests, and builds
 
+### `jpm dev`
+
 ```sh
 jpm dev
-jpm test
-jpm build
-jpm test -- -Dtest=JpmHelloTests
-jpm build -- -DskipTests
 jpm dev -- -Dspring-boot.run.arguments=--server.port=8081
 ```
 
-Arguments after `--` are forwarded literally to Maven, including `--help`. `build` runs Maven `package` and normally includes tests. `jpm run dev|test|build` is an alias for these commands, not an arbitrary npm script runner.
+Dev mode requires the Boot DevTools dependency. It watches Java and resource files under `src/main`, serializes compilation, and triggers a restart after successful compilation. Deleted or renamed files cause stale outputs to be cleaned. Fix a compilation error and save again to retry. Restart jpm after dependency, JDK or build-configuration changes. Ctrl+C stops the app and Maven.
 
-`dev` requires the Boot DevTools dependency. It watches Java/resource files under `src/main`, serializes compilation, and triggers a restart only after successful compilation. Deleted/renamed files cause stale outputs to be cleaned. Fix a compilation error and save again to retry. Restart the CLI after dependency, Java-version, or build-configuration changes. Ctrl-C stops the CLI and its Maven process group.
+### `jpm test`
+
+Run `jpm test` for all Java tests. To select the generated HTTP test, run `jpm test -- -Dtest=JpmHelloTests`. Arguments after `--` go to Maven, including `--help`.
+
+### `jpm build`
+
+Run `jpm build` to invoke Maven’s package phase, run tests and write the executable JAR to `target/`. Use `jpm build -- -DskipTests` to skip test execution.
+
+### `jpm run`
+
+`jpm run dev`, `jpm run test` and `jpm run build` call the corresponding jpm command. These are the three supported task names.
 
 ## JDK management
 
-```sh
-jpm jdk
-jpm jdk list
-jpm jdk list 21
-jpm jdk list --remote
-jpm jdk list 21 -r
-jpm jdk install 21
-jpm jdk i 21
-jpm jdk use 21
-jpm jdk use 21 --global
-eval "$(jpm jdk env)"
-```
+### `jpm jdk`
 
-- `jdk` lists installed JDKs, with the installation selected for jpm first. The current row has a blue accent and a `*` / `(current)` label, followed by the configuration source. This is jpm's selection, which may differ from the shell's `java`. Listing does not change it.
-- `jdk list` is an alias for `jdk`. Both detect installations and verify `java` and `javac`, without network access. `jdk list <major>` filters this local list; a current installation outside the filter is not shown. With no configuration, they list installations without marking one current. Invalid configuration or an unavailable selected JDK produces an error after displaying the installed versions.
-- `jdk list --remote` (or `-r`) queries Temurin releases for the current operating system and CPU. It shows the latest available GA release for each supported major version; `jdk list 21 -r` shows the available Java 21 patch/build history. Only JDKs are listed, not JREs or early-access builds. Installed/current labels require a matching detected Temurin runtime version. Remote listing fetches metadata only: it does not download JDK archives or change the selection.
-- `jdk install [major]` (or `jdk i [major]`) installs a Temurin JDK to `~/.jpm/jdks/<major>` and verifies size/checksum. It reuses an existing complete cached installation, without upgrading it or changing the selection. Omitting the version requires an existing selection. Windows uses the matching Adoptium ZIP when a build is available for the selected architecture.
-- `jdk use <major> [--global]` reuses a usable local JDK of that major version, regardless of distribution. If none is found, it installs Temurin. It checks project target compatibility before downloading and saves the choice in project/user `.jpmrc` only after successful preparation; a failed download leaves the previous choice intact. `--global` saves the user default without imposing the current project's target. Neither form changes the project's compilation target.
-- `jdk env [major]` prints quoted bash/zsh exports on macOS/Linux or PowerShell assignments on Windows. It does not edit shell startup files; review the output before evaluating it.
+`jdk` lists installed JDKs, with the installation selected for jpm first. The current row has a blue accent and a `*` / `(current)` label, followed by the configuration source. This is jpm's selection, which may differ from the shell's `java`. Listing does not change it.
+
+### `jpm jdk list`
+
+`jdk list` is an alias for `jdk`. Both detect installations and verify `java` and `javac`, without network access. `jdk list <major>` filters this local list; a current installation outside the filter is not shown. With no configuration, they list installations without marking one current. Invalid configuration or an unavailable selected JDK produces an error after displaying the installed versions.
+
+`jdk list --remote` (or `-r`) queries Temurin releases for the current operating system and CPU. It shows the latest available GA release for each supported major version; `jdk list 21 -r` shows the available Java 21 patch/build history. Only JDKs are listed, not JREs or early-access builds. Installed/current labels require a matching detected Temurin runtime version. Remote listing fetches metadata only: it does not download JDK archives or change the selection.
+
+### `jpm jdk install`
+
+`jpm jdk install 21` (or `jpm jdk i 21`) installs a Temurin JDK to `~/.jpm/jdks/<major>` and verifies size/checksum. It reuses an existing complete cached installation, without upgrading it or changing the selection. Omitting the version requires an existing selection. Windows uses the matching Adoptium ZIP when a build is available for the selected architecture.
+
+### `jpm jdk use`
+
+`jpm jdk use <major> [--global]` reuses a usable local JDK of that major version, regardless of distribution. If none is found, it installs Temurin. It checks project target compatibility before downloading and saves the choice in project/user `.jpmrc` only after successful preparation; a failed download leaves the previous choice intact. `--global` saves the user default without imposing the current project's target. Neither form changes the project's compilation target.
+
+### `jpm jdk env`
+
+`jpm jdk env [major]` prints quoted bash/zsh exports on macOS/Linux or PowerShell assignments on Windows. It does not edit shell startup files; review the output before evaluating it. For example, in bash or zsh, run `eval "$(jpm jdk env)"` to apply the selection to the current terminal.
 
 Version arguments are major versions from 17 to 99. New downloads select the latest available Temurin release for that major. Although remote listing displays full patch/build versions, installing or pinning an exact build and selecting another distribution are not supported yet. There are no `--distribution`, `--all`, or `--versions` flags; use a positional major version and `--remote` to choose the listing scope.
 
 See [JDK configuration](configuration.md#jdk-selection) for precedence and project boundaries.
 
 ## Diagnostics and exit status
+
+### `jpm doctor`
 
 ```sh
 jpm doctor

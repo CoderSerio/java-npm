@@ -47,3 +47,19 @@
 .reference td code, .reference li code { color: var(--ink); font: .9em var(--mono); }
 .reference :is(ol, ul) { padding-inline-start: 1.5rem; }
 .reference li { margin: .5rem 0; }
+
+.docs-index { max-height: calc(100vh - var(--header) - 3rem); overflow-y: auto; }
+.command-index { border-top: 1px solid var(--rule); margin-top: 1.2rem; padding-top: .9rem; }
+.command-index summary { cursor: pointer; color: var(--ink-2); font-size: .86rem; }
+.command-index ol { margin-top: .5rem; }
+.command-index li + li { margin: 0; }
+.command-index a { display: block; padding: .25rem .6rem; border-inline-start: 2px solid transparent; }
+.command-index a[aria-current="location"] { color: var(--ink); border-color: var(--lava-2); background: var(--surface-2); }
+.command-index code { font: .85rem var(--mono); }
+.reference h3 { margin: 2rem 0 .75rem; font-size: 1.2rem; }
+.reference h3:target { color: var(--lava-2); }
+@media (max-width: 760px) {
+  .docs-index { width: 100%; max-height: none; overflow: visible; }
+  .command-index ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .command-index summary, .command-index a { padding-block: .45rem; }
+}

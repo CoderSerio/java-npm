@@ -8,6 +8,7 @@ from string import Template
 from xml.etree import ElementTree as ET
 
 import markdown
+from markdown.extensions.toc import slugify
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -88,7 +89,20 @@ def markdown_file(stem, lang):
     return stem + (".zh-CN" if lang == "zh-CN" else "") + ".md"
 
 
-def render_docs(lang, section, assets, directory):
+COMMAND_HEADING = re.compile(r"^### `(jpm(?: [a-z-]+)*)`$", re.MULTILINE)
+
+
+def command_id(name):
+    return "cmd-" + slugify(name.removeprefix("jpm ").lstrip("-"), "-")
+
+
+def command_names(lang):
+    source = (ROOT / "docs" / markdown_file("cli", lang)).read_text()
+    names = COMMAND_HEADING.findall(source)
+    return sorted(names, key=lambda name: name.removeprefix("jpm ").lstrip("-"))
+
+
+def render_docs(lang, section, assets, directory, commands):
     idx = LANGS.index(lang)
     stem, titles, summaries = TOPICS[section]
     source = (ROOT / "docs" / markdown_file(stem, lang)).read_text()
@@ -107,7 +121,13 @@ def render_docs(lang, section, assets, directory):
     source = re.sub(r"\]\(([^\s)#]+)(#[^\s)]*|)\)", published_link, source)
     (directory / "index.md").write_text(source)
     local_source = source.replace(BASE, assets)
-    body = markdown.markdown(local_source, extensions=["tables", "fenced_code", "toc"])
+    if section == "docs/":
+        local_source = COMMAND_HEADING.sub(
+            lambda match: match[0] + " {#" + command_id(match[1]) + "}", local_source
+        )
+    body = markdown.markdown(
+        local_source, extensions=["tables", "fenced_code", "attr_list", "toc"]
+    )
     topics = "".join(
         f'<li><a href="{assets}{route(lang, path)}"{current(path == section)}>'
         f"{data[1][idx]}</a></li>"
@@ -117,6 +137,7 @@ def render_docs(lang, section, assets, directory):
         f'<link rel="alternate" hreflang="{code}" href="{absolute(language, section)}">'
         for code, language in [("en", "en"), ("zh-CN", "zh-CN"), ("x-default", "en")]
     )
+    command_page = "" if section == "docs/" else assets + route(lang, "docs/")
     return DOCS.substitute(
         lang=lang,
         title=titles[idx],
@@ -126,6 +147,11 @@ def render_docs(lang, section, assets, directory):
         assets=assets,
         alternates=alternates,
         topics=topics,
+        index_label=("Command index", "命令索引")[idx],
+        command_links="".join(
+            f'<li><a href="{command_page}#{command_id(name)}"><code>{name.removeprefix("jpm ")}</code></a></li>'
+            for name in commands
+        ),
         content=body,
         skip=("Skip to content", "跳到正文")[idx],
         docs_label=("Docs", "文档")[idx],
@@ -156,6 +182,7 @@ def build():
             "",
             f"- [{('Quick start', '快速上手')[idx]}]({absolute(lang, 'guide/')})",
         ]
+        commands = command_names(lang)
         for section in ROUTES:
             path = route(lang, section)
             directory = OUT / path
@@ -163,7 +190,7 @@ def build():
             assets = "../" * path.count("/") or "./"
             page = directory / "index.html"
             if section in TOPICS:
-                html = render_docs(lang, section, assets, directory)
+                html = render_docs(lang, section, assets, directory, commands)
                 _, names, summaries = TOPICS[section]
                 index.append(
                     f"- [{names[idx]}]({absolute(lang, section)}index.md): {summaries[idx]}"

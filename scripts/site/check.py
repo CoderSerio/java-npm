@@ -17,6 +17,9 @@ class Page(HTMLParser):
         self.alternates = {}
         self.menu = []
         self.in_header = False
+        self.in_command_index = False
+        self.command_links = []
+        self.command_headings = set()
         self.feed(path.read_text())
 
     def handle_starttag(self, tag, attrs):
@@ -25,6 +28,12 @@ class Page(HTMLParser):
             self.ids.add(attrs["id"])
         if tag == "header" and attrs.get("class") == "site-header":
             self.in_header = True
+        if tag == "details":
+            self.in_command_index = attrs.get("class") == "command-index"
+        if tag == "a" and self.in_command_index:
+            self.command_links.append(attrs["href"])
+        if tag == "h3" and attrs.get("id", "").startswith("cmd-"):
+            self.command_headings.add(attrs["id"])
         if tag == "a" and self.in_header:
             self.menu.append(attrs["href"])
         if tag == "link" and attrs.get("rel") == "canonical":
@@ -34,6 +43,8 @@ class Page(HTMLParser):
         self.links.extend(attrs[key] for key in ("href", "src") if key in attrs)
 
     def handle_endtag(self, tag):
+        if tag == "details":
+            self.in_command_index = False
         if tag == "header":
             self.in_header = False
 
@@ -64,6 +75,20 @@ for node in urls:
         page.alternates["en"],
         page.alternates["zh-CN"],
     ], url
+    if url.startswith(home + "docs/"):
+        reference = home + "docs/"
+        fragments = []
+        for link in page.command_links:
+            target, fragment = urldefrag(urljoin(url, link))
+            assert target == reference, (url, link)
+            fragments.append(fragment)
+        headings = pages[reference].command_headings
+        assert headings and headings == pages[BASE + "docs/"].command_headings, (
+            reference
+        )
+        assert fragments == sorted(
+            headings, key=lambda key: key.removeprefix("cmd-")
+        ), url
     for link in page.links:
         target, fragment = urldefrag(urljoin(url, link))
         assert "/blob/HEAD/docs/" not in target and "/blob/main/docs/" not in target, (
