@@ -79,7 +79,7 @@ jpm build
 
 ## 使用 alpha 版
 
-当前支持在 **Windows、macOS 和 Linux 上新建单模块 Spring MVC 项目**。已有 Maven 项目的导入、Gradle 和多模块构建 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
+当前支持在 **Windows、macOS 和 Linux 上新建单模块 Spring MVC 项目**。已有 Maven 项目的导入、Gradle 和多模块构建的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
