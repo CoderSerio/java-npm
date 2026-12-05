@@ -4,8 +4,11 @@
     <div class="navlinks">
       <a href="$guide"$guide_current>$guide_label</a>
       <a href="$docs"$docs_current>$docs_label</a>
-      <a class="nav-icon" href="https://github.com/CoderSerio/java-npm" aria-label="$github_label" title="$github_label">
+      <a class="nav-icon repo-stars" href="https://github.com/CoderSerio/java-npm" title="$github_label">
         <svg aria-hidden="true" width="20" height="20" fill="currentColor"><use href="${assets}nav-icons.svg#github"/></svg>
+        <span class="sr-only">$github_label</span>
+        <svg aria-hidden="true" width="14" height="14"><use href="${assets}nav-icons.svg#star"/></svg>
+        <span data-star-count>$stars</span>
       </a>
       <details class="language-picker">
         <summary class="nav-icon" aria-label="$language_label" title="$language_label">

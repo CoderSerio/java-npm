@@ -1,6 +1,7 @@
 """Build the GitHub Pages site from its HTML and the repository's Markdown docs."""
 
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -61,6 +62,7 @@ def current(active):
 def header(lang, section, assets):
     zh = lang == "zh-CN"
     home = assets + route(lang, "")
+    stars = os.getenv("REPO_STARS", "")
     return HEADER.substitute(
         assets=assets,
         home=home,
@@ -68,7 +70,8 @@ def header(lang, section, assets):
         docs=home + "docs/",
         home_label="jpm 首页" if zh else "jpm home",
         navigation="主导航" if zh else "Main navigation",
-        github_label="GitHub 仓库" if zh else "GitHub repository",
+        github_label="GitHub 仓库星标" if zh else "GitHub stars",
+        stars=stars if re.fullmatch(r"[0-9]+", stars) else "",
         language_label="选择语言" if zh else "Select language",
         guide_label="快速上手" if zh else "Quick start",
         docs_label="文档" if zh else "Docs",

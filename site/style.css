@@ -96,6 +96,8 @@ h1, h2, h3, p, pre, figure { margin: 0; }
   color: var(--ink-2); cursor: pointer;
 }
 .nav-icon:hover, .language-picker[open] summary { background: var(--surface-2); color: var(--ink); }
+.repo-stars { gap: .25rem; padding-inline: .35rem; font-variant-numeric: tabular-nums; }
+.repo-stars svg:first-child { margin-right: .18rem; }
 .language-picker { position: relative; margin-left: -1rem; }
 .language-picker summary { list-style: none; gap: .4rem; }
 .language-picker summary::-webkit-details-marker { display: none; }
@@ -237,8 +239,8 @@ html:not(.js) .channels { display: none; }
 .btn.primary:hover { background: var(--blue-hi); }
 .btn.primary .arrow { transition: transform .2s var(--ease-out); }
 .btn.primary:hover .arrow { transform: translateX(3px); }
-.btn.ghost { border: 1px solid var(--rule-2); color: var(--ink-2); background: var(--surface); }
-.btn.ghost:hover { color: var(--ink); border-color: rgba(255, 240, 220, .28); }
+.btn.example-link { padding-inline: .55rem; color: var(--ink-2); }
+.btn.example-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 .btn svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
 
 /* ---------- hero states (only with JavaScript) ---------- */
@@ -464,6 +466,11 @@ h2 em { display: block; }
   .console-bar { flex-wrap: wrap; }
   .lights { display: none; }
   .console-keys { margin-left: 0; }
+}
+@media (max-width: 400px) {
+  .nav { width: calc(100% - 1rem); gap: .4rem; }
+  .navlinks { gap: .45rem; }
+  .language-picker { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
