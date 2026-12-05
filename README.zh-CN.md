@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://coderserio.github.io/java-npm/zh/">官网与演示</a> ·
   <a href="#快速开始">快速开始</a> ·
-  <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.zh-CN.md">命令速查</a> ·
+  <a href="https://coderserio.github.io/java-npm/zh/docs/">命令速查</a> ·
   <a href="https://github.com/CoderSerio/java-npm/blob/main/README.md">English</a>
 </p>
 
@@ -22,7 +22,7 @@
 
 在 Windows、macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/java-npm-cli)。
 
-如果 PowerShell 提示禁止运行脚本，可以直接使用 `npm.cmd` 和 `jpm.cmd`。[Windows 快速开始](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.zh-CN.md#windows-powershell)
+如果 PowerShell 提示禁止运行脚本，可以直接使用 `npm.cmd` 和 `jpm.cmd`。[Windows 快速开始](https://coderserio.github.io/java-npm/zh/docs/#windows-powershell)
 
 ```sh
 npm install --global java-npm-cli
@@ -86,7 +86,7 @@ jpm build
 | 开发、测试和打包 | `jpm dev`、`jpm test`、`jpm build` |
 | 选择 Java 和检查项目 | `jpm jdk list`、`jpm jdk install`、`jpm jdk use`、`jpm jdk env`、`jpm doctor` |
 
-[完整命令、别名和选项](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.zh-CN.md)
+[完整命令、别名和选项](https://coderserio.github.io/java-npm/zh/docs/)
 
 ## 使用 alpha 版
 
@@ -95,8 +95,8 @@ jpm build
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 在终端里浏览命令 | 运行 `jpm` 打开交互菜单，或用 `jpm --help` 查看列表。 |
-| 查看项目选用的 JDK 和依赖树 | 运行 `jpm jdk` 和 `jpm tree`。[配置指南](https://github.com/CoderSerio/java-npm/blob/main/docs/configuration.md) |
-| 排查环境问题 | 运行 `jpm doctor`。[故障排查](https://github.com/CoderSerio/java-npm/blob/main/docs/troubleshooting.md) |
+| 查看项目选用的 JDK 和依赖树 | 运行 `jpm jdk` 和 `jpm tree`。[配置指南](https://coderserio.github.io/java-npm/zh/docs/configuration/) |
+| 排查环境问题 | 运行 `jpm doctor`。[故障排查](https://coderserio.github.io/java-npm/zh/docs/troubleshooting/) |
 | 报告问题或提交修复 | 欢迎用中文或英文交流。[反馈问题](https://github.com/CoderSerio/java-npm/issues) · [贡献指南](https://github.com/CoderSerio/java-npm/blob/main/CONTRIBUTING.md) · [安全问题报告](https://github.com/CoderSerio/java-npm/blob/main/SECURITY.md) |
 
 由 Carbon 与贡献者共同维护的独立开源项目。[MIT 许可证](https://github.com/CoderSerio/java-npm/blob/main/LICENSE)

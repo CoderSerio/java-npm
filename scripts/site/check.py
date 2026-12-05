@@ -1,0 +1,85 @@
+"""Check the published navigation, fragment links and crawler entry points."""
+
+from html.parser import HTMLParser
+import re
+from urllib.parse import urldefrag, urljoin
+from xml.etree import ElementTree as ET
+
+from build import BASE, OUT
+
+
+class Page(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.links = []
+        self.ids = set()
+        self.canonical = []
+        self.alternates = {}
+        self.menu = []
+        self.in_header = False
+        self.feed(path.read_text())
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "id" in attrs:
+            self.ids.add(attrs["id"])
+        if tag == "header" and attrs.get("class") == "site-header":
+            self.in_header = True
+        if tag == "a" and self.in_header:
+            self.menu.append(attrs["href"])
+        if tag == "link" and attrs.get("rel") == "canonical":
+            self.canonical.append(attrs["href"])
+        if tag == "link" and "hreflang" in attrs:
+            self.alternates[attrs["hreflang"]] = attrs["href"]
+        self.links.extend(attrs[key] for key in ("href", "src") if key in attrs)
+
+    def handle_endtag(self, tag):
+        if tag == "header":
+            self.in_header = False
+
+
+pages = {}
+for path in OUT.rglob("index.html"):
+    url = urljoin(BASE, path.relative_to(OUT).as_posix().removesuffix("index.html"))
+    pages[url] = Page(path)
+sitemap = ET.parse(OUT / "sitemap.xml")
+urls = sitemap.findall("{*}url")
+assert {node.findtext("{*}loc") for node in urls} == set(pages)
+for node in urls:
+    url = node.findtext("{*}loc")
+    page = pages[url]
+    assert page.canonical == [url], url
+    assert page.alternates == {
+        link.get("hreflang"): link.get("href") for link in node.findall("{*}link")
+    }, url
+    assert set(page.alternates) == {"en", "zh-CN", "x-default"}, url
+    for alternate in page.alternates.values():
+        assert pages[alternate].alternates == page.alternates, alternate
+    home = BASE + ("zh/" if url.startswith(BASE + "zh/") else "")
+    assert [urljoin(url, link) for link in page.menu] == [
+        home,
+        home + "guide/",
+        home + "docs/",
+        "https://github.com/CoderSerio/java-npm",
+        page.alternates["en"],
+        page.alternates["zh-CN"],
+    ], url
+    for link in page.links:
+        target, fragment = urldefrag(urljoin(url, link))
+        assert "/blob/HEAD/docs/" not in target and "/blob/main/docs/" not in target, (
+            url,
+            link,
+        )
+        if not target.startswith(BASE):
+            continue
+        if target in pages:
+            assert not fragment or fragment in pages[target].ids, (url, link)
+        else:
+            assert (OUT / target.removeprefix(BASE)).is_file(), (url, link)
+for link in re.findall(r"\]\((.*?)\)", (OUT / "llms.txt").read_text()):
+    assert link in pages or (
+        link.startswith(BASE) and (OUT / link.removeprefix(BASE)).is_file()
+    ), link
+print(
+    f"Checked {len(pages)} pages, their shared navigation, internal links, sitemap and llms.txt."
+)

@@ -39,3 +39,11 @@
   .guide-index li + li { margin: 0; }
   .guide-index a { text-decoration: underline; text-decoration-color: var(--rule-2); text-underline-offset: .2em; }
 }
+
+.reference { min-width: 0; overflow-wrap: anywhere; }
+.reference h2 { margin-top: 2.5rem; }
+.reference table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+.reference th, .reference td { padding: .7rem .55rem; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.reference td code, .reference li code { color: var(--ink); font: .9em var(--mono); }
+.reference :is(ol, ul) { padding-inline-start: 1.5rem; }
+.reference li { margin: .5rem 0; }

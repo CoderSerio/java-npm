@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://coderserio.github.io/java-npm/">Website &amp; demo</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md#command-overview">All commands</a> ·
+  <a href="https://coderserio.github.io/java-npm/docs/#command-overview">All commands</a> ·
   <a href="https://github.com/CoderSerio/java-npm/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 
@@ -22,7 +22,7 @@ Declare Maven dependencies in `package.json`. Run `jpm dev`, edit a Java control
 
 Install the [npm alpha](https://www.npmjs.com/package/java-npm-cli) on Windows, macOS or Linux with Node.js 22 or later.
 
-In PowerShell, use `npm.cmd` and `jpm.cmd` if script execution is restricted. [Windows quick start](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md#windows-powershell)
+In PowerShell, use `npm.cmd` and `jpm.cmd` if script execution is restricted. [Windows quick start](https://coderserio.github.io/java-npm/docs/#windows-powershell)
 
 ```sh
 npm install --global java-npm-cli
@@ -86,7 +86,7 @@ If you edit the manifest yourself, run `jpm install` to synchronize the POM. jpm
 | Develop and ship | `jpm dev`, `jpm test`, `jpm build` |
 | Set up Java and check the project | `jpm jdk list`, `jpm jdk install`, `jpm jdk use`, `jpm jdk env`, `jpm doctor` |
 
-[All commands, aliases and options](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md#command-overview)
+[All commands, aliases and options](https://coderserio.github.io/java-npm/docs/#command-overview)
 
 ## Working with the alpha
 
@@ -95,8 +95,8 @@ This release targets **new, single-module Spring MVC projects on Windows, macOS 
 | When you want to… | Start here |
 | --- | --- |
 | Explore commands in your terminal | Run `jpm` for the interactive menu, or `jpm --help` for a list. |
-| See which JDK and dependencies a project uses | Run `jpm jdk` and `jpm tree`. [Configuration guide](https://github.com/CoderSerio/java-npm/blob/main/docs/configuration.md) |
-| Diagnose a setup problem | Run `jpm doctor`. [Troubleshooting](https://github.com/CoderSerio/java-npm/blob/main/docs/troubleshooting.md) |
+| See which JDK and dependencies a project uses | Run `jpm jdk` and `jpm tree`. [Configuration guide](https://coderserio.github.io/java-npm/docs/configuration/) |
+| Diagnose a setup problem | Run `jpm doctor`. [Troubleshooting](https://coderserio.github.io/java-npm/docs/troubleshooting/) |
 | Report a bug or contribute a fix | English and Chinese are both welcome. [Issues](https://github.com/CoderSerio/java-npm/issues) · [Contributing](https://github.com/CoderSerio/java-npm/blob/main/CONTRIBUTING.md) · [Security](https://github.com/CoderSerio/java-npm/blob/main/SECURITY.md) |
 
 An independent open-source project by Carbon and contributors. [MIT license](https://github.com/CoderSerio/java-npm/blob/main/LICENSE)

@@ -34,6 +34,19 @@ npm pack
 
 `npm test` builds before running Node's test runner. Tests import the built modules and use temporary directories, fake JDKs, and mocked downloads. `npm ci` needs access to dependencies; the test suite itself should not require internet access or a preinstalled JDK. A real Java smoke test needs an appropriate JDK and network/cache access.
 
+## Preview the product site
+
+From the repository root, run the following with Python 3.10+ in a virtual environment. The build renders both languages, the shared navigation, the sitemap and Markdown copies of the reference pages into `.site-build/`.
+
+```sh
+python -m pip install -r scripts/site/requirements.txt
+python scripts/site/build.py
+python scripts/site/check.py
+python -m http.server --directory .site-build
+```
+
+The published sitemap is at `/java-npm/sitemap.xml`. Documentation pages expose an equivalent `index.md`, indexed in `/java-npm/llms.txt`. Crawlers read robots policy at the host root (`/robots.txt`), which is outside this project’s Pages deployment.
+
 ## Branches and PR titles
 
 Use short-lived branches named `<type>/<kebab-case-topic>`, such as `feat/jdk-selection`, `fix/pom-validation`, or `docs/quick-start`.

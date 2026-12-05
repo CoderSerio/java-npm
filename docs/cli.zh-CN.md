@@ -31,4 +31,4 @@
 
 如果 PowerShell 提示禁止运行脚本，可直接使用 `npm.cmd` 和 `jpm.cmd`。例如，`npm.cmd install -g java-npm-cli` 安装工具，`jpm.cmd --version` 查看版本。进入项目后，`jpm.cmd jdk use 21` 为 jpm 选择 Java 21，随后可用 `jpm.cmd dev` 启动应用。
 
-[中文快速开始](https://coderserio.github.io/java-npm/zh/guide/) · [完整参数说明（英文）](cli.md) · [配置指南（英文）](configuration.md)
+[中文快速开始](https://coderserio.github.io/java-npm/zh/guide/) · [完整参数说明（英文）](cli.md) · [项目配置](configuration.zh-CN.md)
