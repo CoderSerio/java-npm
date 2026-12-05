@@ -1,0 +1,25 @@
+docs/launch/brand.md
+  s_37b9d008a9f9ee::t_b10a1fe8174a59 3
+  s_37b9d008a9f9ee::t_c4eea4ed44416c 7-9,11,17
+scripts/render-brand.py
+  s_37b9d008a9f9ee::t_5a9c7d2d4cc97d 34,40-41
+  s_37b9d008a9f9ee::t_67ac932f9d89d3 3,6,10,16-26,30-33,35-39
+assets/brand/jpm.svg
+  s_37b9d008a9f9ee::t_23208a1fcb9cc5 1,3,5-9,11-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "23ce2a97168d8537960e49d301858d163a8f398c",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
