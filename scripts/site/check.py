@@ -16,6 +16,7 @@ class Page(HTMLParser):
         self.canonical = []
         self.alternates = {}
         self.menu = []
+        self.content_links = []
         self.in_header = False
         self.in_command_index = False
         self.command_links = []
@@ -36,6 +37,8 @@ class Page(HTMLParser):
             self.command_headings.add(attrs["id"])
         if tag == "a" and self.in_header:
             self.menu.append(attrs["href"])
+        if tag == "a" and not self.in_header and "href" in attrs:
+            self.content_links.append(attrs["href"])
         if tag == "link" and attrs.get("rel") == "canonical":
             self.canonical.append(attrs["href"])
         if tag == "link" and "hreflang" in attrs:
@@ -75,6 +78,13 @@ for node in urls:
         page.alternates["en"],
         page.alternates["zh-CN"],
     ], url
+    for link in page.content_links:
+        target, _ = urldefrag(urljoin(url, link))
+        if target in pages:
+            assert target.startswith(BASE + "zh/") == url.startswith(BASE + "zh/"), (
+                url,
+                link,
+            )
     if url.startswith(home + "docs/"):
         reference = home + "docs/"
         fragments = []
