@@ -6,7 +6,7 @@ import { resolveJdk, installJdk, listJdks, listRemoteJdks, majorVersion, shellSw
 import { readJavaConfig, writeJavaConfig } from './config.js';
 import { runMaven, runDev, wrapperPath } from './maven.js';
 import { inspectDoctor } from './doctor.js';
-import { readProject, saveProject, syncPom, parseDependency, validateManifest, isScope } from './project.js';
+import { readBuildProject, readProject, saveProject, syncPom, parseDependency, validateManifest, isScope } from './project.js';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { banner, choose, cleanText, color, interactive, PromptCancelled, question, terminalOutput } from './terminal.js';
@@ -16,7 +16,7 @@ const help = `jpm — a frontend-friendly Java workflow
   jpm                            Open the interactive welcome page
   jpm create <name> [--java 21] [--boot <version>] [--group com.example] [--initializr <url>] [-y]
   jpm doctor [--json]             Inspect the project and environment without changing files
-  jpm install                    Resolve Java dependencies with Maven Wrapper
+  jpm install                    Prepare the project JDK and resolve Java dependencies
   jpm add <group:artifact[@version]> [--scope test] [--optional]
   jpm remove <group:artifact>     Remove a Java dependency
   jpm list [--json]               Show declared Java dependencies without resolving them
@@ -113,8 +113,10 @@ async function compileTarget(cwd: string) {
       if (errorCode(error) !== 'ENOENT') throw error;
     }
     if (directory === userDirectory || path.dirname(directory) === directory) return undefined;
-    const repository = await lstat(path.join(directory, '.git')).catch(error => { if (errorCode(error) !== 'ENOENT') throw error; });
-    if (repository) return undefined;
+    for (const boundary of ['pom.xml', '.git']) {
+      const entry = await lstat(path.join(directory, boundary)).catch(error => { if (errorCode(error) !== 'ENOENT') throw error; });
+      if (entry) return undefined;
+    }
   }
 }
 
@@ -128,6 +130,19 @@ async function configuredJava(cwd: string, explicit?: string) {
 function showDownloadProgress(received: number, total: number) {
   const mib = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
   console.error(`Temurin: ${mib(received)} / ${mib(total)} MiB (${Math.floor(100 * received / total)}%)`);
+}
+
+function installOptions(version: string | number | undefined) {
+  return {
+    installIfMissing: true,
+    onProgress: showDownloadProgress,
+    onInstall: () => console.log(`JDK ${version} is not installed. Downloading Temurin ${version}…`),
+  };
+}
+
+function mavenArguments(args: string[]) {
+  if (args.length && args[0] !== '--') throw new Error('Pass Maven arguments after --, for example jpm build -- -DskipTests.');
+  return args.slice(1);
 }
 
 async function showJdks(cwd: string, major?: number, remote = false) {
@@ -216,8 +231,8 @@ async function create(args: string[]) {
   java ??= defaultJava;
   const result = await createProject(name, { java, boot: values.boot, group: values.group, packageName: values['package-name'], initializrUrl: values.initializr });
   if (wizard) {
-    console.log(`\n  ${color('✓', 'blue')} Created ${cleanText(result.directory)}\n\n  ${color('Next steps', 'text')}\n\n    cd ${name}\n    jpm jdk use ${java}\n    jpm install\n    jpm dev\n\n  After the application starts, open http://localhost:8080.\n  jdk use downloads Temurin only if a matching local JDK is missing.\n`);
-  } else console.log(`\nCreated ${result.directory}\n\n  cd ${name}\n  jpm jdk use ${java}\n  jpm install\n  jpm dev\n\nThen open http://localhost:8080. jdk use downloads Temurin only if a matching local JDK is missing.`);
+    console.log(`\n  ${color('✓', 'blue')} Created ${cleanText(result.directory)}\n\n  ${color('Next steps', 'text')}\n\n    cd ${name}\n    jpm install\n    jpm dev\n\n  After the application starts, open http://localhost:8080.\n  jpm install downloads Temurin only if a matching local JDK is missing.\n`);
+  } else console.log(`\nCreated ${result.directory}\n\n  cd ${name}\n  jpm install\n  jpm dev\n\nThen open http://localhost:8080. jpm install downloads Temurin only if a matching local JDK is missing.`);
 }
 
 export async function main(args = process.argv.slice(2)) {
@@ -260,7 +275,7 @@ export async function main(args = process.argv.slice(2)) {
       if (positionals.length !== 1) throw new Error('Usage: jpm jdk use <major> [--global]');
       const major = majorVersion(positionals[0]);
       if (!values.global) requireCompatibleJdk(major, await compileTarget(cwd));
-      const jdk = await resolveJdk(major, { installIfMissing: true, onProgress: showDownloadProgress, onInstall: () => console.log(`JDK ${major} is not installed. Downloading Temurin ${major}…`) });
+      const jdk = await resolveJdk(major, installOptions(major));
       const file = await writeJavaConfig(cwd, jdk.version, { global: values.global });
       console.log(`Saved Java ${jdk.version} in ${file}.\nJDK: ${jdk.home}\nTo switch this terminal too, run: ${shellSwitchCommand(values.global ? String(jdk.version) : '')}`);
     } else if (['env', 'install', 'i'].includes(action) && jdkArgs.length <= 1) {
@@ -275,7 +290,14 @@ export async function main(args = process.argv.slice(2)) {
     return 0;
   }
   if (!['install', 'add', 'remove', 'list', 'tree', 'sync', 'dev', 'build', 'test'].includes(command)) throw new Error(`Unknown command: ${command}. Run jpm --help.`);
-  const manifest = await readProject(cwd);
+  const isBuild = command === 'build' || command === 'test';
+  const manifest = isBuild ? await readBuildProject(cwd) : await readProject(cwd);
+  if (!manifest) {
+    const forwarded = mavenArguments(rest);
+    const { version } = await readJavaConfig(cwd);
+    const env = version ? (await resolveJdk(version)).env : process.env;
+    return runMaven(cwd, [command === 'build' ? 'package' : 'test', ...forwarded], { env });
+  }
   if (command === 'list') {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { json: { type: 'boolean' } } });
     if (positionals.length) throw new Error('Usage: jpm list [--json]');
@@ -324,11 +346,12 @@ export async function main(args = process.argv.slice(2)) {
     console.log('pom.xml is up to date.');
     return 0;
   }
-  if (rest.length && rest[0] !== '--') throw new Error('Pass Maven arguments after --, for example jpm build -- -DskipTests.');
-  const forwarded = rest.slice(1);
+  const forwarded = mavenArguments(rest);
   const { version } = await readJavaConfig(cwd, { fallbackVersion: manifest.java.version });
   requireCompatibleJdk(version, manifest.java.version);
-  const jdk = await resolveJdk(version);
+  const prepare = command === 'install' && !added;
+  if (prepare) await wrapperPath(cwd);
+  const jdk = await resolveJdk(version, prepare ? installOptions(version) : {});
   if (added) {
     await wrapperPath(cwd);
     await saveProject(cwd, manifest);

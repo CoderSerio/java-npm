@@ -23,6 +23,8 @@ Version 0.1.0-alpha.2 adds support for native PowerShell, Maven Wrapper projects
 
 ## Proposals requiring design work
 
-Existing Maven project import, Gradle, multi-module projects, additional templates, exact JDK vendor/build pinning, and Java dependency locking need separate designs and tests. They are not part of the current support promise.
+The development version delegates build and test for existing Maven reactors to their root wrapper. It also provisions a missing JDK during install in jpm-managed projects.
+
+Existing Maven project import, Gradle, multi-module scaffolding, development reload and JSON dependency management, additional templates, exact JDK vendor/build pinning, and Java dependency locking need separate designs and tests. They are not part of the current support promise.
 
 Use the feature-request template to explain a concrete workflow, current workaround, and expected benefit. Avoid treating this list as a commitment to implement every item.

@@ -92,6 +92,8 @@ If you edit the manifest yourself, run `jpm install` to synchronize the POM. jpm
 
 This release targets **new, single-module Spring MVC projects on Windows, macOS and Linux**. See the roadmap for existing Maven projects, Gradle and multi-module builds. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
+The development branch also supports build and test in existing Maven multi-module projects with a root wrapper. In generated projects, `jpm install` can provision the selected JDK.
+
 | When you want to… | Start here |
 | --- | --- |
 | Explore commands in your terminal | Run `jpm` for the interactive menu, or `jpm --help` for a list. |

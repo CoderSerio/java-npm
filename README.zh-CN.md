@@ -92,6 +92,8 @@ jpm build
 
 当前支持在 **Windows、macOS 和 Linux 上新建单模块 Spring MVC 项目**。已有 Maven 项目的导入、Gradle 和多模块构建的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
+开发分支还支持在已有 Maven 多模块项目的根目录通过 Wrapper 构建和测试。在新建的 jpm 项目中，`jpm install` 可以自动准备选定的 JDK。
+
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 在终端里浏览命令 | 运行 `jpm` 打开交互菜单，或用 `jpm --help` 查看列表。 |

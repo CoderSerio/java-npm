@@ -43,8 +43,8 @@ async function findProjectFile(cwd: string, homeDir: string, forWrite = false) {
   for (let directory = cwd; directory !== homeDir; directory = path.dirname(directory)) {
     const file = path.join(directory, '.jpmrc');
     if (await fileInfo(file)) return file;
-    // A package or repository root owns its selection; never inherit an outer workspace's rc.
-    if (await fileInfo(path.join(directory, 'package.json')) || await fileInfo(path.join(directory, '.git'))) return forWrite ? file : undefined;
+    // A project or repository root owns its selection independently of outer workspaces.
+    if (await fileInfo(path.join(directory, 'package.json')) || await fileInfo(path.join(directory, 'pom.xml')) || await fileInfo(path.join(directory, '.git'))) return forWrite ? file : undefined;
     if (path.dirname(directory) === directory) break;
   }
   return undefined;

@@ -170,7 +170,37 @@ test('JDK i installs without selecting, use installs missing JDKs, and both reus
   assert.doesNotMatch((await runWithFetch(['jdk', 'use', '91'], noNetwork)).stdout, /Downloading/);
   await runWithFetch(['jdk', 'i'], noNetwork);
   await runWithFetch(['jdk', 'install', '91'], noNetwork);
+  await rm(path.join(userDirectory, '.jpm', 'jdks', '91'), { recursive: true });
+  assert.match((await runWithFetch(['install'], download)).stdout, /Downloading Temurin 91/);
+  assert.match(await readFile(path.join(cwd, 'selected-java.txt'), 'utf8'), /jdks\/91$/);
+  await runWithFetch(['install'], noNetwork);
   assert.equal(await readFile(path.join(cwd, '.jpmrc'), 'utf8'), 'java=91\n');
+});
+
+test('build and test delegate a Maven reactor to its root wrapper and preserve its POM', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  await run(['sync']);
+  const generated = await readFile(path.join(cwd, 'pom.xml'), 'utf8');
+  const pom = '<project><packaging>pom</packaging><modules><module>orders</module><module>web</module></modules></project>';
+  await writeFile(path.join(cwd, 'pom.xml'), pom);
+  await rm(path.join(cwd, 'package.json'));
+  await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}\nconsole.log(JSON.stringify([process.env.JAVA_HOME, ...process.argv.slice(2)]));\n`, { mode: 0o755 });
+  // The reactor lives inside a workspace whose Java selection must not leak in.
+  await writeFile(path.join(cwd, '..', '.jpmrc'), 'java=99\n');
+  const [home, ...args] = JSON.parse((await run(['build', '--', '-pl', ':web', '-am'])).stdout);
+  assert.match(home, /java\/17$/);
+  assert.deepEqual(args, ['package', '-pl', ':web', '-am']);
+  await writeFile(path.join(cwd, '.jpmrc'), 'java=21\n');
+  await writeFile(path.join(cwd, 'package.json'), '{"name":"frontend"}');
+  const [selected, goal] = JSON.parse((await run(['run', 'test'])).stdout);
+  assert.match(selected, /java\/21$/);
+  assert.equal(goal, 'test');
+  assert.equal(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), pom);
+  await writeFile(path.join(cwd, 'package.json'), '{"java":null}');
+  await assert.rejects(run(['build']), e => /java configuration/.test(e.stderr));
+  await writeFile(path.join(cwd, 'pom.xml'), generated);
+  await rm(path.join(cwd, 'package.json'));
+  await assert.rejects(run(['test']), e => /Restore the jpm package.json/.test(e.stderr));
 });
 
 test('JDK use rejects incompatible targets before fetching and preserves selection after a download failure', async t => {

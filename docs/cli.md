@@ -86,6 +86,8 @@ Use `group:artifact[@version]`, optionally followed by `--scope` (`compile`, `ru
 
 ### `jpm install`
 
+In the development version, install reuses the selected local JDK or downloads and verifies Temurin, then runs the project wrapper with that JDK. On the published alpha.2, run `jpm jdk use 21` first.
+
 Run `jpm install` in the project directory to synchronize the POM and fetch Java dependencies and plugins through Maven’s `dependency:go-offline` goal.
 
 ### `jpm list`
@@ -125,6 +127,8 @@ Dev mode requires the Boot DevTools dependency. It watches Java and resource fil
 Run `jpm test` for all Java tests. To select the generated HTTP test, run `jpm test -- -Dtest=JpmHelloTests`. Arguments after `--` go to Maven, including `--help`.
 
 ### `jpm build`
+
+**Existing Maven reactors (development version):** Run `jpm build` or `jpm test` at the root containing the aggregator POM and Maven Wrapper. For example, `jpm build -- -pl :web -am` builds web and its required modules. Maven uses the existing POMs and writes artifacts under each module’s `target/`. A configured jpm JDK takes precedence over the shell environment. Multi-module dev and JSON dependency editing are outside this workflow.
 
 Run `jpm build` to invoke Maven’s package phase, run tests and write the executable JAR to `target/`. Use `jpm build -- -DskipTests` to skip test execution.
 

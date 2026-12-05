@@ -38,6 +38,8 @@ jpm add org.assertj:assertj-core --scope test
 
 ### `jpm build`
 
+**已有 Maven 多模块工程（开发版）**：在包含聚合 `pom.xml` 和 Maven Wrapper 的根目录运行 `jpm build` 或 `jpm test`。例如 `jpm build -- -pl :web -am` 会构建 web 及它依赖的模块。Maven 使用原有 POM；产物在各模块的 `target/`。已有 jpm 的 Java 选择时使用选定的 JDK，否则沿用终端环境。多模块项目的 `dev` 和 JSON 依赖编辑尚未支持。
+
 运行 `jpm build` 会执行测试，并在 `target/` 下生成可执行 JAR。若要跳过测试执行，使用 `jpm build -- -DskipTests`。
 
 ### `jpm create`
@@ -61,6 +63,8 @@ jpm create hello-jpm --java 21 -y
 运行 `jpm help` 打印命令帮助，也可以写成 `jpm --help` 或 `jpm -h`。
 
 ### `jpm install`
+
+开发版在新建的 jpm 工程中自动复用选定版本的本机 JDK，缺少时下载并校验 Temurin，再运行项目的 Maven Wrapper。仅对 Maven 子进程设置 Java 环境。已发布的 alpha.2 请先运行 `jpm jdk use 21`。
 
 手动修改 `package.json` 后运行 `jpm install`。它同步 POM，再通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件。
 
