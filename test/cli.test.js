@@ -550,6 +550,13 @@ test('init keeps dependency order and refuses conflicting Java targets and profi
   };
   await refuses(initializrPom('\n\t\t<maven.compiler.release>17</maven.compiler.release>'), [], /different Java targets \(maven\.compiler\.release 17, java\.version 21\)/);
   await refuses(initializrPom(), ['--java', '25'], /targets Java 21, so --java 25/);
+  // The compiler plugin's own settings override the target properties.
+  const compiler = (where, setting) => {
+    const plugin = `<plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version><configuration>${setting}</configuration></plugin>`;
+    return initializrPom().replace('<build><plugins>', where === 'managed' ? `<build><pluginManagement><plugins>${plugin}</plugins></pluginManagement><plugins>` : `<build><plugins>${plugin}`);
+  };
+  await refuses(compiler('plugins', '<release>17</release>'), [], /different Java targets \(java\.version 21, maven-compiler-plugin release 17\)/);
+  await refuses(compiler('managed', '<target>17</target>'), [], /maven-compiler-plugin target 17/);
   await refuses(initializrPom().replace('<properties>', '<profiles><profile><id>all</id><modules><module>api</module></modules></profile></profiles>\n\t<properties>'), [], /Multi-module/);
 });
 

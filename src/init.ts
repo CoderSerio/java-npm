@@ -121,9 +121,12 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
   }
 
   // package.json must name the target Maven compiles for, so conflicting or overridden targets are refused.
-  const targets = ['maven.compiler.release', 'java.version', 'maven.compiler.target']
-    .map(key => [key, field(project.properties, key)] as const)
-    .filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string' && !entry[1].includes('${'));
+  const compilers = [...plugins, ...records(field(field(field(project.build, 'pluginManagement'), 'plugins'), 'plugin'))]
+    .filter(plugin => plugin.artifactId === 'maven-compiler-plugin').map(plugin => plugin.configuration);
+  const targets = [
+    ...['maven.compiler.release', 'java.version', 'maven.compiler.target'].map(key => [key, field(project.properties, key)] as const),
+    ...compilers.flatMap(configuration => ['release', 'target'].map(key => [`maven-compiler-plugin ${key}`, field(configuration, key)] as const)),
+  ].filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string' && !entry[1].includes('${'));
   const declared = new Set(targets.map(([, value]) => value));
   if (declared.size > 1) throw new Error(`pom.xml sets different Java targets (${targets.map(([key, value]) => `${key} ${value}`).join(', ')}). Make them agree, then run jpm init again.`);
   const [pomVersion] = declared;
@@ -140,22 +143,31 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
   const adopted = writable ? adopt(project, String(version), existing) : 'pom.xml is a symlink or not writable';
   if (typeof adopted !== 'string') {
     // The generated POM has the same Maven model; only comments would be lost, so keep a copy when there are some.
-    let backup;
+    let backup: string | undefined;
     if (xml.replaceAll('<!-- lookup parent from repository -->', '').includes('<!--')) {
-      backup = 'pom.xml.bak';
-      try { await writeFile(path.join(cwd, backup), xml, { flag: 'wx' }); }
+      try { await writeFile(path.join(cwd, 'pom.xml.bak'), xml, { flag: 'wx' }); }
       catch (error) {
         if (errorCode(error) === 'EEXIST') throw new Error('pom.xml.bak already exists. Move it aside, then run jpm init again.');
         throw error;
       }
+      backup = 'pom.xml.bak';
     }
-    await atomicWrite(packageFile, `${JSON.stringify(adopted, null, indent)}\n`);
-    try { await atomicWrite(pomFile, renderPom(adopted)); }
-    catch (error) {
-      // Put package.json back so jpm init can be retried.
-      if (originalText === undefined) await rm(packageFile, { force: true });
-      else await atomicWrite(packageFile, originalText);
-      if (backup) await rm(path.join(cwd, backup), { force: true });
+    let savedManifest = false;
+    try {
+      await atomicWrite(packageFile, `${JSON.stringify(adopted, null, indent)}\n`);
+      savedManifest = true;
+      await atomicWrite(pomFile, renderPom(adopted));
+    } catch (error) {
+      // Undo every step so jpm init can be retried, and say what could not be undone.
+      const leftovers = [];
+      if (savedManifest) {
+        try {
+          if (originalText === undefined) await rm(packageFile, { force: true });
+          else await atomicWrite(packageFile, originalText);
+        } catch { leftovers.push('remove the java configuration from package.json'); }
+      }
+      if (backup) await rm(path.join(cwd, backup), { force: true }).catch(() => leftovers.push(`delete ${backup}`));
+      if (leftovers.length) throw new Error(`${errorMessage(error)} Before running jpm init again, ${leftovers.join(' and ')}.`);
       throw error;
     }
     return { mode: 'managed', manifest: adopted, backup };

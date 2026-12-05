@@ -80,7 +80,7 @@ cd existing-spring-app
 jpm init
 ```
 
-`jpm init` 让 jpm 接手已有的单模块 Spring Boot 项目，前提是项目带有 Maven Wrapper（`mvnw` 或 `mvnw.cmd`）。它在 `package.json` 中加入 `java` 配置，文件不存在时会新建；已有的 `package.json`（比如前端项目的）其他字段保持不变。Java 编译目标取自 POM 中的 `java.version`、`maven.compiler.release` 或 `maven.compiler.target`；POM 没有设置时，用 `--java <major>` 指定。如果这几项互相矛盾，或 `--java` 与它们不同，init 会停止：`package.json` 记录的必须是 Maven 实际使用的编译目标。
+`jpm init` 让 jpm 接手已有的单模块 Spring Boot 项目，前提是项目带有 Maven Wrapper（`mvnw` 或 `mvnw.cmd`）。它在 `package.json` 中加入 `java` 配置，文件不存在时会新建；已有的 `package.json`（比如前端项目的）其他字段保持不变。Java 编译目标取自 POM 中的 `java.version`、`maven.compiler.release` 或 `maven.compiler.target`，或 `maven-compiler-plugin` 配置中的 `<release>`/`<target>`；POM 没有设置时，用 `--java <major>` 指定。如果这几项互相矛盾，或 `--java` 与它们不同，init 会停止：`package.json` 记录的必须是 Maven 实际使用的编译目标。
 
 - 如果 `package.json` 能完整描述这个 POM，jpm 会接管它：之后的 POM 由 `package.json` 生成，Maven 模型保持不变，依赖改用 `jpm add` 和 `jpm remove` 管理。生成的 POM 不保留注释，因此带注释的 POM 会先复制为 `pom.xml.bak`。
 - 否则（比如有额外的 properties、插件、BOM 或仓库），`pom.xml` 仍由你维护，jpm 不会修改它，`package.json` 中会记录 `"pom": "manual"`。`jpm dev`、`test`、`build`、`install`、`tree`、`jdk` 和 `doctor` 照常使用；依赖直接在 `pom.xml` 中修改，不使用 `add`、`remove`、`list` 或 `sync`。输出会说明是 POM 中的哪些设置让它保持手动维护。`jpm dev` 监听 `src/main`；使用其他源码目录的项目仍可以测试和构建。
