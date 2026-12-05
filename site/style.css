@@ -247,14 +247,12 @@ html:not(.js) .channels { display: none; }
 .js:not(.hero-done) #steamWipe { transform: translateY(880px); }
 .js:not(.hero-running):not(.hero-done) .mark { visibility: hidden; }
 .js .hero .reveal { transition: opacity .7s ease, transform .9s var(--ease-out); }
-.js:not(.hero-done) .hero .reveal, .js:not(.hero-done) .site-header { opacity: 0; transform: translateY(18px); }
-.js .site-header { transition: opacity .7s ease, transform .9s var(--ease-out), background-color .3s ease, border-color .3s ease; }
-.js:not(.hero-done) .site-header { transform: translateY(-10px); }
+.js:not(.hero-done) .hero .reveal { opacity: 0; transform: translateY(18px); }
 .hero-done:not(.hero-skipped) .hero .reveal:nth-child(2) { transition-delay: .08s; }
 .hero-done:not(.hero-skipped) .hero .reveal:nth-child(3) { transition-delay: .16s; }
 .hero-done:not(.hero-skipped) .hero .reveal:nth-child(4) { transition-delay: .24s; }
 .hero-done:not(.hero-skipped) .hero .reveal:nth-child(5) { transition-delay: .32s; }
-.hero-skipped .hero .reveal, .hero-skipped .site-header { transition-duration: .35s; }
+.hero-skipped .hero .reveal { transition-duration: .35s; }
 
 /* ---------- tool chips ---------- */
 .chip { position: absolute; left: 0; top: 0; will-change: transform; }
@@ -453,7 +451,6 @@ h2 em { display: block; }
   .wrap { width: calc(100% - 2.5rem); }
   .navlinks { gap: 1rem; font-size: .86rem; }
   .language-picker { margin-left: -.65rem; }
-  .navlinks .hide-sm { display: none; }
   .hero { padding-bottom: 3.5rem; }
   .chip.optional { display: none; }
   .chip .tile { width: 2.5rem; height: 2.5rem; border-radius: .75rem; }

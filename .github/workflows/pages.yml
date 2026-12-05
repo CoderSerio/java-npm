@@ -5,6 +5,14 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'docs/**'
+      - 'scripts/site/**'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'docs/**'
+      - 'scripts/site/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -12,20 +20,24 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   upload:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - run: python3 -m pip install -r scripts/site/requirements.txt
+      - run: python3 scripts/site/build.py
+      - run: python3 scripts/site/check.py
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5.0.0
         with:
-          path: site
+          path: .site-build
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: upload
     runs-on: ubuntu-latest
     permissions:
