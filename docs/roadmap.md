@@ -13,6 +13,7 @@ The [first npm alpha](releases/0.1.0-alpha.1.md) is available for feedback on th
 ## Unreleased
 
 - Existing single-module Spring Boot Maven projects through `jpm init`, either taken over by `package.json` or with a hand-maintained POM. See the [command reference](cli.md#jpm-init).
+- Multi-module builds adopted with `jpm init`, with hand-maintained POMs. Commands apply to the module they run in, and `jpm dev` runs the application module. See [multi-module builds](cli.md#multi-module-builds).
 
 ## Native Windows
 
@@ -27,6 +28,6 @@ Version 0.1.0-alpha.2 adds support for native PowerShell, Maven Wrapper projects
 
 ## Proposals requiring design work
 
-Gradle, multi-module projects, additional templates, exact JDK vendor/build pinning, and Java dependency locking need separate designs and tests. They are not part of the current support promise.
+Gradle, multi-module projects managed from `package.json`, additional templates, exact JDK vendor/build pinning, and Java dependency locking need separate designs and tests. They are not part of the current support promise.
 
 Use the feature-request template to explain a concrete workflow, current workaround, and expected benefit. Avoid treating this list as a commitment to implement every item.

@@ -1,6 +1,7 @@
 import { errorCode, errorMessage, isJavaMajor, isRecord } from './validation.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile, writeFile, rename, unlink, lstat, chmod } from 'node:fs/promises';
+import { readFile, writeFile, rename, unlink, lstat, chmod, realpath } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import path from 'node:path';
 
 export interface JavaDependency {
@@ -139,6 +140,30 @@ export async function readProject(cwd: string) {
     if (error instanceof SyntaxError) throw new Error(`Invalid package.json: ${errorMessage(error)}`);
     throw error;
   }
+}
+
+/**
+ * Like npm, use the nearest package.json with a java configuration, so commands also work
+ * from a module or source directory. The search stops at the user's home or a repository root.
+ */
+export async function findProject(cwd: string) {
+  const home = await realpath(homedir()).catch(() => homedir());
+  const start = await realpath(cwd);
+  let unconfigured: unknown;
+  for (let directory = start; ; directory = path.dirname(directory)) {
+    try {
+      const manifest: unknown = JSON.parse(await readFile(path.join(directory, 'package.json'), 'utf8'));
+      if (isRecord(manifest) && manifest.java !== undefined) return { root: directory, manifest: validateManifest(manifest) };
+      if (directory === start) unconfigured = manifest;
+    } catch (error) {
+      if (error instanceof SyntaxError) throw new Error(`Invalid package.json${directory === start ? '' : ` in ${directory}`}: ${errorMessage(error)}`);
+      if (errorCode(error) !== 'ENOENT') throw error;
+    }
+    if (directory === home || path.dirname(directory) === directory) break;
+    if (await lstat(path.join(directory, '.git')).then(() => true, () => false)) break;
+  }
+  if (unconfigured !== undefined) validateManifest(unconfigured);
+  return undefined;
 }
 
 async function readManagedPom(cwd: string) {

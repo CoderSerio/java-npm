@@ -1,11 +1,11 @@
 import { errorCode, errorMessage, isJavaMajor, isRecord } from './validation.js';
-import { access, lstat, open, readFile, rm } from 'node:fs/promises';
+import { access, lstat, open, readFile, realpath, rm } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { wrapperPath } from './maven.js';
-import { atomicWrite, renderPom, validateManifest, type AnyManifest, type JavaDependency, type ProjectManifest } from './project.js';
+import { atomicWrite, findProject, renderPom, validateManifest, type AnyManifest, type JavaDependency, type ProjectManifest } from './project.js';
 
 export interface InitResult {
   mode: 'managed' | 'manual';
@@ -14,6 +14,8 @@ export interface InitResult {
   reason?: string;
   /** Copy of a POM whose comments the generated POM does not keep. */
   backup?: string;
+  /** Module directories of a multi-module build. */
+  modules?: string[];
 }
 
 const parser = new XMLParser({ parseTagValue: false, ignoreAttributes: true });
@@ -42,6 +44,81 @@ export function declaresDependency(xml: string, groupId: string, artifactId: str
   const dependencies = field(field(field(parser.parse(xml), 'project'), 'dependencies'), 'dependency');
   return records(dependencies).some(dependency => dependency.groupId === groupId && dependency.artifactId === artifactId);
 }
+
+const plugins = (project: Record<string, unknown>) => records(field(field(project.build, 'plugins'), 'plugin'));
+
+function parsePom(xml: string, name: string) {
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error(`${name} is not valid XML.`);
+  const project = field(parser.parse(xml), 'project');
+  if (!isRecord(project)) throw new Error(`${name} has no <project> element.`);
+  return project;
+}
+
+export interface MavenModule {
+  /** Directory relative to the build root, with / separators, as Maven's -pl accepts it. */
+  path: string;
+  /** Builds a Spring Boot application (declares spring-boot-maven-plugin). */
+  boot: boolean;
+  xml: string;
+  project: Record<string, unknown>;
+  /** Properties inherited from the aggregating POMs, overridden by its own. */
+  properties: Record<string, unknown>;
+}
+
+/** The modules of the Maven build rooted at root, depth-first; empty for a single-module project. */
+export async function readModules(root: string, project?: Record<string, unknown>): Promise<MavenModule[]> {
+  project ??= parsePom(await readFile(path.join(root, 'pom.xml'), 'utf8'), 'pom.xml');
+  const found: MavenModule[] = [];
+  const visit = async (directory: string, parent: Record<string, unknown>, properties: Record<string, unknown>, depth: number) => {
+    for (const name of [field(parent.modules, 'module')].flat()) {
+      if (typeof name !== 'string' || !name.trim()) continue;
+      const file = path.resolve(directory, name.trim().endsWith('.xml') ? name.trim() : path.join(name.trim(), 'pom.xml'));
+      const relative = path.relative(root, path.dirname(file)).split(path.sep).join('/');
+      if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error(`Module ${name.trim()} is outside the project directory, which jpm does not support.`);
+      if (found.some(module => module.path === relative)) continue;
+      if (depth > 8) throw new Error(`Modules are nested too deeply at ${relative}.`);
+      let xml;
+      try { xml = await readFile(file, 'utf8'); }
+      catch (error) {
+        if (errorCode(error) === 'ENOENT') throw new Error(`Module ${relative} has no ${path.basename(file)}.`);
+        throw error;
+      }
+      const module = parsePom(xml, `${relative}/${path.basename(file)}`);
+      const merged = { ...properties, ...(isRecord(module.properties) ? module.properties : {}) };
+      found.push({ path: relative, boot: plugins(module).some(plugin => plugin.artifactId === 'spring-boot-maven-plugin'), xml, project: module, properties: merged });
+      await visit(path.dirname(file), module, merged, depth + 1);
+    }
+  };
+  await visit(root, project, isRecord(project.properties) ? project.properties : {}, 0);
+  return found;
+}
+
+/** The Java targets a POM sets, with ${...} resolved from its properties; label prefixes each setting. */
+function javaTargets(project: Record<string, unknown>, properties: Record<string, unknown>, label: string) {
+  const compilers = [...plugins(project), ...records(field(field(field(project.build, 'pluginManagement'), 'plugins'), 'plugin'))]
+    .filter(plugin => plugin.artifactId === 'maven-compiler-plugin').map(plugin => plugin.configuration);
+  const targets = [
+    ...['maven.compiler.release', 'java.version', 'maven.compiler.target'].map(key => [key, field(properties, key)] as const),
+    ...compilers.flatMap(configuration => ['release', 'target'].map(key => [`maven-compiler-plugin ${key}`, field(configuration, key)] as const)),
+  ].filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string').map(([key, value]) => {
+    // Resolve ${...} from the POM's properties; anything else could compile for an unknown target.
+    let resolved = value;
+    for (let depth = 0; depth < 10 && resolved.includes('${'); depth++) {
+      resolved = resolved.replace(/\$\{([^}]+)\}/g, (expression, name: string) => {
+        const property = field(properties, name);
+        return typeof property === 'string' ? property : expression;
+      });
+    }
+    if (resolved.includes('${')) throw new Error(`${label} sets ${key} to ${value}, which jpm cannot resolve from the POM's properties. Set it to a literal Java version or a property defined in pom.xml, then run jpm init again.`);
+    return [key, resolved.trim()] as const;
+  });
+  // package.json must name the target Maven compiles for, so conflicting or overridden targets are refused.
+  const declared = new Set(targets.map(([, value]) => value));
+  if (declared.size > 1) throw new Error(`${label} sets different Java targets (${targets.map(([key, value]) => `${key} ${value}`).join(', ')}). Make them agree, then run jpm init again.`);
+  return [...declared];
+}
+
+const major = (version: string) => Number(version.replace(/^1\./, ''));
 
 /** The manifest that regenerates the same Maven model, or why there is none. */
 function adopt(project: Record<string, unknown>, version: string, existing?: Record<string, unknown>): ProjectManifest | string {
@@ -81,6 +158,11 @@ function adopt(project: Record<string, unknown>, version: string, existing?: Rec
 
 /** Adopt the Spring Boot Maven project in cwd by adding a java configuration to package.json. */
 export async function initProject(cwd: string, options: { java?: string } = {}): Promise<InitResult> {
+  // In a module of an adopted build, commands already use the build root's package.json.
+  if (!await lstat(path.join(cwd, '.git')).then(() => true, () => false)) {
+    const outer = await findProject(path.dirname(await realpath(cwd))).catch(() => undefined);
+    if (outer) throw new Error(`This directory is inside the jpm project at ${outer.root}; run jpm commands here, or jpm init there.`);
+  }
   const packageFile = path.join(cwd, 'package.json');
   let existing: Record<string, unknown> | undefined;
   let originalText: string | undefined;
@@ -107,39 +189,22 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
     if (errorCode(error) === 'ENOENT') throw new Error('No pom.xml here. jpm init adopts an existing Maven project; to start a new one, run jpm create <name>.');
     throw error;
   }
-  if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error('pom.xml is not valid XML.');
-  const project = field(parser.parse(xml), 'project');
-  if (!isRecord(project)) throw new Error('pom.xml has no <project> element.');
-  if (project.modules !== undefined || records(field(project.profiles, 'profile')).some(profile => profile.modules !== undefined)) throw new Error('Multi-module Maven projects are not supported yet. Run jpm init in a single-module Spring Boot project.');
-  const plugins = records(field(field(project.build, 'plugins'), 'plugin'));
-  if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent' && !plugins.some(plugin => plugin.artifactId === 'spring-boot-maven-plugin')) {
-    throw new Error('jpm init supports Spring Boot projects built with Maven, but pom.xml has neither the Spring Boot parent nor spring-boot-maven-plugin.');
+  const project = parsePom(xml, 'pom.xml');
+  if (records(field(project.profiles, 'profile')).some(profile => profile.modules !== undefined)) throw new Error('pom.xml declares modules in a profile. jpm init supports modules listed directly under <modules>.');
+  const modules = await readModules(cwd, project);
+  if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent' && !plugins(project).some(plugin => plugin.artifactId === 'spring-boot-maven-plugin') && !modules.some(module => module.boot)) {
+    throw new Error(`jpm init supports Spring Boot projects built with Maven, but ${modules.length ? 'neither pom.xml nor its modules use' : 'pom.xml has neither'} the Spring Boot parent ${modules.length ? 'or' : 'nor'} spring-boot-maven-plugin.`);
   }
   try { await wrapperPath(cwd); }
   catch {
     throw new Error(`jpm runs Maven through the Maven Wrapper, but ./${process.platform === 'win32' ? 'mvnw.cmd' : 'mvnw'} is missing or not executable. Add it with mvn wrapper:wrapper, then run jpm init again.`);
   }
 
-  // package.json must name the target Maven compiles for, so conflicting or overridden targets are refused.
-  const compilers = [...plugins, ...records(field(field(field(project.build, 'pluginManagement'), 'plugins'), 'plugin'))]
-    .filter(plugin => plugin.artifactId === 'maven-compiler-plugin').map(plugin => plugin.configuration);
-  const targets = [
-    ...['maven.compiler.release', 'java.version', 'maven.compiler.target'].map(key => [key, field(project.properties, key)] as const),
-    ...compilers.flatMap(configuration => ['release', 'target'].map(key => [`maven-compiler-plugin ${key}`, field(configuration, key)] as const)),
-  ].filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string').map(([key, value]) => {
-    // Resolve ${...} from the POM's own properties; anything else could compile for an unknown target.
-    let resolved = value;
-    for (let depth = 0; depth < 10 && resolved.includes('${'); depth++) {
-      resolved = resolved.replace(/\$\{([^}]+)\}/g, (expression, name: string) => {
-        const property = field(project.properties, name);
-        return typeof property === 'string' ? property : expression;
-      });
-    }
-    if (resolved.includes('${')) throw new Error(`pom.xml sets ${key} to ${value}, which jpm cannot resolve from the POM's properties. Set it to a literal Java version or a property defined in pom.xml, then run jpm init again.`);
-    return [key, resolved.trim()] as const;
-  });
-  const declared = new Set(targets.map(([, value]) => value));
-  if (declared.size > 1) throw new Error(`pom.xml sets different Java targets (${targets.map(([key, value]) => `${key} ${value}`).join(', ')}). Make them agree, then run jpm init again.`);
+  // A multi-module build needs a JDK for its highest target.
+  const declared = [
+    ...javaTargets(project, isRecord(project.properties) ? project.properties : {}, 'pom.xml'),
+    ...modules.flatMap(module => javaTargets(module.project, module.properties, `${module.path}/pom.xml`)),
+  ].toSorted((a, b) => major(b) - major(a));
   const [pomVersion] = declared;
   if (options.java !== undefined && pomVersion !== undefined && options.java !== pomVersion) throw new Error(`pom.xml targets Java ${pomVersion}, so --java ${options.java} would not change what Maven compiles for. Change the target in pom.xml, or omit --java.`);
   const version = options.java ?? pomVersion;
@@ -151,7 +216,8 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
 
   // jpm can only take over a POM it is able to replace.
   const writable = !(await lstat(pomFile)).isSymbolicLink() && await access(pomFile, constants.W_OK).then(() => true, () => false);
-  const adopted = writable ? adopt(project, String(version), existing) : 'pom.xml is a symlink or not writable';
+  const adopted = modules.length ? `it builds ${modules.length} modules (${modules.map(module => module.path).join(', ')}) and jpm generates single-module POMs only`
+    : writable ? adopt(project, String(version), existing) : 'pom.xml is a symlink or not writable';
   if (typeof adopted !== 'string') {
     // The generated POM has the same Maven model; only comments would be lost, so keep a copy when there are some.
     let backup: string | undefined;
@@ -194,5 +260,5 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
   }
   const manifest = { ...(existing ?? { name: path.basename(path.resolve(cwd)), private: true, scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' } }), java: { version: String(version), pom: 'manual' as const } };
   await atomicWrite(packageFile, `${JSON.stringify(manifest, null, indent)}\n`);
-  return { mode: 'manual', manifest, reason: adopted };
+  return { mode: 'manual', manifest, reason: adopted, ...(modules.length ? { modules: modules.map(module => module.path) } : {}) };
 }
