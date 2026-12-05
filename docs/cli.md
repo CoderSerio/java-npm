@@ -1,4 +1,4 @@
-# CLI reference
+# Command reference
 
 The npm package `java-npm-cli` installs the `jpm` command. Use `jpm --help` and `jpm --version` to inspect the installed CLI. Node 22+ is required. Windows support starts with 0.1.0-alpha.2.
 

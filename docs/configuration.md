@@ -84,7 +84,7 @@ The selection records only a major version, not a specific installation path or 
 
 ## Environment variables and mirrors
 
-Project creation, JDK downloads and version lookups reach external services. Both can be redirected without changing a project, so jpm keeps working behind mirrors or in restricted networks:
+Project creation, JDK downloads and version lookups reach external services. These requests can be redirected without changing a project, so jpm keeps working behind mirrors or in restricted networks:
 
 | Variable | Default | Used by |
 | --- | --- | --- |

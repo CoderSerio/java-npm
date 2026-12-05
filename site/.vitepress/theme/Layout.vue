@@ -31,7 +31,16 @@ if (import.meta.env.DEV) onMounted(() => {
 </script>
 
 <template>
-  <div v-if="page.isNotFound"><h1>404</h1><a :href="base">jpm</a></div>
+  <div v-if="page.isNotFound" class="guide-page">
+    <a class="guide-skip" href="#main">Skip to content</a>
+    <Header path="" :zh="false"/>
+    <main id="main" class="wrap not-found">
+      <p class="eyebrow">404</p>
+      <h1>This page doesn’t exist.</h1>
+      <p lang="zh-CN">页面不存在。</p>
+      <nav aria-label="Pages"><a class="btn primary" :href="base">Home · 首页</a><a class="btn ghost" :href="base + 'guide/'">Quick start</a><a class="btn ghost" :href="base + 'zh/guide/'">快速上手</a><a class="btn ghost" :href="base + 'docs/'">Docs</a></nav>
+    </main>
+  </div>
   <div v-else :class="{ 'guide-page': !home }">
     <a :class="home ? 'skip' : 'guide-skip'" href="#main">{{ zh ? '跳到正文' : 'Skip to content' }}</a>
     <Header :path="path" :zh="zh"/>
@@ -51,7 +60,7 @@ if (import.meta.env.DEV) onMounted(() => {
         <article class="guide-copy reference"><Content/></article>
       </main>
       <footer class="site-footer"><div class="wrap footer-row">
-        <a class="text-link" href="index.md">Markdown</a><a class="text-link" :href="base + 'llms.txt'">llms.txt</a><a class="text-link" :href="base + 'sitemap.xml'">Sitemap</a>
+        <a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">GitHub</a><a href="index.md">Markdown</a><a :href="base + 'llms.txt'">llms.txt</a>
       </div></footer>
     </template>
     <Content v-else/>

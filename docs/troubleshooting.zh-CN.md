@@ -1,26 +1,34 @@
 # 故障排查
 
-在生成的项目根目录运行 `jpm doctor --json`，查看 Node、JDK、Maven Wrapper 和 POM 的检查结果。
+先在项目根目录运行 `jpm --version`、`node --version` 和 `jpm doctor --json`。doctor 的输出有助于定位配置问题，但不能证明网络可达，也不能证明 Maven 构建会成功。
 
 | 现象 | 可以怎么查 |
 | --- | --- |
-| 找不到 jpm，或 PowerShell 禁止运行脚本 | 用 `npm.cmd install -g java-npm-cli` 安装，再运行 `jpm.cmd --version`。Windows 的 PATH 应包含 `npm.cmd prefix -g` 所显示的目录。macOS 和 Linux 检查 `npm prefix -g` 下的 `bin`。 |
-| 找不到项目清单 | 进入 `jpm create` 生成的目录，确认有 `package.json`。 |
-| JDK 缺失或版本过低 | 用 `jpm jdk list` 查看本机安装，再用 `jpm jdk use 21` 选择项目所需的主版本。完整 JDK 同时提供 java 和 javac。 |
-| POM 有手动改动 | 备份并检查 `pom.xml`，把要保留的依赖声明写入 `package.json`。确认后移走旧 POM，再运行 `jpm sync`。 |
-| 添加依赖后 Maven 报错 | 声明可能已保存。检查坐标、版本与 Maven 仓库连通性，再运行 `jpm install`。 |
-| 8080 端口被占用 | 运行 `jpm dev -- -Dspring-boot.run.arguments=--server.port=8081`，然后访问 8081 端口。 |
-| 保存后没有看到变化 | 先检查 Maven 编译日志。编译错误修复后重新保存；修改依赖、JDK 或构建配置后重新启动 `jpm dev`。 |
-| 请求成功但示例测试失败 | 生成的 HTTP 测试断言初始问候语。改了 Controller 后，在运行测试前恢复问候语或同步修改测试预期。 |
+| `jpm: command not found` | 运行 `npm install -g java-npm-cli`。macOS 和 Linux 检查 `npm prefix -g` 下的 `bin` 目录是否在 shell 的 PATH 中；Windows 检查 `npm.cmd prefix -g` 显示的目录是否在 PATH 中。PowerShell 禁止运行脚本时，用 `npm.cmd install -g java-npm-cli` 安装，再运行 `jpm.cmd`。 |
+| npm 找不到 `java-npm-cli` | 检查包名拼写：是 `java-npm-cli`，不是 `jpm` 或 `java-npm`。运行 `npm view java-npm-cli version --registry=https://registry.npmjs.org/`（PowerShell 禁止运行脚本时用 `npm.cmd view …`），如果能查到，再检查本机配置的 registry 或镜像。[npm 上的包](https://www.npmjs.com/package/java-npm-cli) |
+| 提示需要 Node 22 | 用版本管理工具切换到 Node 22 或更高版本，并在运行 jpm 的同一个终端里确认 `node --version`。 |
+| 找不到项目清单 | 在生成的应用根目录运行项目命令，而不是在 jpm 源码仓库或某个源码子目录中。 |
+| 找不到 JDK | 运行 `jpm jdk list`，选择同时提供 java 和 javac 的完整 JDK，或显式运行 `jpm jdk install <major>`。 |
+| JDK 低于编译目标 | 选择不低于 `package.json` 中 `java.version` 的 JDK；不要为了通过而悄悄降低编译目标。 |
+| 终端里的 Java 与 jpm 不一致 | 查看 `jpm jdk env` 的输出；如果也想切换当前终端，在 bash/zsh 中执行它。 |
+| Maven Wrapper 缺失或不可执行 | 恢复生成的 Wrapper 文件。macOS 和 Linux 用 `chmod +x mvnw` 恢复执行权限。 |
+| POM 被修改或不由 jpm 管理 | 备份并检查改动，jpm 不会覆盖它。只有确定要从 JSON 重新生成时，才删除它并运行 `jpm sync`。 |
+| `jpm add` 后 Maven 报错 | 依赖声明已经保存。修正坐标、版本或网络问题后运行 `jpm install`，或显式移除这条依赖。 |
+| Initializr 拒绝某个版本 | 选择 Initializr 当前提供的版本。旧的 Boot/Java 组合不一定仍然可用。 |
+| 8080 端口被占用 | 运行 `jpm dev -- -Dspring-boot.run.arguments=--server.port=8081`。 |
+| 开发模式下 Java 编译失败 | 阅读 Maven 输出，修复源码后重新保存。编译失败不会触发重启。 |
+| 配置或依赖改动没有生效 | 修改依赖、JDK 或构建配置后，停止并重新启动 `jpm dev`。 |
+| 请求成功但示例测试失败 | 生成的 HTTP 测试断言初始问候语。修改 Controller 后，运行测试前恢复问候语或同步更新测试预期。 |
+| JDK 安装被中断 | 确认没有安装进程仍在运行后，再删除提示中的过期锁。把不完整的安装目录移开，jpm 不会覆盖它。 |
 
-## 首次下载
+## <a id="network-and-private-repositories"></a>网络与私有仓库
 
-按终端最后执行的命令排查。校园网、公司网络或国内网络访问较慢时，可以先验证卡住的这一步。
+根据终端最后显示的命令和下载内容，判断是哪一个服务需要网络访问。
 
-1. **创建项目**：`jpm create` 需要访问 Spring Initializr 获取模板。如果连接失败，检查该服务的网络或代理设置。有兼容的 HTTPS 镜像时，可用 `--initializr` 指定地址，或设置 `JPM_INITIALIZR_URL`。
-2. **选择 JDK**：先运行 `jpm jdk list 21`。已有 JDK 时，将 `JAVA_HOME` 指向完整的 JDK 21 安装目录，再运行 `jpm jdk use 21`。使用 IntelliJ IDEA 时，可以从 Project SDK 查看安装路径，确认其 `bin` 目录里的 `java -version` 和 `javac -version` 都返回 21。没有匹配版本时 jpm 才会下载 Temurin。Adoptium 元数据与归档使用独立的镜像设置，见[项目配置](configuration.zh-CN.md)。
-3. **首次运行 Maven Wrapper**：`jpm install` 先启动项目的 Wrapper。若卡在下载 Maven 发行包，检查 `.mvn/wrapper/maven-wrapper.properties` 中的 `distributionUrl` 是否可访问。
-4. **下载依赖或插件**：如果 Maven 已启动，日志卡在 Central，可按下面的示例创建用户目录下的 `.m2/settings.xml`。已有该文件时，只把 `<mirror>` 条目合并到已有的 `<mirrors>`。阿里云是一个可选示例，使用公司仓库时请采用团队提供的地址。
+1. **创建项目**：`jpm create` 从 Spring Initializr 获取模板。检查对该服务的网络或代理设置，或用 `--initializr` 或 `JPM_INITIALIZR_URL` 指定兼容的 HTTPS 镜像。
+2. **选择 Java**：运行 `jpm jdk list 21`。如果已经装有 JDK 21，把 `JAVA_HOME` 指向它的安装目录，再重试 `jpm jdk use 21`。IDE 的 Project SDK 也可以使用，只要其 `bin/java` 和 `bin/javac` 都报告版本 21。本机找不到匹配版本时，jpm 才下载 Temurin。元数据和压缩包的镜像分别设置，见[项目配置](configuration.zh-CN.md#environment-variables-and-mirrors)。
+3. **启动 Maven Wrapper**：首次运行 `jpm install` 时，Wrapper 可能需要先下载 Maven 本身。如果卡在这一步，检查 `.mvn/wrapper/maven-wrapper.properties` 中的 `distributionUrl`。
+4. **解析项目依赖和插件**：如果 Maven 已经启动但从 Central 下载很慢或卡住，按下面的示例创建用户级 `.m2/settings.xml`，再重试 `jpm install`。文件已存在时，只把 `<mirror>` 条目合并到其中的 `<mirrors>`。示例使用阿里云，有团队镜像时请使用团队提供的地址。
 
 ```xml
 <settings>
@@ -34,8 +42,8 @@
 </settings>
 ```
 
-保存后在项目目录重试 `jpm install`。
+## <a id="before-filing-an-issue"></a>提交 issue 之前
 
-## 报告问题
+使用 bug 报告模板，附上最小复现、jpm/Node/JDK 版本、操作系统和 CPU 架构、执行的确切命令，以及去除凭据和隐私信息后的输出。说明问题出现在通过 npm 安装的包里，还是源码检出中。写清改动了什么、预期是什么；不要附上完整的私有项目。可以通过 [GitHub Issues](https://github.com/CoderSerio/java-npm/issues) 反馈。
 
-附上 jpm、Node 和 JDK 版本、系统和 CPU 架构、执行的命令，以及移除凭据和隐私信息的报错。可以通过 [GitHub Issues](https://github.com/CoderSerio/java-npm/issues) 反馈。
+疑似安全漏洞请按 [SECURITY.md](../SECURITY.md) 处理。

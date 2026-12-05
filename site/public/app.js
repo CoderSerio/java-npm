@@ -45,6 +45,37 @@ for (const install of document.querySelectorAll('.install')) {
   });
 }
 
+// Code blocks in the guide and docs get a copy button. Lines starting with "$ " are commands; output is left out.
+if (navigator.clipboard?.writeText) {
+  const zh = document.documentElement.lang.startsWith('zh');
+  const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="sheets"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15.5 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9.5A1.5 1.5 0 0 0 4.5 16H5"/></g><path class="tick" d="m4 12 5 5L20 6"/></svg>';
+  const label = zh ? '复制代码' : 'Copy code', done = zh ? '已复制' : 'Copied';
+  for (const pre of document.querySelectorAll('.guide-copy pre')) {
+    let block = pre.closest('div[class*="language-"]');
+    if (!block) {
+      block = document.createElement('div');
+      pre.before(block);
+      block.append(pre);
+    }
+    block.classList.add('code-block');
+    let button = block.querySelector(':scope > button.copy');
+    if (!button) { button = document.createElement('button'); block.prepend(button); }
+    Object.assign(button, { type: 'button', className: 'copy ready', innerHTML: icon, title: label });
+    button.setAttribute('aria-label', label);
+    let reset;
+    button.addEventListener('click', async () => {
+      const lines = pre.innerText.replace(/\n$/, '').split('\n');
+      const commands = lines.filter(line => line.startsWith('$ ')).map(line => line.slice(2));
+      try { await navigator.clipboard.writeText((commands.length ? commands : lines).join('\n')); }
+      catch { return; }
+      clearTimeout(reset);
+      button.classList.add('copied');
+      button.setAttribute('aria-label', done);
+      reset = setTimeout(() => { button.classList.remove('copied'); button.setAttribute('aria-label', label); }, 2000);
+    });
+  }
+}
+
 // Keep the build-time count if GitHub is unavailable or rate-limits this visitor.
 const starCount = document.querySelector('[data-star-count]');
 if (starCount) {

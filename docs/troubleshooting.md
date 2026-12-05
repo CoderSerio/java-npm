@@ -4,8 +4,8 @@ Start with `jpm --version`, `node --version`, and `jpm doctor --json` from the p
 
 | Symptom | What to check |
 | --- | --- |
-| `jpm: command not found` | Run `npm install -g java-npm-cli`. On macOS or Linux, check that the `bin` directory under `npm prefix -g` is on your shell's PATH. On Windows, check that the directory printed by `npm.cmd prefix -g` is on PATH. If PowerShell blocks scripts, run `jpm.cmd`. |
-| npm cannot find `java-npm-cli` | Check the spelling: the package is `java-npm-cli`, not `jpm` or `java-npm`. Run `npm view java-npm-cli version --registry=https://registry.npmjs.org/`. If that succeeds, check your configured registry or mirror. [Published package](https://www.npmjs.com/package/java-npm-cli) |
+| `jpm: command not found` | Run `npm install -g java-npm-cli`. On macOS or Linux, check that the `bin` directory under `npm prefix -g` is on your shell's PATH. On Windows, check that the directory printed by `npm.cmd prefix -g` is on PATH. If PowerShell blocks scripts, install with `npm.cmd install -g java-npm-cli` and run `jpm.cmd`. |
+| npm cannot find `java-npm-cli` | Check the spelling: the package is `java-npm-cli`, not `jpm` or `java-npm`. Run `npm view java-npm-cli version --registry=https://registry.npmjs.org/` (`npm.cmd view …` if PowerShell blocks scripts). If that succeeds, check your configured registry or mirror. [Published package](https://www.npmjs.com/package/java-npm-cli) |
 | Node 22 required | Select Node 22+ with your version manager. Check `node --version` in the same shell running jpm. |
 | No project manifest | Run project commands from the generated application's root, not the jpm source repository or a source subdirectory. |
 | JDK not found | Run `jpm jdk list`; select a complete JDK with both java and javac, or explicitly run `jpm jdk install <major>`. |
@@ -18,6 +18,7 @@ Start with `jpm --version`, `node --version`, and `jpm doctor --json` from the p
 | Port 8080 already used | Run `jpm dev -- -Dspring-boot.run.arguments=--server.port=8081`. |
 | Java compilation fails during dev | Read the Maven output, fix the source, and save again. A failed compilation should not trigger a successful reload. |
 | Config/dependency change is not reflected | Stop and restart `jpm dev` after dependency, JDK, or build-configuration changes. |
+| Request succeeds but the sample test fails | The generated HTTP test asserts the initial greeting. After changing the controller, restore the greeting or update the test's expectation before running tests. |
 | Interrupted JDK installation | Verify no installer is active before removing the reported stale lock. Move an incomplete installation aside; jpm will not overwrite it. |
 
 ## Network and private repositories
