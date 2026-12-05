@@ -90,7 +90,7 @@ test('create preserves official dependencies and wrappers and supplies a runnabl
   const sourceDirectory = fileURLToPath(new URL('../', import.meta.url));
   assert.ok(!JSON.stringify(manifest).includes(sourceDirectory));
   const readme = await readFile(path.join(directory, 'README.md'), 'utf8');
-  assert.match(readme, /npm install -g @seriohhhh\/java-npm@alpha/);
+  assert.match(readme, /npm install -g java-npm-cli@alpha/);
   assert.match(readme, /brew install coderserio\/tap\/jpm/);
   assert.ok(!readme.includes(sourceDirectory));
   assert.match(await readFile(path.join(directory, 'pom.xml'), 'utf8'), /spring-boot-starter-webmvc-test/);

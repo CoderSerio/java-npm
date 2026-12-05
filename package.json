@@ -1,5 +1,5 @@
 {
-  "name": "@seriohhhh/java-npm",
+  "name": "java-npm-cli",
   "version": "0.1.0-alpha.1",
   "description": "A familiar command-line workflow for Java and Spring Boot.",
   "type": "module",

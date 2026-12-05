@@ -31,7 +31,7 @@ test('release archive contains built modules and no source, tests, or compiler',
   await mkdir(extracted);
   await tar.x({ file: archive, cwd: extracted, strict: true, preserveOwner: false });
   const manifest = JSON.parse(await readFile(path.join(extracted, 'package/package.json'), 'utf8'));
-  assert.equal(manifest.name, '@seriohhhh/java-npm');
+  assert.equal(manifest.name, 'java-npm-cli');
   assert.equal(manifest.version, metadata.version);
   assert.deepEqual(manifest.bin, { jpm: 'bin/jpm.js' });
   assert.equal(manifest.private, undefined);

@@ -20,10 +20,10 @@
 
 <!-- publication-status:start -->
 
-在 macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/@seriohhhh/java-npm)。
+在 macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/java-npm-cli)。
 
 ```sh
-npm install --global @seriohhhh/java-npm@alpha
+npm install --global java-npm-cli@alpha
 ```
 
 习惯 Homebrew 的话，`brew install coderserio/tap/jpm` 会一起装好 Node。当前 [Homebrew 配方](https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb)提供 `0.1.0-alpha.0`，npm 提供 `0.1.0-alpha.1`。

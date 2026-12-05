@@ -5,7 +5,7 @@ Use these materials to introduce jpm or record a short walkthrough. The first np
 ## Public links
 
 - [Product page](https://coderserio.github.io/java-npm/) for an introduction to the workflow
-- [npm package](https://www.npmjs.com/package/@seriohhhh/java-npm) for installation
+- [npm package](https://www.npmjs.com/package/java-npm-cli) for installation
 - [First npm alpha release notes](../releases/0.1.0-alpha.1.md) for the source revision and verification details
 - [GitHub repository](https://github.com/CoderSerio/java-npm) for code and issue reports
 
