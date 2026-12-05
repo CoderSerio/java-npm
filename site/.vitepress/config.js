@@ -42,7 +42,13 @@ export default defineConfig({
           if (token.type !== "heading_open") continue;
           const heading = tokens[i + 1];
           const name = heading.children?.[0];
-          if (
+          // Translated headings carry the English section ID as an HTML anchor, which GitHub also resolves.
+          const anchor = name?.type === "html_inline" && /^<a id="([a-z0-9-]+)">$/.exec(name.content);
+          if (anchor && heading.children[1]?.content === "</a>") {
+            token.attrSet("id", anchor[1]);
+            heading.children.splice(0, 2);
+            heading.content = heading.content.replace(/^<a id="[a-z0-9-]+"><\/a>/, "");
+          } else if (
             token.tag === "h3" &&
             name?.type === "code_inline" &&
             /^jpm(?: [a-z-]+)*$/.test(name.content)

@@ -4,7 +4,7 @@
 
 | 现象 | 可以怎么查 |
 | --- | --- |
-| `jpm: command not found` | 运行 `npm install -g java-npm-cli`。macOS 和 Linux 检查 `npm prefix -g` 下的 `bin` 目录是否在 shell 的 PATH 中；Windows 检查 `npm.cmd prefix -g` 显示的目录是否在 PATH 中。PowerShell 禁止运行脚本时，改用 `jpm.cmd`。 |
+| `jpm: command not found` | 运行 `npm install -g java-npm-cli`。macOS 和 Linux 检查 `npm prefix -g` 下的 `bin` 目录是否在 shell 的 PATH 中；Windows 检查 `npm.cmd prefix -g` 显示的目录是否在 PATH 中。PowerShell 禁止运行脚本时，用 `npm.cmd install -g java-npm-cli` 安装，再运行 `jpm.cmd`。 |
 | npm 找不到 `java-npm-cli` | 检查包名拼写：是 `java-npm-cli`，不是 `jpm` 或 `java-npm`。运行 `npm view java-npm-cli version --registry=https://registry.npmjs.org/`，如果能查到，再检查本机配置的 registry 或镜像。[npm 上的包](https://www.npmjs.com/package/java-npm-cli) |
 | 提示需要 Node 22 | 用版本管理工具切换到 Node 22 或更高版本，并在运行 jpm 的同一个终端里确认 `node --version`。 |
 | 找不到项目清单 | 在生成的应用根目录运行项目命令，而不是在 jpm 源码仓库或某个源码子目录中。 |
@@ -21,7 +21,7 @@
 | 请求成功但示例测试失败 | 生成的 HTTP 测试断言初始问候语。修改 Controller 后，运行测试前恢复问候语或同步更新测试预期。 |
 | JDK 安装被中断 | 确认没有安装进程仍在运行后，再删除提示中的过期锁。把不完整的安装目录移开，jpm 不会覆盖它。 |
 
-## 网络与私有仓库 {#network-and-private-repositories}
+## <a id="network-and-private-repositories"></a>网络与私有仓库
 
 根据终端最后显示的命令和下载内容，判断是哪一个服务需要网络访问。
 
@@ -42,7 +42,7 @@
 </settings>
 ```
 
-## 提交 issue 之前 {#before-filing-an-issue}
+## <a id="before-filing-an-issue"></a>提交 issue 之前
 
 使用 bug 报告模板，附上最小复现、jpm/Node/JDK 版本、操作系统和 CPU 架构、执行的确切命令，以及去除凭据和隐私信息后的输出。说明问题出现在通过 npm 安装的包里，还是源码检出中。写清改动了什么、预期是什么；不要附上完整的私有项目。可以通过 [GitHub Issues](https://github.com/CoderSerio/java-npm/issues) 反馈。
 

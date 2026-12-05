@@ -1,6 +1,6 @@
 # 项目配置
 
-## 项目清单 {#project-manifest}
+## <a id="project-manifest"></a>项目清单
 
 jpm 读取当前项目目录下的 `package.json`，Java 相关设置都放在 `java` 字段中。即使存在顶层的 npm 依赖字段，`jpm install` 也不会处理它们。
 
@@ -46,7 +46,7 @@ Spring Boot 4 项目的完整示例：
 
 依赖值可以是精确版本字符串，也可以是带有 `version`、`scope` 和 `optional` 的对象。`scope` 支持 `compile`、`runtime`、`provided` 和 `test`。空对象不写版本，交给 Spring Boot 的依赖管理决定。不接受 `^`、`~` 这类 npm 版本范围。未知的 Java 或依赖设置会直接报错，不会被静默忽略。
 
-## 生成的 POM {#generated-pom}
+## <a id="generated-pom"></a>生成的 POM
 
 `package.json` 是唯一的配置来源。jpm 写出标准的 `pom.xml` 并附带内容摘要；遇到不由 jpm 管理或被手动修改过的 POM 时拒绝覆盖。确实需要重新生成时，先备份并检查现有 POM，删除后再运行 `jpm sync`。
 
@@ -54,7 +54,7 @@ Spring Boot 4 项目的完整示例：
 
 传递依赖和受管版本由 Maven 解析。npm 的 lockfile 不会锁定 Java 依赖，jpm 目前也没有单独的 Java lockfile。
 
-## 选择 JDK {#jdk-selection}
+## <a id="jdk-selection"></a>选择 JDK
 
 项目的 `.jpmrc` 可以提交到仓库：
 
@@ -82,7 +82,7 @@ java=21
 
 `jdk use` 无法修改父 shell 的环境。要切换当前 bash/zsh 终端，运行 `eval "$(jpm jdk env)"`。jpm 不会修改 shell 启动文件，也不安装进入目录时自动切换的钩子。PowerShell 用法见[命令速查](cli.zh-CN.md#windows-powershell)。
 
-## 环境变量与镜像 {#environment-variables-and-mirrors}
+## <a id="environment-variables-and-mirrors"></a>环境变量与镜像
 
 创建项目和下载 JDK 会访问两个外部服务。两者都可以在不改动项目的情况下重定向，便于在镜像或受限网络中使用：
 

@@ -2,7 +2,7 @@
 
 npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --version` 查看已安装的 CLI。需要 Node 22 或更高版本。Windows 从 0.1.0-alpha.2 开始支持。
 
-## 命令概览 {#command-overview}
+## <a id="command-overview"></a>命令概览
 
 依赖管理、开发和构建命令在含有项目 `package.json` 的目录下运行。Maven 通过生成的 `mvnw`（macOS/Linux）或 `mvnw.cmd`（Windows）执行。
 
@@ -31,7 +31,7 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 
 要向 Maven 传参，在命令后加 `--`，例如 `jpm test -- -Dtest=JpmHelloTests`。另见[创建项目的选项](#create-a-project)、[依赖 scope](#dependencies-and-pom)、[JDK 选择](#jdk-management)和 [PowerShell 快速开始](#windows-powershell)。
 
-## 交互式终端 {#interactive-terminal}
+## <a id="interactive-terminal"></a>交互式终端
 
 ### `jpm`
 
@@ -49,7 +49,7 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 
 打印已安装的 CLI 版本，简写为 `jpm -v`。
 
-## 创建项目 {#create-a-project}
+## <a id="create-a-project"></a>创建项目
 
 ### `jpm create`
 
@@ -72,7 +72,7 @@ jpm create my-app --java 21 -y
 
 创建时从配置的 Spring Initializr 地址获取 Maven 模板，并添加 JSON 清单、`.jpmrc`、hello 接口和 HTTP 测试。目标目录已存在时拒绝创建。创建过程不安装依赖、不安装 JDK，也不启动服务。项目创建成功后才会列出接下来要运行的命令。
 
-## 依赖与 POM {#dependencies-and-pom}
+## <a id="dependencies-and-pom"></a>依赖与 POM
 
 ### `jpm add`
 
@@ -109,7 +109,7 @@ jpm tree -- '-Dincludes=org.apache.commons:*'
 
 由 Maven 显示解析后的直接依赖和传递依赖。需要可用的 JDK 和 Maven Wrapper，并且可能下载构件。
 
-## 开发、测试与构建 {#development-tests-and-builds}
+## <a id="development-tests-and-builds"></a>开发、测试与构建
 
 ### `jpm dev`
 
@@ -132,7 +132,7 @@ jpm dev -- -Dspring-boot.run.arguments=--server.port=8081
 
 `jpm run dev`、`jpm run test` 和 `jpm run build` 调用对应的 jpm 命令。只支持这三个任务名。
 
-## JDK 管理 {#jdk-management}
+## <a id="jdk-management"></a>JDK 管理
 
 ### `jpm jdk`
 
@@ -160,7 +160,7 @@ jpm dev -- -Dspring-boot.run.arguments=--server.port=8081
 
 优先级和项目边界见 [JDK 配置](configuration.zh-CN.md#jdk-selection)。
 
-## 诊断与退出码 {#diagnostics-and-exit-status}
+## <a id="diagnostics-and-exit-status"></a>诊断与退出码
 
 ### `jpm doctor`
 
@@ -175,7 +175,7 @@ jpm doctor --json
 
 JSON 输出包含 `ok` 和 `checks`；每项检查有 `name`、`status`（`ok`、`warn`、`error`）、`detail` 和可选的 `action`。任何错误都会让退出码为 1，只有警告时不会。Maven 命令会传递失败状态；被信号终止时使用常规退出码，例如 SIGINT 为 130，SIGTERM 为 143。
 
-## Windows PowerShell {#windows-powershell}
+## <a id="windows-powershell"></a>Windows PowerShell
 
 安装 Node.js 22 或更高版本，然后用 `npm.cmd install -g java-npm-cli` 安装 jpm。如果 PowerShell 策略禁止运行 npm 生成的 .ps1 脚本，改用 `jpm.cmd`。
 

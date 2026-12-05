@@ -227,7 +227,9 @@
       { duration: 1800, delay: 1550, easing: 'ease-out' });
     const quake = [];
     for (let k = 0; k <= 14; k++) { const a = 10 * (1 - k / 14); quake.push({ transform: `translate(${rand(-a, a).toFixed(1)}px, ${rand(-a, a).toFixed(1)}px)` }); }
-    play(content, quake, { duration: 520, delay: 1550, fill: 'none' });
+    // The quake shifts the copy, so recheck which chips are crowded once it settles.
+    play(content, quake, { duration: 520, delay: 1550, fill: 'none' }).finished
+      .then(() => chipsLayer.querySelectorAll('.chip').forEach(placeChip), () => {});
     play(mark, [{ filter: 'drop-shadow(0 0 0 rgba(255,90,30,0))' }, { filter: 'drop-shadow(0 -10px 28px rgba(255,100,30,.9))', offset: 0.15 }, { filter: 'drop-shadow(0 0 0 rgba(255,90,30,0))' }],
       { duration: 2200, delay: 1450, fill: 'none' });
     launchChips(1580);
