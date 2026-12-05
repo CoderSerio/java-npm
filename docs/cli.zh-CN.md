@@ -1,6 +1,10 @@
 # jpm 命令速查
 
-通过 npm 安装 `java-npm-cli` 后，运行 `jpm` 打开菜单，或用下表查找命令。依赖管理、开发和构建命令在含有项目 `package.json` 的目录下运行。Windows 使用 `mvnw.cmd`，macOS 和 Linux 使用 `mvnw`。
+npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --version` 查看已安装的 CLI。需要 Node 22 或更高版本。Windows 从 0.1.0-alpha.2 开始支持。
+
+## 命令概览 {#command-overview}
+
+依赖管理、开发和构建命令在含有项目 `package.json` 的目录下运行。Maven 通过生成的 `mvnw`（macOS/Linux）或 `mvnw.cmd`（Windows）执行。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -13,117 +17,179 @@
 | `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
 | `jpm list [--json]` | 列出 `package.json` 声明的直接依赖。 |
 | `jpm tree` | 查看 Maven 解析的依赖树，包含传递依赖。 |
-| `jpm sync` | 根据 `package.json` 生成 `pom.xml`。 |
+| `jpm sync` | 根据 `package.json` 重新生成 `pom.xml`。 |
 | `jpm dev` | 启动 Spring Boot，保存代码并编译成功后重启应用。 |
 | `jpm test` | 运行 Maven 测试阶段。 |
 | `jpm build` | 运行测试，将可执行 JAR 打包到 `target/`。 |
-| `jpm run <task>` | `task` 可取 `dev`、`test` 或 `build`，与直接运行对应的 jpm 命令等效。 |
+| `jpm run <task>` | `jpm dev`、`jpm test` 或 `jpm build` 的别名。 |
 | `jpm doctor [--json]` | 检查项目、JDK、Maven Wrapper 和 POM，给出修复建议。 |
-| `jpm jdk`, `jpm jdk list [major]` | 列出本机 JDK，标出当前选择；`list` 可按主版本筛选。 |
-| `jpm jdk list [major] --remote` | 查看当前平台可下载的 Temurin 版本。`--remote` 可简写为 `-r`。 |
+| `jpm jdk`, `jpm jdk list [major]` | 列出本机 JDK，标出当前选择。 |
+| `jpm jdk list [major] --remote` | 查看当前平台可下载的 Temurin 版本。`-r` 是 `--remote` 的简写。 |
 | `jpm jdk install [major]`, `jpm jdk i [major]` | 安装或复用缓存中的 Temurin JDK，保留当前选择。 |
 | `jpm jdk use <major> [--global]` | 选择 JDK，缺少时下载 Temurin。加 `--global` 设置用户默认版本。 |
-| `jpm jdk env [major]` | 打印设置当前终端 `JAVA_HOME` 和 `PATH` 的命令。 |
+| `jpm jdk env [major]` | 打印设置 `JAVA_HOME` 和 `PATH` 的 shell 命令。 |
 
-## 命令用法
+要向 Maven 传参，在命令后加 `--`，例如 `jpm test -- -Dtest=JpmHelloTests`。另见[创建项目的选项](#create-a-project)、[依赖 scope](#dependencies-and-pom)、[JDK 选择](#jdk-management)和 [PowerShell 快速开始](#windows-powershell)。
+
+## 交互式终端 {#interactive-terminal}
+
+### `jpm`
+
+不带参数运行 `jpm` 打开欢迎菜单。不在有效的 jpm 项目中时，可以创建项目、查看命令指南或退出；在有效项目中还可以启动开发、运行测试和检查环境。用方向键移动、回车选择，选中后才会执行。
+
+欢迎页、创建向导和 doctor 使用单栏布局。标题栏显示 `; jpm` 和版本号，使用终端的默认前景色。蓝色箭头标出当前选项。菜单按终端可用行数尽量显示选项，空间不足时隐藏标题栏。
+
+交互提示要求输入和输出都是终端。管道、重定向输出、CI 和 `TERM=dumb` 使用纯文本输出，不显示菜单也不移动光标；此时直接运行 `jpm` 显示帮助。`NO_COLOR=1` 关闭颜色，但保留终端交互。`--help`、`--version`、`--json` 和 `jdk env` 不会输出横幅或交互菜单。
+
+### `jpm help`
+
+用 `jpm help`、`jpm --help` 或 `jpm -h` 打印命令指南。
+
+### `jpm --version`
+
+打印已安装的 CLI 版本，简写为 `jpm -v`。
+
+## 创建项目 {#create-a-project}
+
+### `jpm create`
+
+```sh
+jpm create my-app --java 21 -y
+```
+
+| 选项 | 含义 |
+| --- | --- |
+| `<name>` | 小写 kebab-case 的目录名和 artifact 名 |
+| `--java <major>` | Java 编译目标；未指定时使用已配置的默认版本，否则为 21 |
+| `--boot <version>` | Initializr 当前提供的精确版本 |
+| `--group <groupId>` | Java group，默认 `com.example` |
+| `--package-name <package>` | 显式指定 Java 包名；未指定时由 group 和项目名推导 |
+| `--template spring` | 目前唯一支持的模板：Spring MVC |
+| `--initializr <url>` | 覆盖 Spring Initializr 地址（必须是 https）；默认取 `JPM_INITIALIZR_URL`，再退回 `start.spring.io` |
+| `-y`, `--yes` | 跳过交互提问；需要提供项目名 |
+
+在交互终端中，缺少的项目名和 Java 版本会通过提示补全。Java 选择器列出已配置的默认版本、检测到的本机版本，也可以输入其他主版本。选择版本不会安装它，Spring Initializr 仍会校验请求的 Java 目标。即使在终端中，也可以用 `-y` 加项目名跳过向导。
+
+创建时从配置的 Spring Initializr 地址获取 Maven 模板，并添加 JSON 清单、`.jpmrc`、hello 接口和 HTTP 测试。目标目录已存在时拒绝创建。创建过程不安装依赖、不安装 JDK，也不启动服务。项目创建成功后才会列出接下来要运行的命令。
+
+## 依赖与 POM {#dependencies-and-pom}
 
 ### `jpm add`
 
 ```sh
 jpm add org.springframework.boot:spring-boot-starter-validation
 jpm add org.assertj:assertj-core --scope test
+jpm add org.apache.commons:commons-lang3@3.20.0
 ```
 
-坐标写作 `group:artifact[@version]`。由 Spring Boot 管理版本时可以省略 `@version`。`--scope` 支持 `compile`、`runtime`、`provided`、`test`；用 `--optional` 声明可选依赖。jpm 写入清单并同步 POM，然后调用 Maven 解析依赖。
-
-### `jpm build`
-
-运行 `jpm build` 会执行测试，并在 `target/` 下生成可执行 JAR。若要跳过测试执行，使用 `jpm build -- -DskipTests`。
-
-### `jpm create`
-
-```sh
-jpm create hello-jpm --java 21 -y
-```
-
-在当前目录下创建 Spring MVC 项目。`-y` 跳过向导，使用时需提供项目名。`--boot` 指定 Spring Boot 版本，`--group` 设置 Maven groupId，`--package-name` 设置 Java 包名。需要更换模板服务时，用 `--initializr <url>` 指定 HTTPS 地址。
-
-### `jpm dev`
-
-运行 `jpm dev` 后，修改并保存 `src/main` 下的 Java 代码或资源。编译成功后 Spring DevTools 重启应用。要换端口，运行 `jpm dev -- -Dspring-boot.run.arguments=--server.port=8081`。按 Ctrl+C 停止。
-
-### `jpm doctor`
-
-在项目目录下运行 `jpm doctor`，检查 JDK、Maven Wrapper 和 POM。要在脚本里读取诊断结果，使用 `jpm doctor --json`。报告中出现错误时退出码为 1。
-
-### `jpm help`
-
-运行 `jpm help` 打印命令帮助，也可以写成 `jpm --help` 或 `jpm -h`。
+坐标写作 `group:artifact[@version]`，可选加上 `--scope`（`compile`、`runtime`、`provided` 或 `test`）和 `--optional`。jpm 记录依赖、同步 POM，然后运行 Maven。预检失败时文件保持不变。如果文件已保存但 Maven 失败，修正坐标或网络问题后用 `jpm install` 重试。
 
 ### `jpm install`
 
-手动修改 `package.json` 后运行 `jpm install`。它同步 POM，再通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件。
-
-### `jpm jdk`
-
-运行 `jpm jdk` 列出本机检测到的 JDK。已有选择时，星号标出 jpm 使用的安装。用 `jpm jdk list 21` 可以只看 Java 21。
-
-### `jpm jdk env`
-
-用 `jpm jdk env` 打印当前选择对应的终端设置，也可以显式指定主版本，如 `jpm jdk env 21`。检查输出后，bash/zsh 可运行 `eval "$(jpm jdk env)"`；PowerShell 可运行 `(jpm.cmd jdk env) -join [Environment]::NewLine | Invoke-Expression`。
-
-### `jpm jdk install`
-
-`jpm jdk install 21` 将 Temurin JDK 安装到 jpm 缓存，已有完整缓存时直接复用。别名是 `jpm jdk i 21`。要让项目使用它，再运行 `jpm jdk use 21`。
-
-### `jpm jdk list`
-
-```sh
-jpm jdk list 21
-jpm jdk list --remote
-jpm jdk list 21 -r
-```
-
-第一条列出本机的 Java 21。第二条查询当前平台可用的 Temurin 主版本。第三条查询 Java 21 的发行记录。`-r` 是 `--remote` 的简写。
-
-### `jpm jdk use`
-
-`jpm jdk use 21` 为项目选择 Java 21。它先查找本机 JDK，缺少时下载 Temurin，准备成功后才保存选择。要设置用户默认版本，用 `jpm jdk use 21 --global`。
-
-### `jpm`
-
-直接运行 `jpm` 打开交互菜单，用方向键移动、回车选择。在有效项目内还可直接启动开发、测试或环境检查。重定向输入或输出时显示帮助。
+在项目目录运行 `jpm install`，同步 POM，并通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件。
 
 ### `jpm list`
 
-`jpm list --json` 输出清单中声明的直接依赖，无需联网。想知道 Maven 最终选了哪些版本，以及哪些依赖由其他库引入，可用 `jpm tree`。
+`jpm list` 列出项目直接声明的依赖，`jpm list --json` 输出结构化结果。两者都不需要 JDK 或网络。省略版本表示交给 Spring Boot 依赖管理；实际解析出的版本用 `jpm tree` 查看。
 
 ### `jpm remove`
 
-例如，`jpm remove org.apache.commons:commons-lang3` 会从清单与 POM 删除这个坐标。删除时只写 `group:artifact`。
-
-### `jpm run`
-
-`jpm run dev`、`jpm run test`、`jpm run build` 分别等效于 `jpm dev`、`jpm test`、`jpm build`。
+`jpm remove org.apache.commons:commons-lang3` 从项目清单和 POM 删除该坐标，不调用 Maven。
 
 ### `jpm sync`
 
-运行 `jpm sync`，单独从 `package.json` 生成 `pom.xml`。遇到手动修改过的 POM 时，jpm 会停止并提示你检查。
-
-### `jpm test`
-
-`jpm test` 运行项目的 Java 测试。要只运行生成的 HTTP 测试，用 `jpm test -- -Dtest=JpmHelloTests`。
+修改 `package.json` 后运行 `jpm sync` 重新生成 POM。写入前 jpm 会检查 POM 是否被手动修改。
 
 ### `jpm tree`
 
-运行 `jpm tree` 查看 Maven 解析后的依赖树，包含传递依赖。用 `jpm tree -- -Dverbose` 向 Maven 传递额外参数。
+```sh
+jpm tree
+jpm tree -- '-Dincludes=org.apache.commons:*'
+```
 
-### `jpm --version`
+由 Maven 显示解析后的直接依赖和传递依赖。需要可用的 JDK 和 Maven Wrapper，并且可能下载构件。
 
-运行 `jpm --version` 或 `jpm -v` 查看已安装的 jpm 版本。
+## 开发、测试与构建 {#development-tests-and-builds}
 
-## Windows PowerShell
+### `jpm dev`
 
-如果 PowerShell 提示禁止运行脚本，可直接使用 `npm.cmd` 和 `jpm.cmd`。例如，`npm.cmd install -g java-npm-cli` 安装工具，`jpm.cmd --version` 查看版本。进入项目后，`jpm.cmd jdk use 21` 为 jpm 选择 Java 21，随后可用 `jpm.cmd dev` 启动应用。
+```sh
+jpm dev
+jpm dev -- -Dspring-boot.run.arguments=--server.port=8081
+```
+
+开发模式需要 Boot DevTools 依赖。它监听 `src/main` 下的 Java 和资源文件，逐次编译，编译成功后触发重启。删除或重命名文件时会清理过期的编译产物。编译出错时修复后再次保存即可重试。修改依赖、JDK 或构建配置后需要重启 jpm。按 Ctrl+C 停止应用和 Maven。
+
+### `jpm test`
+
+`jpm test` 运行全部 Java 测试。只运行生成的 HTTP 测试时，用 `jpm test -- -Dtest=JpmHelloTests`。`--` 之后的参数（包括 `--help`）都传给 Maven。
+
+### `jpm build`
+
+`jpm build` 调用 Maven 的 package 阶段，运行测试，并把可执行 JAR 写到 `target/`。用 `jpm build -- -DskipTests` 跳过测试执行。
+
+### `jpm run`
+
+`jpm run dev`、`jpm run test` 和 `jpm run build` 调用对应的 jpm 命令。只支持这三个任务名。
+
+## JDK 管理 {#jdk-management}
+
+### `jpm jdk`
+
+`jdk` 列出本机 JDK，jpm 选中的安装排在最前。当前行以蓝色强调，并带有 `*` / `(current)` 标记，后面注明配置来源。这是 jpm 的选择，可能与 shell 中的 `java` 不同。列出操作不会改变选择。
+
+### `jpm jdk list`
+
+`jdk list` 是 `jdk` 的别名。两者都会检测本机安装并验证 `java` 和 `javac`，不访问网络。`jdk list <major>` 按主版本筛选本机列表，不在筛选范围内的当前安装不会显示。没有任何配置时，只列出安装而不标记当前项。配置无效或选中的 JDK 不可用时，先显示已安装版本，再报错。
+
+`jdk list --remote`（或 `-r`）查询当前操作系统和 CPU 可用的 Temurin 发行版，每个支持的主版本显示最新的 GA 版本；`jdk list 21 -r` 显示 Java 21 可用的补丁和构建历史。只列出 JDK，不含 JRE 或抢先体验版。只有检测到运行版本匹配的 Temurin 时才会标注已安装或当前。远程列表只获取元数据，不下载 JDK 压缩包，也不改变选择。
+
+### `jpm jdk install`
+
+`jpm jdk install 21`（或 `jpm jdk i 21`）把 Temurin JDK 安装到 `~/.jpm/jdks/<major>`，并校验大小和校验和。已有完整缓存时直接复用，不升级也不改变选择。省略版本时需要已有选择。Windows 在所选架构有可用构建时使用对应的 Adoptium ZIP 包。
+
+### `jpm jdk use`
+
+`jpm jdk use <major> [--global]` 复用本机可用的该主版本 JDK，不限发行版；找不到时安装 Temurin。下载前会检查与项目编译目标是否兼容，准备成功后才把选择写入项目或用户的 `.jpmrc`；下载失败时保留原有选择。`--global` 保存用户默认版本，不受当前项目编译目标的限制。两种形式都不会改变项目的编译目标。
+
+### `jpm jdk env`
+
+`jpm jdk env [major]` 在 macOS/Linux 上打印带引号的 bash/zsh export 语句，在 Windows 上打印 PowerShell 赋值语句。它不修改 shell 启动文件，执行前请先检查输出。例如在 bash 或 zsh 中运行 `eval "$(jpm jdk env)"`，让当前终端也使用所选 JDK。
+
+版本参数是 17 到 99 的主版本。新下载会选用该主版本最新的 Temurin 发行版。远程列表虽然显示完整的补丁和构建版本，但目前不支持安装或固定到某个具体构建，也不支持选择其他发行版。没有 `--distribution`、`--all` 或 `--versions` 参数；用位置参数指定主版本，用 `--remote` 选择列表范围。
+
+优先级和项目边界见 [JDK 配置](configuration.zh-CN.md#jdk-selection)。
+
+## 诊断与退出码 {#diagnostics-and-exit-status}
+
+### `jpm doctor`
+
+```sh
+jpm doctor
+jpm doctor --json
+```
+
+`doctor` 检查 Node 和平台、JSON 清单、JDK 选择、编译目标兼容性、shell 环境、Maven Wrapper 和 POM 状态。它会在本机运行 Java 版本探测，但不调用 Maven、不访问网络、不安装工具，也不修改文件。
+
+在终端中，doctor 先显示环境摘要，再列出带标签的检查结果和修复建议。即使关闭颜色，警告和错误也仍然可见。重定向输出时使用纯文本检查清单，`doctor --json` 始终只输出 JSON 报告。
+
+JSON 输出包含 `ok` 和 `checks`；每项检查有 `name`、`status`（`ok`、`warn`、`error`）、`detail` 和可选的 `action`。任何错误都会让退出码为 1，只有警告时不会。Maven 命令会传递失败状态；被信号终止时使用常规退出码，例如 SIGINT 为 130，SIGTERM 为 143。
+
+## Windows PowerShell {#windows-powershell}
+
+安装 Node.js 22 或更高版本，然后用 `npm.cmd install -g java-npm-cli` 安装 jpm。如果 PowerShell 策略禁止运行 npm 生成的 .ps1 脚本，改用 `jpm.cmd`。
+
+```powershell
+jpm.cmd create hello-jpm --java 21 -y
+cd hello-jpm
+jpm.cmd jdk use 21
+jpm.cmd dev
+# 按 Ctrl+C 停止应用后
+jpm.cmd test
+jpm.cmd build
+```
+
+jpm 会自动为它启动的 Maven 子进程选择 JDK。如果当前 PowerShell 会话也要使用它，先检查 `jpm.cmd jdk env` 的输出，再运行 `(jpm.cmd jdk env) -join [Environment]::NewLine | Invoke-Expression`。
+Windows 使用生成的 `mvnw.cmd`。项目路径和 Maven 参数值中可以包含空格。项目路径不要包含引号、百分号或感叹号。包含 cmd 控制字符的参数会被拒绝。
 
 [快速开始](https://coderserio.github.io/java-npm/zh/guide/) · [项目配置](configuration.zh-CN.md)

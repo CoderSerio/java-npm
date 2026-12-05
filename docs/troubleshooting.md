@@ -18,6 +18,7 @@ Start with `jpm --version`, `node --version`, and `jpm doctor --json` from the p
 | Port 8080 already used | Run `jpm dev -- -Dspring-boot.run.arguments=--server.port=8081`. |
 | Java compilation fails during dev | Read the Maven output, fix the source, and save again. A failed compilation should not trigger a successful reload. |
 | Config/dependency change is not reflected | Stop and restart `jpm dev` after dependency, JDK, or build-configuration changes. |
+| Request succeeds but the sample test fails | The generated HTTP test asserts the initial greeting. After changing the controller, restore the greeting or update the test's expectation before running tests. |
 | Interrupted JDK installation | Verify no installer is active before removing the reported stale lock. Move an incomplete installation aside; jpm will not overwrite it. |
 
 ## Network and private repositories

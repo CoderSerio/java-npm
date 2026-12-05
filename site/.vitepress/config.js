@@ -5,7 +5,7 @@ import { defineConfig } from "vitepress";
 import { base, origin, topics, translations, publishedMarkdown, commandId } from "./routes.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const heroStart = `const root=document.documentElement;root.classList.add('js');if(matchMedia('(prefers-reduced-motion: reduce)').matches)root.classList.add('hero-done');window.heroFallback=setTimeout(()=>root.classList.add('hero-done'),8000)`;
+const heroStart = `const root=document.documentElement;root.classList.add('js');if(matchMedia('(prefers-reduced-motion: reduce)').matches)root.classList.add('hero-done');window.heroFallback=setTimeout(()=>root.classList.add('hero-done'),2500)`;
 const docsFile = (topic, zh) => join(root, "docs", topic.source + (zh ? ".zh-CN.md" : ".md"));
 const snapshot = process.env.REPO_STARS ?? "";
 
@@ -35,14 +35,8 @@ export default defineConfig({
       md.core.ruler.after("inline", "published-heading-ids", ({ tokens }) => {
         const oldIds = {
           "jpm 命令速查": "jpm",
-          命令用法: "_1",
           项目配置: "_1",
-          "Maven 依赖与 POM": "maven-pom",
-          "选择 JDK": "jdk",
-          下载镜像: "_2",
           故障排查: "_1",
-          首次下载: "_2",
-          报告问题: "_3",
         };
         for (const [i, token] of tokens.entries()) {
           if (token.type !== "heading_open") continue;
@@ -125,6 +119,13 @@ export default defineConfig({
     const scripts = ["app.js"];
     if (["index.md", "zh/index.md"].includes(pageData.relativePath)) scripts.push("hero.js");
     return scripts.map((file) => ["script", { defer: "", src: base + file }]);
+  },
+  // An MPA build never hydrates, but VitePress leaves the 404 body empty, so put the rendered page back.
+  transformHtml(html, id, { page, content }) {
+    if (page !== "404.md") return html;
+    return html
+      .replace('<div id="app"></div>', `<div id="app">${content}</div>`)
+      .replace("<title>404</title>", "<title>Page not found · jpm</title>");
   },
   sitemap: {
     hostname: origin + base,

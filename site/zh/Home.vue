@@ -187,7 +187,6 @@
       </div>
       <nav class="footer-links" aria-label="项目链接">
         <a href="./docs/">命令速查</a><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">源代码</a>
-      <a class="text-link" href="../sitemap.xml">站点地图</a>
       </nav>
     </div>
   </footer>

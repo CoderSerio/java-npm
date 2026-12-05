@@ -9,13 +9,13 @@
 <pre><code>npm install -g java-npm-cli
 jpm --version</code></pre>
 <p>如果 PowerShell 提示禁止运行脚本，可以使用 <code>npm.cmd</code> 和 <code>jpm.cmd</code>。安装和启动命令见 <a href="../docs/#windows-powershell">PowerShell 说明</a>。</p>
-<p>也可以用 <code>brew install coderserio/tap/jpm</code> 一并安装 CLI 和 Node。Homebrew 的版本见 <a href="https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb">formula</a>。</p></section>
+<p>也可以用 <code>brew install coderserio/tap/jpm</code> 一并安装 CLI 和 Node。</p></section>
 <section id="create"><h2>创建项目</h2><pre><code>jpm create hello-jpm --java 21 -y
 cd hello-jpm
 jpm jdk use 21
 jpm install</code></pre>
 <p>Spring Initializr 提供项目模板和 Maven Wrapper。jpm 加入控制器和 HTTP 测试。选择 JDK 时会优先使用本机的 JDK 21，找不到就下载 Temurin。最后，Maven 解析项目依赖。</p>
-<p><a href="../docs/troubleshooting/#_2">国内首次安装较慢？按下载阶段排查</a></p></section>
+<p><a href="../docs/troubleshooting/#network-and-private-repositories">国内首次安装较慢？按下载阶段排查</a></p></section>
 <section id="dev"><h2>看一次改动生效</h2><p>启动开发服务，保持这个终端开启。</p>
 <pre><code>jpm dev</code></pre>
 <p>等 Spring Boot 启动后，打开 <code>localhost:8080</code>，或在另一个终端请求根路径。</p>
@@ -37,5 +37,5 @@ java -jar target/hello-jpm-0.0.1-SNAPSHOT.jar</code></pre></section>
   <a class="brand" href="../" aria-label="jpm 首页">
     <img :src="'../../wordmark-dark.png'" width="320" height="247" alt="">
   </a>
-  <a class="text-link" href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">MIT 许可证</a><a class="text-link" href="../../sitemap.xml">站点地图</a></div></footer>
+  <nav class="footer-links" aria-label="项目链接"><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">GitHub</a><a href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">MIT 许可证</a></nav></div></footer>
 </template>

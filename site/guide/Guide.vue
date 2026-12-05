@@ -9,7 +9,7 @@
 <pre><code>npm install -g java-npm-cli
 jpm --version</code></pre>
 <p>In PowerShell, if script execution is restricted, use <code>npm.cmd</code> and <code>jpm.cmd</code>. See the <a href="../docs/#windows-powershell">PowerShell commands</a> for selecting Java in your shell.</p>
-<p>On Homebrew, <code>brew install coderserio/tap/jpm</code> installs the CLI and Node together. The <a href="https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb">formula</a> has its own release version.</p></section>
+<p>On Homebrew, <code>brew install coderserio/tap/jpm</code> installs the CLI and Node together.</p></section>
 <section id="create"><h2>Create the project</h2><pre><code>jpm create hello-jpm --java 21 -y
 cd hello-jpm
 jpm jdk use 21
@@ -37,5 +37,5 @@ java -jar target/hello-jpm-0.0.1-SNAPSHOT.jar</code></pre></section>
   <a class="brand" href="../" aria-label="jpm home">
     <img :src="'../wordmark-dark.png'" width="320" height="247" alt="">
   </a>
-  <a class="text-link" href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">MIT license</a><a class="text-link" href="../sitemap.xml">Sitemap</a></div></footer>
+  <nav class="footer-links" aria-label="Project links"><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">GitHub</a><a href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">MIT license</a></nav></div></footer>
 </template>

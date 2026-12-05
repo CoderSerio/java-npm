@@ -186,8 +186,7 @@
         <a href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">MIT-licensed open source</a>
       </div>
       <nav class="footer-links" aria-label="Project links">
-        <a href="./docs/#command-overview">CLI reference</a><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">Source</a>
-      <a class="text-link" href="./sitemap.xml">Sitemap</a>
+        <a href="./docs/#command-overview">Command reference</a><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">Source</a>
       </nav>
     </div>
   </footer>
