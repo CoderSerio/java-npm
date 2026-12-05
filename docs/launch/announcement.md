@@ -9,7 +9,7 @@ Draft copy for the first npm alpha. [Release notes](../releases/0.1.0-alpha.1.md
 想法很直接：用 `create`、`add`、`dev`、`test`、`build` 这一组熟悉的命令完成日常开发，把 Java 依赖写在 `package.json` 里。jpm 生成标准 POM，依赖解析和构建仍然交给 Maven。
 
 ```sh
-npm install --global java-npm-cli@alpha
+npm install --global java-npm-cli
 jpm create my-app --java 21 -y
 cd my-app
 jpm jdk use 21
@@ -30,7 +30,7 @@ I've been building **jpm (java-npm)**, a CLI for Java and Spring Boot. The first
 It brings familiar `create`, `add`, `dev`, `test`, and `build` commands to a Java workflow. Declare Java dependencies in `package.json`; jpm generates a standard POM, and Maven handles dependency resolution and builds.
 
 ```sh
-npm install --global java-npm-cli@alpha
+npm install --global java-npm-cli
 jpm create my-app --java 21 -y
 cd my-app
 jpm jdk use 21

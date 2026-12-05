@@ -33,6 +33,7 @@ for (const install of document.querySelectorAll('.install')) {
       status.textContent = button.dataset.success;
       button.classList.add('copied');
     } catch {
+      if (copy !== copies) return;
       const range = document.createRange();
       range.selectNodeContents(command);
       const selection = window.getSelection();
