@@ -1,6 +1,6 @@
 # Demo recording script
 
-Aim for a 45–60 second edited walkthrough. Install the npm alpha with `npm install -g java-npm-cli@alpha` and start in a new disposable directory. Use Node.js 22+ on macOS or Linux. Check network access, the Maven cache and the application port before recording. Label edits that shorten download time.
+Aim for a 45–60 second edited walkthrough. Install jpm with `npm install -g java-npm-cli` and start in a new disposable directory. Use Node.js 22+ on macOS or Linux. Check network access, the Maven cache and the application port before recording. Label edits that shorten download time.
 
 | Segment | Action | Explanation |
 | --- | --- | --- |
@@ -12,4 +12,4 @@ Aim for a 45–60 second edited walkthrough. Install the npm alpha with `npm ins
 
 Use a second terminal or browser for the HTTP response. Find the generated controller under `src/main/java`; change only the response string and wait for a successful restart. Do not show a successful response over a failed compile. If port 8080 is occupied, pass `-- -Dspring-boot.run.arguments=--server.port=8081` to `dev` and use that port consistently.
 
-End with the [product page](https://coderserio.github.io/java-npm/) and `npm install -g java-npm-cli@alpha`. Keep the alpha label and Node/platform requirements visible in the caption. Use clean terminal paths and public registry URLs.
+End with the [product page](https://coderserio.github.io/java-npm/) and `npm install -g java-npm-cli`. Keep the alpha label and Node/platform requirements visible in the caption. Use clean terminal paths and public registry URLs.
