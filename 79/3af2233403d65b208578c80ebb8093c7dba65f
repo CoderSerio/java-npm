@@ -1,0 +1,30 @@
+test/init.test.js
+  s_37b9d008a9f9ee::t_0c98a2552759ee 16
+  s_37b9d008a9f9ee::t_37b8e3fae303d7 1-15,18-60,62-70,72-83
+  s_37b9d008a9f9ee::t_ac4dd59683356e 17,61,71
+test/cli.test.js
+  s_37b9d008a9f9ee::t_37b8e3fae303d7 553,558-559
+  s_37b9d008a9f9ee::t_dce4a94ebb32ab 554-557
+docs/cli.md
+  s_37b9d008a9f9ee::t_4588f9bc9ea8d7 83
+src/init.ts
+  s_37b9d008a9f9ee::t_5518f32ecb3895 124-129,146,148,153,155-170
+docs/cli.zh-CN.md
+  s_37b9d008a9f9ee::t_4588f9bc9ea8d7 83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "793af2233403d65b208578c80ebb8093c7dba65f",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
