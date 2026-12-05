@@ -84,3 +84,21 @@ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: re
     observer.observe(el);
   }
 }
+
+const commandIndex = document.querySelector('.command-index');
+if (commandIndex) {
+  const narrow = matchMedia('(max-width: 760px)');
+  const setLayout = () => { commandIndex.open = !narrow.matches; };
+  setLayout();
+  narrow.addEventListener('change', setLayout);
+
+  const links = [...commandIndex.querySelectorAll('nav a')];
+  const markCommand = () => {
+    for (const link of links) {
+      if (link.href === location.href) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  markCommand();
+  window.addEventListener('hashchange', markCommand);
+}

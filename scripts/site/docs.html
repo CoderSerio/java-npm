@@ -13,7 +13,13 @@
 <a class="guide-skip" href="#main">$skip</a>
 <!-- site-header -->
 <main class="wrap guide-layout" id="main">
-  <aside class="guide-index"><nav aria-label="$docs_label"><p>$docs_label</p><ol>$topics</ol></nav></aside>
+  <aside class="guide-index docs-index">
+    <nav aria-label="$docs_label"><p>$docs_label</p><ol>$topics</ol></nav>
+    <details class="command-index" open>
+      <summary>$index_label</summary>
+      <nav aria-label="$index_label"><ol>$command_links</ol></nav>
+    </details>
+  </aside>
   <article class="guide-copy reference">$content</article>
 </main>
 <footer class="site-footer"><div class="wrap footer-row"><a class="text-link" href="index.md">Markdown</a><a class="text-link" href="${assets}llms.txt">llms.txt</a><a class="text-link" href="${assets}sitemap.xml">Sitemap</a></div></footer>
