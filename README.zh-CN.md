@@ -20,15 +20,15 @@
 
 <!-- publication-status:start -->
 
-在 macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/java-npm-cli)。
+在 Windows、macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/java-npm-cli)。
 
-原生 Windows 测试请使用[PowerShell 预览版说明](docs/cli.md#windows-powershell)。npm 上的 0.1.0-alpha.1 早于这次 Windows 适配。
+如果 PowerShell 提示禁止运行脚本，可以直接使用 `npm.cmd` 和 `jpm.cmd`。[Windows 快速开始](docs/cli.md#windows-powershell)
 
 ```sh
 npm install --global java-npm-cli
 ```
 
-习惯 Homebrew 的话，`brew install coderserio/tap/jpm` 会一起装好 Node。当前 [Homebrew 配方](https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb)提供 `0.1.0-alpha.0`，npm 提供 `0.1.0-alpha.1`。
+在 macOS 或 Linux 上，`brew install coderserio/tap/jpm` 会一起安装 jpm 和 Node。
 
 <!-- publication-status:end -->
 
@@ -79,7 +79,7 @@ jpm build
 
 ## 使用 alpha 版
 
-当前支持在 **macOS 和 Linux 上新建单模块 Spring MVC 项目**。已有 Maven 项目的导入、Gradle、多模块构建和 Windows 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
+当前支持在 **Windows、macOS 和 Linux 上新建单模块 Spring MVC 项目**。已有 Maven 项目的导入、Gradle 和多模块构建 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
 | 想做什么 | 从这里开始 |
 | --- | --- |

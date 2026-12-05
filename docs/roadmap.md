@@ -8,15 +8,15 @@ The [first npm alpha](releases/0.1.0-alpha.1.md) is available for feedback on th
 - JSON-managed Maven dependencies and POM synchronization.
 - Development compilation/restart, tests, JAR builds, dependency inspection, and diagnostics.
 - JDK discovery, major-version selection, shell exports, and explicit verified Temurin installation.
-- Node 22+, macOS/Linux, and a separately installed CLI.
+- Node 22+, Windows/macOS/Linux, and a separately installed CLI.
 
-## Windows preview
+## Native Windows
 
-The development build supports native PowerShell, Maven Wrapper projects and verified Temurin ZIP installation. The published npm version 0.1.0-alpha.1 predates this support. See the [Windows quick start](cli.md#windows-powershell).
+Version 0.1.0-alpha.2 adds support for native PowerShell, Maven Wrapper projects and verified Temurin ZIP installation. See the [Windows quick start](cli.md#windows-powershell).
 
 ## Next priorities
 
-1. Exercise first-time project setup on fresh macOS and Linux machines, including JDK and Maven downloads.
+1. Exercise first-time project setup on fresh Windows, macOS and Linux machines, including JDK and Maven downloads.
 2. Gather feedback on installation, failure messages, and the create-to-dev workflow.
 3. Stabilize the supported configuration and document any migrations between alpha releases.
 4. Improve reproducibility and CI coverage where real user reports reveal gaps.

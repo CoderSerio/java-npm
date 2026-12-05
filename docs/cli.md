@@ -1,6 +1,6 @@
 # CLI reference
 
-The npm package `java-npm-cli` installs the `jpm` command. Use `jpm --help` and `jpm --version` to inspect the installed CLI. Node 22+ is required. The published 0.1.0-alpha.1 targets macOS/Linux.
+The npm package `java-npm-cli` installs the `jpm` command. Use `jpm --help` and `jpm --version` to inspect the installed CLI. Node 22+ is required. Windows support starts with 0.1.0-alpha.2.
 
 Unless noted otherwise, project commands run from the directory containing the project's `package.json` and `mvnw`.
 
@@ -89,7 +89,7 @@ eval "$(jpm jdk env)"
 - `jdk` lists installed JDKs, with the installation selected for jpm first. The current row has a blue accent and a `*` / `(current)` label, followed by the configuration source. This is jpm's selection, which may differ from the shell's `java`. Listing does not change it.
 - `jdk list` is an alias for `jdk`. Both detect installations and verify `java` and `javac`, without network access. `jdk list <major>` filters this local list; a current installation outside the filter is not shown. With no configuration, they list installations without marking one current. Invalid configuration or an unavailable selected JDK produces an error after displaying the installed versions.
 - `jdk list --remote` (or `-r`) queries Temurin releases for the current operating system and CPU. It shows the latest available GA release for each supported major version; `jdk list 21 -r` shows the available Java 21 patch/build history. Only JDKs are listed, not JREs or early-access builds. Installed/current labels require a matching detected Temurin runtime version. Remote listing fetches metadata only: it does not download JDK archives or change the selection.
-- `jdk install [major]` (or `jdk i [major]`) installs a Temurin JDK to `~/.jpm/jdks/<major>` and verifies size/checksum. It reuses an existing complete cached installation, without upgrading it or changing the selection. Omitting the version requires an existing selection. The Windows preview uses the matching Adoptium ZIP when a build is available for the selected architecture.
+- `jdk install [major]` (or `jdk i [major]`) installs a Temurin JDK to `~/.jpm/jdks/<major>` and verifies size/checksum. It reuses an existing complete cached installation, without upgrading it or changing the selection. Omitting the version requires an existing selection. Windows uses the matching Adoptium ZIP when a build is available for the selected architecture.
 - `jdk use <major> [--global]` reuses a usable local JDK of that major version, regardless of distribution. If none is found, it installs Temurin. It checks project target compatibility before downloading and saves the choice in project/user `.jpmrc` only after successful preparation; a failed download leaves the previous choice intact. `--global` saves the user default without imposing the current project's target. Neither form changes the project's compilation target.
 - `jdk env [major]` prints quoted bash/zsh exports on macOS/Linux or PowerShell assignments on Windows. It does not edit shell startup files; review the output before evaluating it.
 
@@ -112,7 +112,7 @@ JSON output has `ok` and `checks`; each check includes `name`, `status` (`ok`, `
 
 ## Windows PowerShell
 
-Install Node.js 22 or newer. For the Windows preview, install the supplied npm archive with `npm.cmd install -g .\<archive>.tgz`. Use `jpm.cmd` if your PowerShell policy blocks the npm-generated .ps1 shim.
+Install Node.js 22 or newer. Install jpm with `npm.cmd install -g java-npm-cli`. Use `jpm.cmd` if your PowerShell policy blocks the npm-generated .ps1 shim.
 
 ```powershell
 jpm.cmd create hello-jpm --java 21 -y
