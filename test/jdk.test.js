@@ -91,7 +91,7 @@ test('a valid JAVA_HOME does not probe fallback Java installations or PATH', asy
   const env = { JAVA_HOME: home, PATH: probeBin };
   assert.equal((await resolveJdk(21, { ...options, env })).home, home);
   await assert.rejects(readFile(marker), { code: 'ENOENT' });
-  await assert.rejects(resolveJdk(21, { ...options, platform: 'win32', env }), /Windows support/);
+  await assert.rejects(resolveJdk(21, { ...options, platform: 'freebsd', env }), /Unsupported platform/);
 });
 
 test('optional discovery directories do not block cached JDK resolution or listing', async t => {
@@ -194,9 +194,9 @@ test('rejects invalid version paths and unsupported platforms before downloading
   const options = { installIfMissing: true, onInstall: () => assert.fail('invalid request must not install'), fetch: () => assert.fail('must not download') };
   await assert.rejects(resolveJdk('../21', options), /major version/);
   await assert.rejects(resolveJdk(100, options), /major version/);
-  await assert.rejects(resolveJdk(21, { ...options, platform: 'win32' }), /Windows support/);
+  await assert.rejects(resolveJdk(21, { ...options, platform: 'freebsd' }), /Unsupported platform/);
   await assert.rejects(installJdk('21.0.1'), /major version/);
-  await assert.rejects(installJdk(21, { platform: 'win32' }), /Windows support/);
+  await assert.rejects(installJdk(21, { platform: 'freebsd' }), /Unsupported platform/);
 });
 
 test('checksum failure leaves no installation or staging files', async t => {
@@ -340,8 +340,8 @@ test('remote catalog rejects malformed or failed metadata instead of claiming no
     change(release);
     await assert.rejects(listRemoteJdks(21, { ...options, fetch: async () => Response.json([release]) }), /invalid|unexpected/);
   }
-  for (const configuration of [{ platform: 'win32' }, { arch: 'ia32' }]) {
-    await assert.rejects(listRemoteJdks(21, { ...options, ...configuration, fetch: () => assert.fail('must not query') }), /Windows support|x64 and arm64/);
+  for (const configuration of [{ platform: 'freebsd' }, { arch: 'ia32' }]) {
+    await assert.rejects(listRemoteJdks(21, { ...options, ...configuration, fetch: () => assert.fail('must not query') }), /Unsupported platform|x64 and arm64/);
   }
 });
 

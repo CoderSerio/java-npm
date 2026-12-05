@@ -2,7 +2,7 @@ import { errorCode, errorMessage, isJavaMajor, isProjectName, isRecord } from '.
 import { parseArgs } from 'node:util';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { createProject } from './create.js';
-import { resolveJdk, installJdk, listJdks, listRemoteJdks, majorVersion, shellEnvironment, type Jdk } from './jdk.js';
+import { resolveJdk, installJdk, listJdks, listRemoteJdks, majorVersion, shellSwitchCommand, shellEnvironment, type Jdk } from './jdk.js';
 import { readJavaConfig, writeJavaConfig } from './config.js';
 import { runMaven, runDev, wrapperPath } from './maven.js';
 import { inspectDoctor } from './doctor.js';
@@ -30,11 +30,11 @@ const help = `jpm — a frontend-friendly Java workflow
   jpm jdk list [major] [-r]       List local JDKs, or available Temurin releases with --remote
   jpm jdk install [major]         Install Temurin without selecting it (alias: jdk i)
   jpm jdk use <major> [--global]  Install if missing, then select in .jpmrc (or ~/.jpmrc)
-  jpm jdk env [major]             Print exports for eval "$(jpm jdk env)"
+  jpm jdk env [major]             Print shell settings for the selected JDK
 
 Pass Maven arguments after --, for example jpm build -- -DskipTests.
 .jpmrc selects the JDK; package.json java.version remains the compile target.
-Requires Node.js 22+. The first release supports macOS and Linux.
+Requires Node.js 22+. Supports Windows, macOS and Linux.
 `;
 
 async function cliVersion(): Promise<string> {
@@ -257,7 +257,7 @@ export async function main(args = process.argv.slice(2)) {
       if (!values.global) requireCompatibleJdk(major, await compileTarget(cwd));
       const jdk = await resolveJdk(major, { installIfMissing: true, onInstall: () => console.log(`JDK ${major} is not installed. Downloading Temurin ${major}…`) });
       const file = await writeJavaConfig(cwd, jdk.version, { global: values.global });
-      console.log(`Saved Java ${jdk.version} in ${file}.\nJDK: ${jdk.home}\nTo switch this terminal too, run: eval "$(jpm jdk env${values.global ? ` ${jdk.version}` : ''})"`);
+      console.log(`Saved Java ${jdk.version} in ${file}.\nJDK: ${jdk.home}\nTo switch this terminal too, run: ${shellSwitchCommand(values.global ? String(jdk.version) : '')}`);
     } else if (['env', 'install', 'i'].includes(action) && jdkArgs.length <= 1) {
       const { version } = await configuredJava(cwd, jdkArgs[0]);
       if (action === 'env') console.log(shellEnvironment(await resolveJdk(version)));

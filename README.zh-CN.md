@@ -22,6 +22,8 @@
 
 在 macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/java-npm-cli)。
 
+原生 Windows 测试请使用[PowerShell 预览版说明](docs/cli.md#windows-powershell)。npm 上的 0.1.0-alpha.1 早于这次 Windows 适配。
+
 ```sh
 npm install --global java-npm-cli
 ```

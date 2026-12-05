@@ -22,6 +22,8 @@ If you already reach for `npm install` and `npm run dev`, jpm gives you a famili
 
 Install the [npm alpha](https://www.npmjs.com/package/java-npm-cli) on macOS or Linux with Node.js 22 or later.
 
+For native Windows testing, use the [PowerShell preview instructions](docs/cli.md#windows-powershell). The npm release 0.1.0-alpha.1 predates Windows support.
+
 ```sh
 npm install --global java-npm-cli
 ```

@@ -4,7 +4,7 @@ import { access, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { readJavaConfig } from './config.js';
-import { resolveJdk } from './jdk.js';
+import { resolveJdk, shellSwitchCommand } from './jdk.js';
 import { inspectPom, readProject } from './project.js';
 
 interface DoctorOptions {
@@ -22,7 +22,7 @@ export interface DoctorCheck {
 
 async function pathJava(env: NodeJS.ProcessEnv, cwd: string) {
   for (const directory of (env.PATH ?? '').split(path.delimiter)) {
-    const file = path.resolve(cwd, directory, 'java');
+    const file = path.resolve(cwd, directory, process.platform === 'win32' ? 'java.exe' : 'java');
     try {
       if (!(await stat(file)).isFile()) continue;
       await access(file, constants.X_OK);
@@ -44,8 +44,8 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
 
   const nodeMajor = Number(String(nodeVersion).replace(/^v/, '').split('.')[0]);
   add('Node.js', nodeMajor >= 22 ? 'ok' : 'error', String(nodeVersion), nodeMajor >= 22 ? undefined : 'Install Node.js 22 or newer.');
-  const supportedPlatform = ['darwin', 'linux'].includes(platform);
-  add('Platform', supportedPlatform ? 'ok' : 'error', platform, supportedPlatform ? undefined : 'Run jpm on macOS or Linux; Windows is not supported yet.');
+  const supportedPlatform = ['darwin', 'linux', 'win32'].includes(platform);
+  add('Platform', supportedPlatform ? 'ok' : 'error', platform, supportedPlatform ? undefined : 'Run jpm on Windows, macOS or Linux.');
 
   let manifest;
   try {
@@ -82,12 +82,12 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
       try {
         const terminalHome = env.JAVA_HOME ? await realpath(env.JAVA_HOME).catch(() => env.JAVA_HOME) : undefined;
         const executable = await pathJava(env, cwd);
-        const selectedExecutable = await realpath(path.join(jdk.home, 'bin', 'java'));
+        const selectedExecutable = await realpath(path.join(jdk.home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java'));
         const matches = terminalHome === jdk.home && executable === selectedExecutable;
         add('Shell environment', matches ? 'ok' : 'warn', matches
           ? 'JAVA_HOME and PATH select the same JDK as jpm.'
           : `jpm uses ${jdk.home}; JAVA_HOME is ${env.JAVA_HOME ?? 'unset'} and PATH Java is ${executable ?? 'not found'}.`,
-        matches ? undefined : 'To switch this terminal too, run: eval "$(jpm jdk env)"');
+        matches ? undefined : 'To switch this terminal too, run: ' + shellSwitchCommand());
       } catch (error) {
         add('Shell environment', 'warn', `Could not inspect the shell environment: ${errorMessage(error)}`, 'Review JAVA_HOME and PATH, then rerun jpm doctor.');
       }
@@ -95,12 +95,13 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   }
 
   const wrapperProblems = [];
-  const wrapper = path.join(cwd, 'mvnw');
+  const wrapperName = platform === 'win32' ? 'mvnw.cmd' : 'mvnw';
+  const wrapper = path.join(cwd, wrapperName);
   try {
     if (!(await stat(wrapper)).isFile()) throw new Error('not a file');
     await access(wrapper, constants.X_OK);
   } catch (error) {
-    wrapperProblems.push(errorCode(error) === 'ENOENT' ? 'mvnw is missing' : 'mvnw is not an executable file');
+    wrapperProblems.push(errorCode(error) === 'ENOENT' ? `${wrapperName} is missing` : `${wrapperName} is not an executable file`);
   }
   const wrapperProperties = path.join(cwd, '.mvn', 'wrapper', 'maven-wrapper.properties');
   try {
@@ -109,8 +110,8 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   } catch (error) {
     wrapperProblems.push(errorCode(error) === 'ENOENT' ? 'maven-wrapper.properties is missing' : `Cannot read maven-wrapper.properties: ${errorMessage(error)}`);
   }
-  add('Maven Wrapper', wrapperProblems.length ? 'error' : 'ok', wrapperProblems.length ? wrapperProblems.join('; ') : 'mvnw and its distribution configuration are present.',
-    wrapperProblems.length ? 'Restore the project Maven Wrapper files; if mvnw exists, make it executable with chmod +x mvnw.' : undefined);
+  add('Maven Wrapper', wrapperProblems.length ? 'error' : 'ok', wrapperProblems.length ? wrapperProblems.join('; ') : `${wrapperName} and its distribution configuration are present.`,
+    wrapperProblems.length ? (platform === 'win32' ? 'Restore mvnw.cmd and .mvn/wrapper/maven-wrapper.properties.' : 'Restore the project Maven Wrapper files; if mvnw exists, make it executable with chmod +x mvnw.') : undefined);
 
   if (manifest) {
     try {
