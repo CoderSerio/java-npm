@@ -152,6 +152,17 @@ test('create rejects existing destinations without changing their files', async 
   assert.equal(await readFile(path.join(cwd, 'demo', 'mine.txt'), 'utf8'), 'keep');
 });
 
+test('create identifies Initializr on a transport failure without printing the endpoint', async t => {
+  const cwd = await workspace(t);
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed'); });
+  await assert.rejects(createProject('demo', { cwd, initializrUrl: 'https://private.example' }), error => {
+    assert.match(error.message, /Spring Initializr.*JPM_INITIALIZR_URL/);
+    assert.doesNotMatch(error.message, /private.example/);
+    return true;
+  });
+  assert.deepEqual(await readdir(cwd), []);
+});
+
 test('create cleans staging after failed downloads', async t => {
   const cwd = await workspace(t);
   t.mock.method(globalThis, 'fetch', async url => new URL(url).pathname === '/' ? Response.json(metadata) : new Response('unavailable', { status: 503 }));

@@ -1,19 +1,4 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#07080b">
-  <title>跑起你的第一个 Spring Boot 应用 · jpm</title>
-  <meta name="description" content="从一个空目录开始。跟着做完，你会得到一个本地 HTTP 接口、一份能通过的测试，以及一个可以用 Java 直接运行的 JAR。">
-  <meta property="og:type" content="article"><meta property="og:title" content="跑起你的第一个 Spring Boot 应用 · jpm">
-  <meta property="og:description" content="从一个空目录开始。跟着做完，你会得到一个本地 HTTP 接口、一份能通过的测试，以及一个可以用 Java 直接运行的 JAR。"><meta property="og:url" content="https://coderserio.github.io/java-npm/zh/guide/">
-  <meta property="og:image" content="https://coderserio.github.io/java-npm/social.png"><meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://coderserio.github.io/java-npm/zh/guide/">
-  <link rel="alternate" hreflang="en" href="https://coderserio.github.io/java-npm/guide/"><link rel="alternate" hreflang="zh-CN" href="https://coderserio.github.io/java-npm/zh/guide/"><link rel="alternate" hreflang="x-default" href="https://coderserio.github.io/java-npm/guide/">
-  <link rel="icon" href="../../icon.png" type="image/png"><link rel="stylesheet" href="../../style.css"><link rel="stylesheet" href="../../guide.css"><script src="../../app.js" defer></script>
-</head>
-<body class="guide-page">
-<a class="guide-skip" href="#main">跳到正文</a>
-<!-- site-header -->
+<template>
 <main class="wrap guide-layout" id="main"><aside class="guide-index"><nav aria-label="本页目录">
   <p>入门指南</p><ol><li><a href="#install">安装 jpm</a></li>
 <li><a href="#create">创建项目</a></li>
@@ -29,7 +14,8 @@ jpm --version</code></pre>
 cd hello-jpm
 jpm jdk use 21
 jpm install</code></pre>
-<p>Spring Initializr 提供项目模板和 Maven Wrapper。jpm 加入控制器和 HTTP 测试。选择 JDK 时会优先使用本机的 JDK 21，找不到就下载 Temurin。最后，Maven 解析项目依赖。</p></section>
+<p>Spring Initializr 提供项目模板和 Maven Wrapper。jpm 加入控制器和 HTTP 测试。选择 JDK 时会优先使用本机的 JDK 21，找不到就下载 Temurin。最后，Maven 解析项目依赖。</p>
+<p><a href="../docs/troubleshooting/#_2">国内首次安装较慢？按下载阶段排查</a></p></section>
 <section id="dev"><h2>看一次改动生效</h2><p>启动开发服务，保持这个终端开启。</p>
 <pre><code>jpm dev</code></pre>
 <p>等 Spring Boot 启动后，打开 <code>localhost:8080</code>，或在另一个终端请求根路径。</p>
@@ -49,7 +35,7 @@ java -jar target/hello-jpm-0.0.1-SNAPSHOT.jar</code></pre></section>
 </div></main>
 <footer class="site-footer"><div class="wrap footer-row">
   <a class="brand" href="../" aria-label="jpm 首页">
-    <img src="../../wordmark-dark.png" width="320" height="247" alt="">
+    <img :src="'../../wordmark-dark.png'" width="320" height="247" alt="">
   </a>
   <a class="text-link" href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">MIT 许可证</a><a class="text-link" href="../../sitemap.xml">站点地图</a></div></footer>
-</body></html>
+</template>

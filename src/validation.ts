@@ -27,6 +27,15 @@ export function httpsBase(base: string, label: string): string {
   return base.replace(/\/+$/, '');
 }
 
+/** Add recovery instructions to transport failures without printing the request URL. */
+export function transferFailure(error: unknown, service: string, recovery: string, signal: AbortSignal) {
+  if (signal.aborted) return new Error(`${service} timed out. ${recovery}`);
+  if (error instanceof TypeError || ['ECONNRESET', 'ETIMEDOUT', 'UND_ERR_SOCKET'].includes(errorCode(error))) {
+    return new Error(`Network request to ${service} failed. ${recovery}`);
+  }
+  return error;
+}
+
 /** Fetch with manually followed redirects that must stay on HTTPS and never carry credentials. */
 export async function secureFetch(request: typeof globalThis.fetch, input: string | URL, init: RequestInit = {}): Promise<Response> {
   let current = input;

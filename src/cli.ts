@@ -125,6 +125,11 @@ async function configuredJava(cwd: string, explicit?: string) {
   return { ...config, version: config.version };
 }
 
+function showDownloadProgress(received: number, total: number) {
+  const mib = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
+  console.error(`Temurin: ${mib(received)} / ${mib(total)} MiB (${Math.floor(100 * received / total)}%)`);
+}
+
 async function showJdks(cwd: string, major?: number, remote = false) {
   const releases = remote ? await listRemoteJdks(major) : undefined;
   const installed = await listJdks();
@@ -255,7 +260,7 @@ export async function main(args = process.argv.slice(2)) {
       if (positionals.length !== 1) throw new Error('Usage: jpm jdk use <major> [--global]');
       const major = majorVersion(positionals[0]);
       if (!values.global) requireCompatibleJdk(major, await compileTarget(cwd));
-      const jdk = await resolveJdk(major, { installIfMissing: true, onInstall: () => console.log(`JDK ${major} is not installed. Downloading Temurin ${major}…`) });
+      const jdk = await resolveJdk(major, { installIfMissing: true, onProgress: showDownloadProgress, onInstall: () => console.log(`JDK ${major} is not installed. Downloading Temurin ${major}…`) });
       const file = await writeJavaConfig(cwd, jdk.version, { global: values.global });
       console.log(`Saved Java ${jdk.version} in ${file}.\nJDK: ${jdk.home}\nTo switch this terminal too, run: ${shellSwitchCommand(values.global ? String(jdk.version) : '')}`);
     } else if (['env', 'install', 'i'].includes(action) && jdkArgs.length <= 1) {
@@ -263,7 +268,7 @@ export async function main(args = process.argv.slice(2)) {
       if (action === 'env') console.log(shellEnvironment(await resolveJdk(version)));
       else {
         console.log(`Preparing Temurin JDK ${version}…`);
-        const jdk = await installJdk(version);
+        const jdk = await installJdk(version, { onProgress: showDownloadProgress });
         console.log(`JDK ${jdk.version}: ${jdk.home}\nSelection unchanged. To select it, run: jpm jdk use ${jdk.version}`);
       }
     } else throw new Error('Usage: jpm jdk [list [major] [--remote|-r] | install|i [major] | use <major> [--global] | env [major]]');

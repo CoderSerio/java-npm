@@ -36,14 +36,23 @@ npm pack
 
 ## Preview the product site
 
-From the repository root, run the following with Python 3.10+ in a virtual environment. The build renders both languages, the shared navigation, the sitemap and Markdown copies of the reference pages into `.site-build/`.
+The website is a private Vite+ package. Run these commands from the repository root with the Node version in `.node-version`:
 
 ```sh
-python -m pip install -r scripts/site/requirements.txt
-python scripts/site/build.py
-python scripts/site/check.py
-python -m http.server --directory .site-build
+cd site
+npm ci
+npm exec -- vp run dev
 ```
+
+Open the printed `/java-npm/` URL. VitePress watches the site's Vue components and includes the original Markdown from `../docs/`. For a production preview:
+
+```sh
+npm exec -- vp run build
+npm exec -- vp run check:links
+npm exec -- vp run preview
+```
+
+The build writes static HTML into `.site-build/` at the repository root. The link checker uses the Python 3 standard library.
 
 The published sitemap is at `/java-npm/sitemap.xml`. Documentation pages expose an equivalent `index.md`, indexed in `/java-npm/llms.txt`. Crawlers read robots policy at the host root (`/robots.txt`), which is outside this project’s Pages deployment.
 

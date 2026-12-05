@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/jpm-readme-dark.png">
-    <img src="assets/brand/jpm-readme.png" alt="jpm" width="264">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/CoderSerio/java-npm/v0.1.0-alpha.2/assets/brand/jpm-readme-dark.png">
+    <img src="https://raw.githubusercontent.com/CoderSerio/java-npm/v0.1.0-alpha.2/assets/brand/jpm-readme.png" alt="jpm" width="264">
   </picture>
 </h1>
 

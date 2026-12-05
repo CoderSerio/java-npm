@@ -1,11 +1,13 @@
 """Check the published navigation, fragment links and crawler entry points."""
 
 from html.parser import HTMLParser
+from pathlib import Path
 import re
 from urllib.parse import urldefrag, urljoin
 from xml.etree import ElementTree as ET
 
-from build import BASE, OUT
+BASE = "https://coderserio.github.io/java-npm/"
+OUT = Path(__file__).resolve().parents[2] / ".site-build"
 
 
 class Page(HTMLParser):

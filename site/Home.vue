@@ -1,37 +1,5 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#07080b">
-  <meta name="description" content="用 npm 的方式开发 Spring Boot。用 package.json 管理 Maven 依赖，用 jpm dev 查看 Java 代码改动，用 jpm build 打包可执行 JAR。">
-  <title>jpm — 用 npm 的方式开发 Spring Boot</title>
-  <link rel="canonical" href="https://coderserio.github.io/java-npm/zh/">
-  <link rel="alternate" hreflang="en" href="https://coderserio.github.io/java-npm/">
-  <link rel="alternate" hreflang="zh-CN" href="https://coderserio.github.io/java-npm/zh/">
-  <link rel="alternate" hreflang="x-default" href="https://coderserio.github.io/java-npm/">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="jpm">
-  <meta property="og:locale" content="zh_CN">
-  <meta property="og:title" content="jpm — 用 npm 的方式开发 Spring Boot">
-  <meta property="og:description" content="用 npm 的方式开发 Spring Boot。用 package.json 管理 Maven 依赖，用 jpm dev 查看 Java 代码改动，用 jpm build 打包可执行 JAR。">
-  <meta property="og:url" content="https://coderserio.github.io/java-npm/zh/">
-  <meta property="og:image" content="https://coderserio.github.io/java-npm/social.png">
-  <meta property="og:image:alt" content="jpm — 用 npm 的方式开发 Spring Boot">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="../icon.png" type="image/png">
-  <link rel="preload" href="../fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css">
-  <script>{ const root = document.documentElement; root.classList.add('js'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('hero-done'); window.heroFallback = setTimeout(() => root.classList.add('hero-done'), 8000); }</script>
-  <script src="../app.js" defer></script>
-  <script src="../hero.js" defer></script>
-</head>
-<body>
-  <a class="skip" href="#main">跳到正文</a>
-  <!-- site-header -->
-
-  <main id="main">
+<template>
+<main id="main">
     <section class="hero" aria-labelledby="intro">
       <div class="stage" aria-hidden="true">
         <div class="sky"></div>
@@ -43,7 +11,7 @@
       <div class="chips" aria-hidden="true"></div>
 
       <div class="hero-content">
-        <button class="replay" type="button" aria-label="重播 jpm 喷发动画" disabled><svg class="mark" viewBox="196 62 1118 863" aria-hidden="true">
+        <button class="replay" type="button" aria-label="Replay the jpm eruption" disabled><svg class="mark" viewBox="196 62 1118 863" aria-hidden="true">
           <defs>
             <linearGradient id="wipeGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".42" stop-color="#000"/><stop offset=".52" stop-color="#fff"/><stop offset="1" stop-color="#fff"/></linearGradient>
             <mask id="mSteam" maskUnits="userSpaceOnUse" x="250" y="-410" width="420" height="1760"><rect id="steamWipe" x="250" y="-410" width="420" height="880" fill="url(#wipeGrad)"/></mask>
@@ -59,23 +27,23 @@
           <rect id="rim" x="307" y="450" width="200" height="6" fill="none"/>
           <rect id="anchor" x="405" y="490" width="4" height="4" fill="none"/>
         </svg></button>
-        <h1 id="intro"><span class="reveal">用 npm 的方式</span> <em class="reveal">开发 Spring Boot</em></h1>
-        <p class="lede reveal">在 package.json 里声明 Maven 依赖，用 jpm dev 看 Java 代码改动生效，再用 jpm build 打出可运行的 JAR。</p>
+        <h1 id="intro"><span class="reveal">Spring Boot,</span> <em class="reveal">the npm way.</em></h1>
+        <p class="lede reveal">Declare Maven dependencies in package.json. Run jpm dev to see your Java edits, then jpm build to package a runnable JAR.</p>
         <div class="install reveal">
-          <div class="channels" role="group" aria-label="安装方式">
-            <button type="button" aria-pressed="true" data-command="npm i -g java-npm-cli" data-meta="Node.js 22+ · Windows、macOS 或 Linux">npm</button>
-            <button type="button" aria-pressed="false" data-command="brew install coderserio/tap/jpm" data-meta="包含 Node · macOS 或 Linux">Homebrew</button>
+          <div class="channels" role="group" aria-label="Install with">
+            <button type="button" aria-pressed="true" data-command="npm i -g java-npm-cli" data-meta="Node.js 22+ · Windows, macOS or Linux">npm</button>
+            <button type="button" aria-pressed="false" data-command="brew install coderserio/tap/jpm" data-meta="Includes Node · macOS or Linux">Homebrew</button>
           </div>
           <div class="command">
             <code class="install-command">npm i -g java-npm-cli</code>
-            <button class="copy" type="button" aria-label="复制安装命令" title="复制" data-success="已复制安装命令。" data-manual="已选中命令，请使用系统复制快捷键。"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sheets"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15.5 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9.5A1.5 1.5 0 0 0 4.5 16H5"/></g><path class="tick" d="m4 12 5 5L20 6"/></svg></button>
+            <button class="copy" type="button" aria-label="Copy installation command" title="Copy" data-success="Installation command copied." data-manual="Command selected. Use your system’s Copy command."><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sheets"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15.5 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9.5A1.5 1.5 0 0 0 4.5 16H5"/></g><path class="tick" d="m4 12 5 5L20 6"/></svg></button>
           </div>
-          <p class="install-meta">Node.js 22+ · Windows、macOS 或 Linux</p>
+          <p class="install-meta">Node.js 22+ · Windows, macOS or Linux</p>
           <span class="sr-only" role="status"></span>
         </div>
         <div class="ctas reveal">
-          <a class="btn primary" href="./guide/">快速上手 <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="btn example-link" href="#walk-heading">查看示例 <span aria-hidden="true">↓</span></a>
+          <a class="btn primary" href="./guide/">Get started <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn example-link" href="#walk-heading">See an example <span aria-hidden="true">↓</span></a>
         </div>
       </div>
     </section>
@@ -83,13 +51,13 @@
     <section class="section" aria-labelledby="map-heading">
       <div class="wrap split">
         <div class="rise">
-          <p class="eyebrow">熟悉的命令</p>
-          <h2 id="map-heading">这些命令，<em>你早就会了。</em></h2>
-          <p class="section-copy">jpm 沿用你每天在用的 npm 动词。底层由 Spring Initializr 提供模板，Maven Wrapper 解析依赖，每个项目可以选择自己的 JDK 主版本。</p>
-          <a class="text-link" href="./docs/">查看命令速查</a>
+          <p class="eyebrow">Familiar commands</p>
+          <h2 id="map-heading">Commands you <em>already know.</em></h2>
+          <p class="section-copy">jpm keeps the npm verbs you use every day. Underneath, Spring Initializr supplies the template, the Maven Wrapper resolves dependencies, and each project selects a JDK major version.</p>
+          <a class="text-link" href="./docs/#command-overview">See all commands</a>
         </div>
-        <div class="map rise delay" role="table" aria-label="npm 命令与对应的 jpm 命令">
-          <div class="map-row map-head" role="row"><span role="columnheader">用 npm</span><span aria-hidden="true"></span><span role="columnheader">用 jpm</span></div>
+        <div class="map rise delay" role="table" aria-label="npm commands and their jpm equivalents">
+          <div class="map-row map-head" role="row"><span role="columnheader">With npm</span><span aria-hidden="true"></span><span role="columnheader">With jpm</span></div>
           <div class="map-row" role="row"><code class="from" role="cell">npm create vite@latest</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm create</b> hello-jpm</code></div>
           <div class="map-row" role="row"><code class="from" role="cell">npm install</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm install</b></code></div>
           <div class="map-row" role="row"><code class="from" role="cell">npm install lodash</code><span class="arrow" aria-hidden="true">→</span><code class="to" role="cell"><b>jpm add</b> com.google.guava:guava@33.5.0-jre</code></div>
@@ -104,21 +72,21 @@
     <section class="section" aria-labelledby="walk-heading">
       <div class="wrap">
         <div class="walk-head rise">
-          <p class="eyebrow">从零到 JAR</p>
-          <h2 id="walk-heading">从空目录，<em>到可运行的 JAR。</em></h2>
-          <p class="section-copy">jpm 优先使用本机已有的 JDK，缺少时下载 Temurin；它会让 POM 保持同步，并在你修改代码、编译成功后自动重启应用。</p>
+          <p class="eyebrow">From zero to JAR</p>
+          <h2 id="walk-heading">An empty folder to a <em>runnable JAR.</em></h2>
+          <p class="section-copy">jpm uses a JDK you already have or downloads Temurin, keeps the POM in sync, and restarts the app after each successful compile while you edit.</p>
         </div>
         <fieldset class="console rise delay">
-          <legend class="sr-only">查看命令示例</legend>
+          <legend class="sr-only">Explore command examples</legend>
           <input class="flow-choice" type="radio" name="flow" id="flow-create" aria-controls="example-create">
           <input class="flow-choice" type="radio" name="flow" id="flow-serve" aria-controls="example-serve" checked>
           <input class="flow-choice" type="radio" name="flow" id="flow-build" aria-controls="example-build">
           <div class="console-bar">
             <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
             <div class="console-keys">
-              <label id="label-create" for="flow-create">创建</label>
-              <label id="label-serve" for="flow-serve">开发</label>
-              <label id="label-build" for="flow-build">构建</label>
+              <label id="label-create" for="flow-create">Create</label>
+              <label id="label-serve" for="flow-serve">Develop</label>
+              <label id="label-build" for="flow-build">Build</label>
             </div>
           </div>
           <div class="screen">
@@ -131,7 +99,7 @@
             <div id="example-serve" class="trace trace-serve" role="region" aria-labelledby="label-serve">
               <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm dev
 
-<span class="note"># 另开一个终端</span>
+<span class="note"># In a second terminal</span>
 <span class="prompt" aria-hidden="true">$ </span>curl http://localhost:8080/
 <span class="answer">{"message":"Hello from jpm!"}</span></code></pre>
             </div>
@@ -151,13 +119,13 @@
     <section class="section" aria-labelledby="manifest-heading">
       <div class="wrap split">
         <div class="rise">
-          <p class="eyebrow">依赖管理</p>
-          <h2 id="manifest-heading">把 Java 依赖 <em>写进 JSON。</em></h2>
-          <p class="section-copy">在项目的 <code>package.json</code> 里声明 Maven 依赖。运行 <code>jpm install</code>，jpm 会同步 POM，再通过项目自带的 Maven Wrapper 解析依赖。</p>
-          <a class="text-link" href="./docs/configuration/">查看配置指南</a>
+          <p class="eyebrow">Dependencies</p>
+          <h2 id="manifest-heading">Java dependencies, <em>in JSON.</em></h2>
+          <p class="section-copy">Declare a Maven dependency in your project’s <code>package.json</code>. Run <code>jpm install</code> to sync the POM and resolve dependencies with the project’s Maven Wrapper.</p>
+          <a class="text-link" href="./docs/configuration/">Read the configuration guide</a>
         </div>
         <figure class="manifest rise delay">
-          <figcaption class="file-bar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1.5h5l3 3v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><path d="M10 1.8V5h3"/></svg>package.json <small>节选</small></figcaption>
+          <figcaption class="file-bar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1.5h5l3 3v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><path d="M10 1.8V5h3"/></svg>package.json <small>excerpt</small></figcaption>
           <pre><code>{
   <span class="key">"java"</span>: {
     <span class="key">"dependencies"</span>: {
@@ -165,7 +133,7 @@
     }
   }
 }</code></pre>
-          <p class="manifest-foot"><b>jpm install</b> 写出 pom.xml，再用 ./mvnw 解析依赖</p>
+          <p class="manifest-foot"><b>jpm install</b> writes pom.xml, then resolves with ./mvnw</p>
         </figure>
       </div>
     </section>
@@ -173,22 +141,22 @@
     <section class="section" aria-labelledby="faq-heading">
       <div class="wrap faq-grid">
         <div class="rise">
-          <p class="eyebrow">alpha 范围</p>
-          <h2 id="faq-heading">安装前，<em>你可能想知道。</em></h2>
-          <a class="text-link" href="./docs/troubleshooting/">常见问题排查</a>
+          <p class="eyebrow">Alpha scope</p>
+          <h2 id="faq-heading">Before you <em>install.</em></h2>
+          <a class="text-link" href="./docs/troubleshooting/">Troubleshooting</a>
         </div>
         <div class="rise delay">
           <details class="faq-item">
-            <summary>适合哪些项目？</summary>
-            <p>当前 alpha 支持在 Windows、macOS 或 Linux 上新建单模块 Spring MVC 应用。项目模板来自 Spring Initializr，构建交给 Maven。导入已有 POM、Gradle 和多模块项目尚不在支持范围内。</p>
+            <summary>Which projects can I use it for?</summary>
+            <p>Start a new, single-module Spring MVC app on Windows, macOS or Linux. The alpha uses Spring Initializr for the template and Maven for the build. Existing POM imports, Gradle and multi-module projects are outside its current scope.</p>
           </details>
           <details class="faq-item">
-            <summary>需要提前安装 JDK 和 Maven 吗？</summary>
-            <p>在新项目里运行 <code>jpm jdk use 21</code>，jpm 会优先使用本机已有的 Java 21 JDK，缺少时再下载 Temurin。项目自带 Maven Wrapper，初次准备环境和依赖时需要联网。</p>
+            <summary>Do I need a JDK or Maven already installed?</summary>
+            <p>Run <code>jpm jdk use 21</code> in the generated project. It uses an installed Java 21 JDK when available and downloads Temurin otherwise. The project includes its Maven Wrapper. First-time setup needs network access.</p>
           </details>
           <details class="faq-item">
-            <summary>运行打好的 JAR 还需要 Node.js 吗？</summary>
-            <p>开发时，jpm 命令行工具需要 Node.js 22 或更新版本。<code>jpm build</code> 生成的 JAR 可以直接交给兼容的 Java 运行时。</p>
+            <summary>Does the finished app need Node.js?</summary>
+            <p>The CLI uses Node.js 22 or newer while you develop. The JAR produced by <code>jpm build</code> runs on a compatible Java runtime.</p>
           </details>
         </div>
       </div>
@@ -196,17 +164,17 @@
 
     <section class="section finale" aria-labelledby="finale-heading">
       <div class="wrap rise">
-        <img src="../icon.png" width="128" height="128" alt="">
-        <h2 id="finale-heading">一条命令，<em>就能开始。</em></h2>
-        <p class="section-copy">装好命令行工具，再跟着快速上手，跑通接口、通过测试、打出 JAR。</p>
+        <img :src="'icon.png'" width="128" height="128" alt="">
+        <h2 id="finale-heading">Start with <em>one command.</em></h2>
+        <p class="section-copy">Install the CLI, then follow the quick start to a running endpoint, a passing test and a JAR.</p>
         <div class="install">
           <div class="command">
             <code class="install-command">npm i -g java-npm-cli</code>
-            <button class="copy" type="button" aria-label="复制安装命令" title="复制" data-success="已复制安装命令。" data-manual="已选中命令，请使用系统复制快捷键。"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sheets"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15.5 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9.5A1.5 1.5 0 0 0 4.5 16H5"/></g><path class="tick" d="m4 12 5 5L20 6"/></svg></button>
+            <button class="copy" type="button" aria-label="Copy installation command" title="Copy" data-success="Installation command copied." data-manual="Command selected. Use your system’s Copy command."><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sheets"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15.5 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9.5A1.5 1.5 0 0 0 4.5 16H5"/></g><path class="tick" d="m4 12 5 5L20 6"/></svg></button>
           </div>
           <span class="sr-only" role="status"></span>
         </div>
-        <a class="text-link" href="./guide/">打开快速上手</a>
+        <a class="text-link" href="./guide/">Open the quick start</a>
       </div>
     </section>
   </main>
@@ -214,14 +182,13 @@
   <footer class="site-footer">
     <div class="wrap footer-row">
       <div class="footer-info">
-        <a class="brand" href="./" aria-label="jpm 首页"><img src="../wordmark-dark.png" width="320" height="247" alt=""></a>
-        <a href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">采用 MIT 许可证的开源项目</a>
+        <a class="brand" href="./" aria-label="jpm home"><img :src="'wordmark-dark.png'" width="320" height="247" alt=""></a>
+        <a href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">MIT-licensed open source</a>
       </div>
-      <nav class="footer-links" aria-label="项目链接">
-        <a href="./docs/">命令速查</a><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">源代码</a>
-      <a class="text-link" href="../sitemap.xml">站点地图</a>
+      <nav class="footer-links" aria-label="Project links">
+        <a href="./docs/#command-overview">CLI reference</a><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">Source</a>
+      <a class="text-link" href="./sitemap.xml">Sitemap</a>
       </nav>
     </div>
   </footer>
-</body>
-</html>
+</template>

@@ -1,7 +1,7 @@
 {
   "name": "java-npm-cli",
   "version": "0.1.0-alpha.2",
-  "description": "A familiar command-line workflow for Java and Spring Boot.",
+  "description": "jpm brings an npm-style workflow to Spring Boot: create projects, manage Maven dependencies, and run a dev server.",
   "type": "module",
   "bin": {
     "jpm": "bin/jpm.js"
@@ -60,6 +60,8 @@
   },
   "homepage": "https://coderserio.github.io/java-npm/",
   "keywords": [
+    "jpm",
+    "spring",
     "java",
     "spring-boot",
     "maven",

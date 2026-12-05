@@ -22,9 +22,24 @@ Start with `jpm --version`, `node --version`, and `jpm doctor --json` from the p
 
 ## Network and private repositories
 
-npm installs the CLI; Initializr supplies templates; Adoptium supplies optional JDKs; Maven resolves Java dependencies and plugins. A working connection to one service does not establish access to the others.
+Use the last command and download shown in the terminal to identify the service that needs network access.
 
-Use your normal Maven settings for mirrors and credentials. Do not put secrets into a shared manifest, issue, or log. A cached `jpm install` is not proof that a fresh machine can build offline.
+1. **Create the project.** `jpm create` fetches the template from Spring Initializr. Check network or proxy access to that service, or select a compatible HTTPS mirror with `--initializr` or `JPM_INITIALIZR_URL`.
+2. **Select Java.** Run `jpm jdk list 21`. If JDK 21 is already installed, point `JAVA_HOME` at its installation directory and retry `jpm jdk use 21`. An IDE project SDK works if both its `bin/java` and `bin/javac` report version 21. jpm downloads Temurin when local discovery finds no match. See [configuration](configuration.md) for separate metadata and archive mirrors.
+3. **Start Maven Wrapper.** On the first `jpm install`, the wrapper may need to download Maven itself. If that download stalls, check the `distributionUrl` in `.mvn/wrapper/maven-wrapper.properties`.
+4. **Resolve project dependencies and plugins.** If Maven starts but downloads from Central stall, create a user-level `.m2/settings.xml` as shown below, then retry `jpm install`. If the file already exists, merge the `<mirror>` entry into its `<mirrors>` section. The following example uses Aliyun. Use your team's mirror when applicable.
+
+```xml
+<settings>
+  <mirrors>
+    <mirror>
+      <id>aliyun-central</id>
+      <mirrorOf>central</mirrorOf>
+      <url>https://maven.aliyun.com/repository/central</url>
+    </mirror>
+  </mirrors>
+</settings>
+```
 
 ## Before filing an issue
 
