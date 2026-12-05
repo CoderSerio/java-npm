@@ -28,7 +28,7 @@
     ['Spring Boot', 'springboot', 12, 24],
     ['Apache Maven', 'apachemaven', 88, 24],
     ['Eclipse Temurin', 'eclipseadoptium', 17, 50],
-    ['JUnit 5', 'junit5', 83, 50],
+    ['JUnit', 'junit5', 83, 50],
     ['OpenJDK', 'openjdk', 9, 75, true],
     ['Apache Tomcat', 'apachetomcat', 91, 75, true],
     ['Spring MVC', 'spring', 22, 90],
@@ -131,6 +131,12 @@
     const x = Math.min(Math.max(W * chip.dataset.px / 100, w / 2 + pad), W - w / 2 - pad);
     const y = Math.min(Math.max(H * chip.dataset.py / 100, h / 2 + 72), H - h / 2 - pad);
     chip.style.left = x + 'px'; chip.style.top = y + 'px';
+    // On narrow screens a chip can land on the copy; hide it rather than cover the text.
+    const crowded = [...content.querySelectorAll('h1, .lede, .install, .ctas')].some(el => {
+      const b = box(el);
+      return Math.abs(b.x - x) < (b.w + w) / 2 + 8 && Math.abs(b.y - y) < (b.h + h) / 2 + 8;
+    });
+    chip.classList.toggle('crowded', crowded);
     return { x, y };
   }
   function launchChips(delay) {
@@ -181,22 +187,12 @@
     for (const el of [wipe, pG, mG, lava, heat]) el.removeAttribute('style');
   }
 
-  // inPlace: replay the eruption around the settled mark without hiding the page.
+  // The eruption plays in place, so the headline and install command are readable from the first frame.
+  // inPlace: replay around the settled mark; otherwise the J rises alone and p and m join at the end.
   function erupt(inPlace) {
     reset();
     root.classList.add('hero-running');
     if (!inPlace) {
-      root.classList.remove('hero-done');
-      // Start with only the J, large and centred in the first screen.
-      const m = mark.getBoundingClientRect(), anchor = box($('#anchor')), h = hero.getBoundingClientRect();
-      const scale = Math.min(2.6, (Math.min(innerHeight, hero.clientHeight) * 0.74) / (m.height * 830 / 863));
-      mark.style.transformOrigin = `${anchor.x - (m.left - h.left)}px ${anchor.y - (m.top - h.top)}px`;
-      const start = `translate(${hero.clientWidth / 2 - anchor.x}px, ${Math.min(innerHeight, hero.clientHeight) / 2 - anchor.y}px) scale(${scale})`;
-      play(mark, [
-        { transform: start, offset: 0 },
-        { transform: start, offset: 0.74, easing: 'cubic-bezier(.65,0,.2,1)' },
-        { transform: 'none', offset: 1 },
-      ], { duration: 3700 });
       play(jIn, [{ opacity: 0, transform: 'translateY(90px)' }, { opacity: 1, transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
 
@@ -231,7 +227,9 @@
       { duration: 1800, delay: 1550, easing: 'ease-out' });
     const quake = [];
     for (let k = 0; k <= 14; k++) { const a = 10 * (1 - k / 14); quake.push({ transform: `translate(${rand(-a, a).toFixed(1)}px, ${rand(-a, a).toFixed(1)}px)` }); }
-    play(content, quake, { duration: 520, delay: 1550, fill: 'none' });
+    // The quake shifts the copy, so recheck which chips are crowded once it settles.
+    play(content, quake, { duration: 520, delay: 1550, fill: 'none' }).finished
+      .then(() => chipsLayer.querySelectorAll('.chip').forEach(placeChip), () => {});
     play(mark, [{ filter: 'drop-shadow(0 0 0 rgba(255,90,30,0))' }, { filter: 'drop-shadow(0 -10px 28px rgba(255,100,30,.9))', offset: 0.15 }, { filter: 'drop-shadow(0 0 0 rgba(255,90,30,0))' }],
       { duration: 2200, delay: 1450, fill: 'none' });
     launchChips(1580);

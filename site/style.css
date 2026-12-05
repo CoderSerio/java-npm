@@ -80,8 +80,8 @@ h1, h2, h3, p, pre, figure { margin: 0; }
 .site-header.scrolled {
   background: rgba(7, 8, 11, .72);
   border-color: var(--rule);
-  backdrop-filter: blur(14px) saturate(1.4);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
 }
 .nav { display: flex; align-items: center; gap: 1.1rem; min-height: var(--header); }
 .brand { display: inline-flex; align-items: center; flex: none; border-radius: .4rem; }
@@ -202,7 +202,7 @@ html:not(.js) .channels { display: none; }
   border: 1px solid var(--rule-2); border-radius: .75rem;
   background: linear-gradient(180deg, rgba(255, 244, 228, .06), rgba(255, 244, 228, .02)), rgba(10, 11, 15, .7);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 20px 50px -24px rgba(255, 90, 30, .35);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .install-command {
   align-self: center; min-width: 0; padding: .9rem .5rem .9rem 1.05rem;
@@ -248,16 +248,10 @@ html:not(.js) .channels { display: none; }
 .js:not(.hero-done) #p, .js:not(.hero-done) #m { opacity: 0; }
 .js:not(.hero-done) #steamWipe { transform: translateY(880px); }
 .js:not(.hero-running):not(.hero-done) .mark { visibility: hidden; }
-.js .hero .reveal { transition: opacity .7s ease, transform .9s var(--ease-out); }
-.js:not(.hero-done) .hero .reveal { opacity: 0; transform: translateY(18px); }
-.hero-done:not(.hero-skipped) .hero .reveal:nth-child(2) { transition-delay: .08s; }
-.hero-done:not(.hero-skipped) .hero .reveal:nth-child(3) { transition-delay: .16s; }
-.hero-done:not(.hero-skipped) .hero .reveal:nth-child(4) { transition-delay: .24s; }
-.hero-done:not(.hero-skipped) .hero .reveal:nth-child(5) { transition-delay: .32s; }
-.hero-skipped .hero .reveal { transition-duration: .35s; }
 
 /* ---------- tool chips ---------- */
 .chip { position: absolute; left: 0; top: 0; will-change: transform; }
+.chip.crowded { visibility: hidden; }
 .chip .inner { display: grid; justify-items: center; gap: .5rem; }
 .chip .tile {
   display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 1rem;

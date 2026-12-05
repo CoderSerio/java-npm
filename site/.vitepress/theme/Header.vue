@@ -18,7 +18,7 @@ const localized = (en, zh) => props.zh ? zh : en
         <a :href="base + (zh ? 'zh/' : '') + 'docs/'" :aria-current="path.endsWith('docs/') ? 'page' : path.includes('docs/') ? 'location' : undefined">{{ localized('Docs', '文档') }}</a>
         <a class="nav-icon repo-stars" href="https://github.com/CoderSerio/java-npm" :title="localized('GitHub stars', 'GitHub 仓库星标')">
           <svg aria-hidden="true" width="20" height="20" fill="currentColor"><use :href="base + 'nav-icons.svg#github'"/></svg>
-          <span class="sr-only">{{ localized('GitHub stars', 'GitHub 仓库星标') }}</span>
+          <span class="sr-only">{{ localized('GitHub stars: ', 'GitHub 仓库星标：') }}</span>
           <svg aria-hidden="true" width="14" height="14"><use :href="base + 'nav-icons.svg#star'"/></svg>
           <span data-star-count>{{ theme.stars }}</span>
         </a>
