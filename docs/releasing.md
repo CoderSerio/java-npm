@@ -1,6 +1,6 @@
 # Publishing an alpha
 
-Maintainers publish `@seriohhhh/java-npm` manually. The package installs the `jpm` command. Publish prereleases with `--tag alpha`. The [first npm release](releases/0.1.0-alpha.1.md) also received the `latest` tag, so record the registry's actual tags before and after publishing.
+Maintainers publish `java-npm-cli` manually. The package installs the `jpm` command. Publish prereleases with `--tag alpha`. `latest` currently points to a `0.0.0-stage` placeholder; see the [first npm release](releases/0.1.0-alpha.1.md). Record the registry's actual tags before and after publishing.
 
 ## Prepare the release
 
@@ -64,10 +64,10 @@ The maintainer signs in locally with npm. Do not paste tokens, passwords, or one
 ```sh
 npm login --registry=https://registry.npmjs.org/
 npm whoami --registry=https://registry.npmjs.org/
-npm view @seriohhhh/java-npm dist-tags --json --registry=https://registry.npmjs.org/
+npm view java-npm-cli dist-tags --json --registry=https://registry.npmjs.org/
 ```
 
-Check the exact candidate version with `npm view @seriohhhh/java-npm@<version> version`. For a first publication, an explicit registry 404 means the package/version was not found at that moment; authentication, permission, or network errors are not proof that a name is available. Never overwrite or reuse a published version.
+Check the exact candidate version with `npm view java-npm-cli@<version> version`. For a first publication, an explicit registry 404 means the package/version was not found at that moment; authentication, permission, or network errors are not proof that a name is available. Never overwrite or reuse a published version.
 
 Once publication is authorized, publish the exact archive that was inspected above:
 
@@ -80,10 +80,10 @@ Do not depend on package lifecycle hooks to validate an already-built tarball. R
 ## Verify distribution and document the result
 
 ```sh
-npm view @seriohhhh/java-npm@0.1.0-alpha.1 version dist.integrity dist.tarball --json --registry=https://registry.npmjs.org/
-npm view @seriohhhh/java-npm dist-tags --json --registry=https://registry.npmjs.org/
+npm view java-npm-cli@0.1.0-alpha.1 version dist.integrity dist.tarball --json --registry=https://registry.npmjs.org/
+npm view java-npm-cli dist-tags --json --registry=https://registry.npmjs.org/
 verify_dir=$(mktemp -d)
-npm install --prefix "$verify_dir" --cache "$verify_dir/cache" --omit=dev --ignore-scripts @seriohhhh/java-npm@0.1.0-alpha.1 --registry=https://registry.npmjs.org/
+npm install --prefix "$verify_dir" --cache "$verify_dir/cache" --omit=dev --ignore-scripts java-npm-cli@0.1.0-alpha.1 --registry=https://registry.npmjs.org/
 "$verify_dir/node_modules/.bin/jpm" --version
 "$verify_dir/node_modules/.bin/jpm" --help
 ```
