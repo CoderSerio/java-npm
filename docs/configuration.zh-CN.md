@@ -43,12 +43,13 @@ Spring Boot 4 项目的完整示例：
 | `java.dependencies` | 以 Maven `group:artifact` 坐标为键的映射 |
 | `version` | 可选的项目/Maven 版本，默认 `0.0.1-SNAPSHOT` |
 | `name`, `description` | 可选文本，写入生成的 POM |
+| `java.pom` | `jpm init` 保留手动维护的 `pom.xml` 时为 `"manual"`；此时 `java` 中只允许再有 `java.version` |
 
 依赖值可以是精确版本字符串，也可以是带有 `version`、`scope` 和 `optional` 的对象。`scope` 支持 `compile`、`runtime`、`provided` 和 `test`。空对象不写版本，交给 Spring Boot 的依赖管理决定。不接受 `^`、`~` 这类 npm 版本范围。未知的 Java 或依赖设置会直接报错，不会被静默忽略。
 
 ## <a id="generated-pom"></a>生成的 POM
 
-`package.json` 是唯一的配置来源。jpm 写出标准的 `pom.xml` 并附带内容摘要；遇到不由 jpm 管理或被手动修改过的 POM 时拒绝覆盖。确实需要重新生成时，先备份并检查现有 POM，删除后再运行 `jpm sync`。
+`package.json` 是唯一的配置来源。jpm 写出标准的 `pom.xml` 并附带内容摘要；遇到不由 jpm 管理或被手动修改过的 POM 时拒绝覆盖。确实需要重新生成时，先备份并检查现有 POM，删除后再运行 `jpm sync`。POM 中依赖的顺序与 `package.json` 一致，这也是 Maven 排列 classpath 的顺序。用 `jpm init` 接手、但 `package.json` 无法描述其 POM 的项目会记录 `"pom": "manual"`，jpm 不会写入它的 `pom.xml`。
 
 支持的模型是使用 Spring Boot parent 和 Maven 插件的单模块项目。自定义 BOM、额外的插件或仓库、profile 以及多模块配置都无法表达。Maven 访问仓库时仍使用它自己的 settings；这份 JSON 并不是完整的 Maven 模型。
 

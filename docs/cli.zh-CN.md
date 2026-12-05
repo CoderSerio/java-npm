@@ -12,6 +12,7 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm help`, `jpm --help`, `jpm -h` | 查看命令帮助。 |
 | `jpm --version`, `jpm -v` | 查看已安装的 jpm 版本。 |
 | `jpm create [name]` | 创建 Spring MVC 项目。用 `jpm create hello-jpm --java 21 -y` 跳过向导。 |
+| `jpm init [--java <major>]` | 在已有的单模块 Spring Boot Maven 项目中使用 jpm。 |
 | `jpm install` | 同步 POM，让 Maven 下载项目依赖和插件。 |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 声明 Maven 依赖、同步 POM 并解析依赖。 |
 | `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
@@ -71,6 +72,20 @@ jpm create my-app --java 21 -y
 在交互终端中，缺少的项目名和 Java 版本会通过提示补全。Java 选择器列出已配置的默认版本、检测到的本机版本，也可以输入其他主版本。选择版本不会安装它，Spring Initializr 仍会校验请求的 Java 目标。即使在终端中，也可以用 `-y` 加项目名跳过向导。
 
 创建时从配置的 Spring Initializr 地址获取 Maven 模板，并添加 JSON 清单、`.jpmrc`、hello 接口和 HTTP 测试。目标目录已存在时拒绝创建。创建过程不安装依赖、不安装 JDK，也不启动服务。项目创建成功后才会列出接下来要运行的命令。
+
+### `jpm init`
+
+```sh
+cd existing-spring-app
+jpm init
+```
+
+`jpm init` 让 jpm 接手已有的单模块 Spring Boot 项目，前提是项目带有 Maven Wrapper（`mvnw` 或 `mvnw.cmd`）。它在 `package.json` 中加入 `java` 配置，文件不存在时会新建；已有的 `package.json`（比如前端项目的）其他字段保持不变。Java 编译目标取自 POM 中的 `java.version`、`maven.compiler.release` 或 `maven.compiler.target`，或 `maven-compiler-plugin` 配置中的 `<release>`/`<target>`；POM 没有设置时，用 `--java <major>` 指定。如果这几项互相矛盾，或 `--java` 与它们不同，init 会停止：`package.json` 记录的必须是 Maven 实际使用的编译目标。
+
+- 如果 `package.json` 能完整描述这个 POM，jpm 会接管它：之后的 POM 由 `package.json` 生成，Maven 模型保持不变，依赖改用 `jpm add` 和 `jpm remove` 管理。生成的 POM 不保留注释，因此带注释的 POM 会先复制为 `pom.xml.bak`。
+- 否则（比如有额外的 properties、插件、BOM 或仓库），`pom.xml` 仍由你维护，jpm 不会修改它，`package.json` 中会记录 `"pom": "manual"`。`jpm dev`、`test`、`build`、`install`、`tree`、`jdk` 和 `doctor` 照常使用；依赖直接在 `pom.xml` 中修改，不使用 `add`、`remove`、`list` 或 `sync`。输出会说明是 POM 中的哪些设置让它保持手动维护。`jpm dev` 监听 `src/main`；使用其他源码目录的项目仍可以测试和构建。
+
+多模块构建、没有 Spring Boot parent 或 Maven 插件的项目、低于 17 的 Java 目标，以及已有 jpm 配置的目录，`jpm init` 都会在写入任何文件之前拒绝。
 
 ## <a id="dependencies-and-pom"></a>依赖与 POM
 
