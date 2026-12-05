@@ -1,6 +1,6 @@
 # CLI reference
 
-The npm package `@seriohhhh/java-npm` installs the `jpm` command. Use `jpm --help` and `jpm --version` to inspect the installed CLI. Node 22+ and macOS/Linux are required.
+The npm package `java-npm-cli` installs the `jpm` command. Use `jpm --help` and `jpm --version` to inspect the installed CLI. Node 22+ and macOS/Linux are required.
 
 Unless noted otherwise, project commands run from the directory containing the project's `package.json` and `mvnw`.
 

@@ -20,10 +20,10 @@ If you already reach for `npm install` and `npm run dev`, jpm gives you a famili
 
 <!-- publication-status:start -->
 
-Install the [npm alpha](https://www.npmjs.com/package/@seriohhhh/java-npm) on macOS or Linux with Node.js 22 or later.
+Install the [npm alpha](https://www.npmjs.com/package/java-npm-cli) on macOS or Linux with Node.js 22 or later.
 
 ```sh
-npm install --global @seriohhhh/java-npm@alpha
+npm install --global java-npm-cli@alpha
 ```
 
 Prefer Homebrew? `brew install coderserio/tap/jpm` includes Node. The [tap](https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb) currently ships `0.1.0-alpha.0` and npm ships `0.1.0-alpha.1`.
