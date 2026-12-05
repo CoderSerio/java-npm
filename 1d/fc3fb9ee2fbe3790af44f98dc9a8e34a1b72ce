@@ -1,0 +1,54 @@
+docs/troubleshooting.zh-CN.md
+  s_37b9d008a9f9ee::t_100b960509f265 3,7-31,45,47,49
+docs/cli.zh-CN.md
+  s_37b9d008a9f9ee::t_e570df53b24f39 3-7,20,24,26-27,30,32,34,36,38,40,42-52,57,60-69,71,73,75,77,79-83,85,89,91,93,95,97,99,101,103,106-107,110,112,114,116-119,121,123,125,127,129,133,135,137,139,141,143,145,147-151,153,155-190,192-193
+site/.vitepress/config.js
+  s_37b9d008a9f9ee::t_42e5e4427434a8 123-129
+  s_37b9d008a9f9ee::t_f38ae02d2a08e5 8
+site/guide/Guide.vue
+  s_37b9d008a9f9ee::t_64ed9e62461705 12,40
+site/public/hero.js
+  s_37b9d008a9f9ee::t_3371568d5d7b63 134-139
+  s_37b9d008a9f9ee::t_d0e4cd181fa365 31
+  s_37b9d008a9f9ee::t_5fd200104a72d1 190-191
+docs/configuration.zh-CN.md
+  s_37b9d008a9f9ee::t_63bb059d40e9a5 3,5-7,11-30,34-51,53,55-64,66,68,70-73,75-89,91-95,97
+site/style.css
+  s_37b9d008a9f9ee::t_60d540626ef19a 84,205
+  s_37b9d008a9f9ee::t_3371568d5d7b63 254
+docs/cli.md
+  s_37b9d008a9f9ee::t_d0e4cd181fa365 1
+docs/troubleshooting.md
+  s_37b9d008a9f9ee::t_b8582b9890b33a 21
+site/public/app.js
+  s_37b9d008a9f9ee::t_9cc0ab29e4b472 48-78
+site/.vitepress/theme/Header.vue
+  s_37b9d008a9f9ee::t_d716d74c2e18b2 21
+site/Home.vue
+  s_37b9d008a9f9ee::t_d0e4cd181fa365 189
+site/zh/guide/Guide.vue
+  s_37b9d008a9f9ee::t_61e3f57ed16bfd 12,40
+  s_37b9d008a9f9ee::t_614af30936dff2 18
+site/.vitepress/theme/Layout.vue
+  s_37b9d008a9f9ee::t_64ed9e62461705 34-43,63
+site/guide.css
+  s_37b9d008a9f9ee::t_40d7c0bbb06972 71-74
+  s_37b9d008a9f9ee::t_6cd29a1e8dafdf 26,70
+  s_37b9d008a9f9ee::t_9cc0ab29e4b472 66-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "1dfc3fb9ee2fbe3790af44f98dc9a8e34a1b72ce",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
