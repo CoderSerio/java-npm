@@ -54,7 +54,8 @@ function distance(a: string, b: string) {
 }
 
 function didYouMean(command: string) {
-  const match = npmCommands[command] ?? commands.find(name => distance(command, name) <= (name.length > 4 ? 2 : 1));
+  const alias = Object.hasOwn(npmCommands, command) ? npmCommands[command] : undefined;
+  const match = alias ?? commands.find(name => distance(command, name) <= (name.length > 4 ? 2 : 1));
   return match ? ` Did you mean jpm ${match}?` : '';
 }
 
@@ -359,7 +360,7 @@ export async function main(args = process.argv.slice(2)) {
   if (added) {
     await wrapperPath(cwd);
     // Like npm, a bare name means the latest release, unless Spring Boot already manages the version.
-    if (unversioned && !(await managedCoordinates(cwd, jdk.env)).has(added)) {
+    if (unversioned && !(await managedCoordinates(cwd, jdk.env, manifest)).has(added)) {
       unversioned.version = await latestRelease(added);
       console.log(`${added} is not managed by Spring Boot; using its latest release, ${unversioned.version}.`);
     }

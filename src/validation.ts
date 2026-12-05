@@ -52,3 +52,19 @@ export async function secureFetch(request: typeof globalThis.fetch, input: strin
   }
   throw new Error('Too many redirects.');
 }
+
+export async function readLimitedBody(response: Response, limit: number, service: string) {
+  if (Number(response.headers.get('content-length')) > limit) {
+    await response.body?.cancel();
+    throw new Error(`${service} response exceeds the download limit.`);
+  }
+  if (!response.body) throw new Error(`${service} returned an empty response.`);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > limit) throw new Error(`${service} response exceeds the download limit.`);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}

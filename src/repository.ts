@@ -1,6 +1,7 @@
-import { httpsBase, isRecord, secureFetch, transferFailure } from './validation.js';
+import { httpsBase, isRecord, readLimitedBody, secureFetch, transferFailure } from './validation.js';
 import { runMaven } from './maven.js';
-import { readFile, rm } from 'node:fs/promises';
+import { renderPom, type ProjectManifest } from './project.js';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
@@ -17,19 +18,22 @@ function parseXml(text: string, what: string): unknown {
 const list = (value: unknown) => [value].flat().filter(Boolean);
 
 /** Coordinates whose versions the project's parent already manages, read from Maven's effective POM. */
-export async function managedCoordinates(cwd: string, env: NodeJS.ProcessEnv): Promise<Set<string>> {
-  const output = path.join('target', 'jpm-effective-pom.xml');
+export async function managedCoordinates(cwd: string, env: NodeJS.ProcessEnv, manifest: ProjectManifest): Promise<Set<string>> {
+  const directory = await mkdtemp(path.join(cwd, '.jpm-model-'));
+  const model = path.join(directory, 'pom.xml');
   try {
-    const code = await runMaven(cwd, ['-q', 'help:effective-pom', `-Doutput=${output}`], { env, stdio: 'ignore' });
+    // The manifest may be newer than pom.xml. Resolve its parent without adding the unresolved dependency.
+    await writeFile(model, renderPom({ ...manifest, java: { ...manifest.java, dependencies: {} } }));
+    const code = await runMaven(cwd, ['-q', '-f', path.relative(cwd, model), 'help:effective-pom', '-Doutput=effective.xml'], { env, stdio: 'ignore' });
     if (code !== 0) throw new Error('unreadable');
-    const project = parseXml(await readFile(path.join(cwd, output), 'utf8'), 'The effective POM');
+    const project = parseXml(await readFile(path.join(directory, 'effective.xml'), 'utf8'), 'The effective POM');
     const managed = isRecord(project) && isRecord(project.project) && isRecord(project.project.dependencyManagement) && isRecord(project.project.dependencyManagement.dependencies)
       ? list(project.project.dependencyManagement.dependencies.dependency) : [];
-    return new Set(managed.filter(isRecord).map(dependency => `${dependency.groupId}:${dependency.artifactId}`));
+    return new Set(managed.filter(isRecord).filter(dep => (!dep.type || dep.type === 'jar') && !dep.classifier).map(dependency => `${dependency.groupId}:${dependency.artifactId}`));
   } catch {
     throw new Error('Maven could not read the versions Spring Boot manages for this project. Run jpm install to see the Maven error, or pass an exact version: jpm add group:artifact@version.');
   } finally {
-    await rm(path.join(cwd, output), { force: true });
+    await rm(directory, { recursive: true, force: true });
   }
 }
 
@@ -54,7 +58,7 @@ export async function latestRelease(coordinate: string, request: typeof fetch = 
       await response.body?.cancel();
       throw new Error(`Maven repository request failed: HTTP ${response.status}. ${recovery}`);
     }
-    text = await response.text();
+    text = (await readLimitedBody(response, 2 * 1024 * 1024, 'Maven repository')).toString('utf8');
   } catch (error) {
     throw transferFailure(error, 'the Maven repository', recovery, signal);
   }

@@ -392,7 +392,8 @@ test('add without a version pins the latest stable release unless Spring Boot ma
 const fs = require('node:fs'), path = require('node:path');
 const output = process.argv.find(arg => arg.startsWith('-Doutput='));
 if (output) {
-  const file = output.slice('-Doutput='.length);
+  const model = process.argv[process.argv.indexOf('-f') + 1];
+  const file = path.join(path.dirname(model), output.slice('-Doutput='.length));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, '<project><dependencyManagement><dependencies><dependency><groupId>org.example</groupId><artifactId>managed</artifactId><version>1.0.0</version></dependency></dependencies></dependencyManagement></project>');
 }
@@ -402,12 +403,16 @@ if (output) {
     : new Response('<metadata><versioning><release>3.0.0-RC1</release><versions><version>1.0.0</version><version>2.4.1</version><version>3.0.0-RC1</version></versions></versioning></metadata>');`;
   const saved = async () => JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java.dependencies;
 
+  const existingOutput = path.join(cwd, 'target', 'jpm-effective-pom.xml');
+  await mkdir(path.dirname(existingOutput), { recursive: true });
+  await writeFile(existingOutput, 'keep this file');
   const pinned = await runWithFetch(['add', 'org.example:library'], metadata);
   assert.match(pinned.stdout, /using its latest release, 2\.4\.1/);
   await runWithFetch(['add', 'org.example:managed'], metadata);
   assert.deepEqual(await saved(), { 'org.example:library': { version: '2.4.1' }, 'org.example:managed': {} });
 
   await assert.rejects(runWithFetch(['add', 'org.example:missing'], metadata), error => error.code === 1 && /was not found/.test(error.stderr));
+  assert.equal(await readFile(existingOutput, 'utf8'), 'keep this file');
   assert.equal(Object.hasOwn(await saved(), 'org.example:missing'), false);
   assert.doesNotMatch(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), /<artifactId>missing<\/artifactId>/);
 });
