@@ -1,4 +1,4 @@
-import { errorCode, errorMessage, isRecord } from './validation.js';
+import { errorCode, errorMessage, isJavaMajor, isRecord } from './validation.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile, rename, unlink, lstat, chmod } from 'node:fs/promises';
 import path from 'node:path';
@@ -47,7 +47,7 @@ export function validateManifest(manifest: unknown): ProjectManifest {
   for (const key of Object.keys(java)) {
     if (!javaFields.has(key)) throw new Error(`Unsupported java setting: ${key}.`);
   }
-  if ((typeof java.version !== 'string' && typeof java.version !== 'number') || !/^\d{2}$/.test(String(java.version)) || Number(java.version) < 17) throw new Error('java.version must be a Java major version of 17 or newer.');
+  if ((typeof java.version !== 'string' && typeof java.version !== 'number') || !isJavaMajor(java.version)) throw new Error('java.version must be a Java major version of 17 or newer.');
   if (typeof java.springBoot !== 'string' || !/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(java.springBoot)) throw new Error('java.springBoot must be an exact Spring Boot version.');
   if (typeof java.groupId !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/.test(java.groupId)) throw new Error('java.groupId must use dotted Java identifiers, for example com.example.');
   if (typeof java.artifactId !== 'string' || !/^[a-z][a-z0-9-]*$/.test(java.artifactId)) throw new Error('java.artifactId must be a lowercase kebab-case name.');

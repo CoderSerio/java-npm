@@ -1,4 +1,4 @@
-import { errorCode, isRecord } from './validation.js';
+import { errorCode, httpsBase, isJavaMajor, isProjectName, isRecord, secureFetch } from './validation.js';
 import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -19,12 +19,7 @@ interface CreateOptions {
 const INITIALIZR = 'https://start.spring.io';
 
 function initializrBase(options: CreateOptions) {
-  const base = options.initializrUrl ?? process.env.JPM_INITIALIZR_URL ?? INITIALIZR;
-  const url = new URL(base);
-  if (url.protocol !== 'https:') throw new Error('The Initializr URL must use https.');
-  if (url.username || url.password) throw new Error('The Initializr URL must not contain credentials.');
-  if (/[?#\s]/.test(base)) throw new Error('The Initializr URL must not contain a query string, fragment, or whitespace.');
-  return base.replace(/\/+$/, '');
+  return httpsBase(options.initializrUrl ?? process.env.JPM_INITIALIZR_URL ?? INITIALIZR, 'The Initializr URL');
 }
 const MAX_ARCHIVE = 8 * 1024 * 1024;
 const MAX_EXPANDED = 16 * 1024 * 1024;
@@ -35,40 +30,21 @@ function javaPackage(value: unknown) {
 }
 
 async function download(url: string, limit: number, accept: string) {
-  const signal = AbortSignal.timeout(30_000);
-  let current = url;
-  for (let redirects = 0; redirects <= 5; redirects++) {
-    const response = await fetch(current, {
-      headers: { Accept: accept, 'User-Agent': 'jpm/0.1.0' },
-      signal,
-      redirect: 'manual',
-    });
-    if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel();
-      const location = response.headers.get('location');
-      if (!location) throw new Error('Spring Initializr returned a redirect without a Location header.');
-      const next = new URL(location, current);
-      if (next.protocol !== 'https:') throw new Error('Spring Initializr redirected to a non-HTTPS URL.');
-      if (next.username || next.password) throw new Error('Spring Initializr redirected to a URL with credentials.');
-      current = next.href;
-      continue;
-    }
-    if (!response.ok) throw new Error(`Spring Initializr returned HTTP ${response.status}. Check the requested Spring Boot and Java versions.`);
-    if (Number(response.headers.get('content-length')) > limit) {
-      await response.body?.cancel();
-      throw new Error('Spring Initializr response exceeds the download limit.');
-    }
-    if (!response.body) throw new Error('Spring Initializr returned an empty response.');
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of response.body) {
-      size += chunk.length;
-      if (size > limit) throw new Error('Spring Initializr response exceeds the download limit.');
-      chunks.push(chunk);
-    }
-    return Buffer.concat(chunks);
+  const response = await secureFetch(fetch, url, { headers: { Accept: accept, 'User-Agent': 'jpm/0.1.0' }, signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`Spring Initializr returned HTTP ${response.status}. Check the requested Spring Boot and Java versions.`);
+  if (Number(response.headers.get('content-length')) > limit) {
+    await response.body?.cancel();
+    throw new Error('Spring Initializr response exceeds the download limit.');
   }
-  throw new Error('Spring Initializr redirected too many times.');
+  if (!response.body) throw new Error('Spring Initializr returned an empty response.');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > limit) throw new Error('Spring Initializr response exceeds the download limit.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 function dependenciesFromPom(xml: string, expected: Omit<JavaConfiguration, 'dependencies'>) {
@@ -196,13 +172,13 @@ class JpmHelloTests {
 }
 
 export async function createProject(name: string, options: CreateOptions = {}) {
-  if (typeof name !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name) || name.length > 80) throw new Error('Use a project name such as my-app: lowercase letters, numbers, and single hyphens.');
+  if (!isProjectName(name)) throw new Error('Use a project name such as my-app: lowercase letters, numbers, and single hyphens.');
   const groupId = options.group ?? 'com.example';
   const packageName = options.packageName ?? `${groupId}.${name.replaceAll('-', '')}`;
   if (!javaPackage(groupId) || !javaPackage(packageName)) throw new Error('Group and package names must contain valid Java identifiers separated by dots.');
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const javaVersion = String(options.java ?? (await readJavaConfig(cwd)).version ?? '21');
-  if (!/^\d+$/.test(javaVersion) || Number(javaVersion) < 17) throw new Error('jpm requires Java 17 or newer.');
+  if (!isJavaMajor(javaVersion)) throw new Error('jpm requires Java 17 or newer.');
   const directory = path.join(cwd, name);
   try {
     await lstat(directory);
