@@ -45,6 +45,18 @@ for (const install of document.querySelectorAll('.install')) {
   });
 }
 
+// Keep the build-time count if GitHub is unavailable or rate-limits this visitor.
+const starCount = document.querySelector('[data-star-count]');
+if (starCount) {
+  fetch('https://api.github.com/repos/CoderSerio/java-npm', { credentials: 'omit' })
+    .then(async response => {
+      if (!response.ok) return;
+      const { stargazers_count: stars } = await response.json();
+      if (Number.isSafeInteger(stars) && stars >= 0) starCount.textContent = String(stars);
+    })
+    .catch(() => {});
+}
+
 // Native details handles activation, including when JavaScript is disabled.
 const picker = document.querySelector('.language-picker');
 if (picker) {
