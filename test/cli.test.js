@@ -557,6 +557,9 @@ test('init keeps dependency order and refuses conflicting Java targets and profi
   };
   await refuses(compiler('plugins', '<release>17</release>'), [], /different Java targets \(java\.version 21, maven-compiler-plugin release 17\)/);
   await refuses(compiler('managed', '<target>17</target>'), [], /maven-compiler-plugin target 17/);
+  // Expressions are resolved from the POM's properties, and refused when they cannot be.
+  await refuses(compiler('plugins', '<release>${compiler.level}</release>').replace('</java.version>', '</java.version><compiler.level>17</compiler.level>'), ['--java', '21'], /different Java targets \(java\.version 21, maven-compiler-plugin release 17\)/);
+  await refuses(compiler('plugins', '<release>${parent.level}</release>'), [], /maven-compiler-plugin release to \$\{parent\.level\}, which jpm cannot resolve/);
   await refuses(initializrPom().replace('<properties>', '<profiles><profile><id>all</id><modules><module>api</module></modules></profile></profiles>\n\t<properties>'), [], /Multi-module/);
 });
 

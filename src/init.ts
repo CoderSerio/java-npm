@@ -126,7 +126,18 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
   const targets = [
     ...['maven.compiler.release', 'java.version', 'maven.compiler.target'].map(key => [key, field(project.properties, key)] as const),
     ...compilers.flatMap(configuration => ['release', 'target'].map(key => [`maven-compiler-plugin ${key}`, field(configuration, key)] as const)),
-  ].filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string' && !entry[1].includes('${'));
+  ].filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string').map(([key, value]) => {
+    // Resolve ${...} from the POM's own properties; anything else could compile for an unknown target.
+    let resolved = value;
+    for (let depth = 0; depth < 10 && resolved.includes('${'); depth++) {
+      resolved = resolved.replace(/\$\{([^}]+)\}/g, (expression, name: string) => {
+        const property = field(project.properties, name);
+        return typeof property === 'string' ? property : expression;
+      });
+    }
+    if (resolved.includes('${')) throw new Error(`pom.xml sets ${key} to ${value}, which jpm cannot resolve from the POM's properties. Set it to a literal Java version or a property defined in pom.xml, then run jpm init again.`);
+    return [key, resolved.trim()] as const;
+  });
   const declared = new Set(targets.map(([, value]) => value));
   if (declared.size > 1) throw new Error(`pom.xml sets different Java targets (${targets.map(([key, value]) => `${key} ${value}`).join(', ')}). Make them agree, then run jpm init again.`);
   const [pomVersion] = declared;
@@ -148,6 +159,8 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
       try { await writeFile(path.join(cwd, 'pom.xml.bak'), xml, { flag: 'wx' }); }
       catch (error) {
         if (errorCode(error) === 'EEXIST') throw new Error('pom.xml.bak already exists. Move it aside, then run jpm init again.');
+        // The file did not exist before this attempt, so a partial copy is ours to remove.
+        await rm(path.join(cwd, 'pom.xml.bak'), { force: true }).catch(() => {});
         throw error;
       }
       backup = 'pom.xml.bak';

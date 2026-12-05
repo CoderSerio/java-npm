@@ -81,3 +81,25 @@ test('init says what to undo when package.json cannot be restored', async t => {
   await assert.rejects(initProject(cwd), /cannot write pom\.xml Before running jpm init again, remove the java configuration from package\.json\./);
   assert.equal(await exists(path.join(cwd, 'pom.xml.bak')), false);
 });
+
+test('init removes a partial backup it created, but never one that already existed', async t => {
+  const { initProject } = await import('../dist/init.js');
+  const cwd = await project(t);
+  const writeFile = fs.writeFile;
+  mock.method(fs, 'writeFile', async (file, data, options) => {
+    if (path.basename(String(file)) !== 'pom.xml.bak') return writeFile(file, data, options);
+    await writeFile(file, String(data).slice(0, 10), options);
+    throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.restoreAll(); syncBuiltinESMExports(); });
+  await assert.rejects(initProject(cwd), /disk full/);
+  assert.equal(await exists(path.join(cwd, 'pom.xml.bak')), false);
+  assert.equal(await exists(path.join(cwd, 'package.json')), false);
+
+  mock.restoreAll();
+  syncBuiltinESMExports();
+  await fs.writeFile(path.join(cwd, 'pom.xml.bak'), 'mine');
+  await assert.rejects(initProject(cwd), /pom\.xml\.bak already exists/);
+  assert.equal(await fs.readFile(path.join(cwd, 'pom.xml.bak'), 'utf8'), 'mine');
+});
