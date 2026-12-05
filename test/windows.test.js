@@ -27,6 +27,20 @@ test('native Maven wrapper preserves spaces and propagates the exit code', nativ
   assert.equal(await runMaven(cwd, ['-Dmessage=hello world']), 19);
 });
 
+test('the Windows wrapper forwards Maven output to the calling terminal', native, async t => {
+  const cwd = await mkdtemp(path.join(tmpdir(), 'jpm output '));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  await writeFile(path.join(cwd, 'output.cjs'), "console.log('building'); console.error('diagnostic');");
+  await writeFile(path.join(cwd, 'mvnw.cmd'), '@echo off\r\n"%JPM_TEST_NODE%" output.cjs\r\n');
+  const maven = new URL('../dist/maven.js', import.meta.url).href;
+  const script = `import { runMaven } from ${JSON.stringify(maven)}; process.exitCode = await runMaven(process.cwd(), []);`;
+  const { stdout, stderr } = await execute(process.execPath, ['--input-type=module', '-e', script], {
+    cwd, env: { ...process.env, JPM_TEST_NODE: process.execPath },
+  });
+  assert.equal(stdout.trim(), 'building');
+  assert.equal(stderr.trim(), 'diagnostic');
+});
+
 test('stopping the Windows wrapper stops its long-lived child', native, async t => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'jpm stop '));
   t.after(() => rm(cwd, { recursive: true, force: true }));

@@ -84,10 +84,17 @@ function spawnWindowsMaven(cwd: string, args: string[], options: MavenOptions) {
   }
   const system = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
   const command = ['.\\mvnw.cmd', ...args.map(arg => `"${arg}"`)].join(' ');
+  // Detaching cmd.exe loses output from its JVM grandchildren on Windows.
+  // Pipe Maven output through jpm so it works with both a terminal and redirects.
+  const forwardOutput = options.stdio === undefined || options.stdio === 'inherit';
   const child = spawn(path.join(system, 'cmd.exe'), ['/d', '/v:off', '/s', '/c', `"${command}"`], {
-    cwd, env: options.env ?? process.env, stdio: options.stdio ?? 'inherit',
-    detached: true, windowsHide: true, windowsVerbatimArguments: true,
+    cwd, env: options.env ?? process.env, stdio: forwardOutput ? ['inherit', 'pipe', 'pipe'] : options.stdio,
+    windowsHide: true, windowsVerbatimArguments: true,
   });
+  if (forwardOutput) {
+    child.stdout?.pipe(process.stdout, { end: false });
+    child.stderr?.pipe(process.stderr, { end: false });
+  }
   let requestedSignal: NodeJS.Signals | undefined;
   const done = new Promise<number>((resolve, reject) => {
     child.once('error', reject);
