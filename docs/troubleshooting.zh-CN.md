@@ -15,7 +15,26 @@
 
 ## 首次下载
 
-npm 分发 CLI，Spring Initializr 提供模板，Adoptium 提供 JDK，Maven 仓库提供 Java 依赖和插件。检查失败请求对应的服务。模板或 JDK 的镜像设置见[项目配置](configuration.zh-CN.md)，Maven 仓库使用自己的 settings。
+按终端最后执行的命令排查。校园网、公司网络或国内网络访问较慢时，可以先验证卡住的这一步。
+
+1. **创建项目**：`jpm create` 需要访问 Spring Initializr 获取模板。如果连接失败，检查该服务的网络或代理设置。有兼容的 HTTPS 镜像时，可用 `--initializr` 指定地址，或设置 `JPM_INITIALIZR_URL`。
+2. **选择 JDK**：先运行 `jpm jdk list 21`。已有 JDK 时，将 `JAVA_HOME` 指向完整的 JDK 21 安装目录，再运行 `jpm jdk use 21`。使用 IntelliJ IDEA 时，可以从 Project SDK 查看安装路径，确认其 `bin` 目录里的 `java -version` 和 `javac -version` 都返回 21。没有匹配版本时 jpm 才会下载 Temurin。Adoptium 元数据与归档使用独立的镜像设置，见[项目配置](configuration.zh-CN.md)。
+3. **首次运行 Maven Wrapper**：`jpm install` 先启动项目的 Wrapper。若卡在下载 Maven 发行包，检查 `.mvn/wrapper/maven-wrapper.properties` 中的 `distributionUrl` 是否可访问。
+4. **下载依赖或插件**：如果 Maven 已启动，日志卡在 Central，可按下面的示例创建用户目录下的 `.m2/settings.xml`。已有该文件时，只把 `<mirror>` 条目合并到已有的 `<mirrors>`。阿里云是一个可选示例，使用公司仓库时请采用团队提供的地址。
+
+```xml
+<settings>
+  <mirrors>
+    <mirror>
+      <id>aliyun-central</id>
+      <mirrorOf>central</mirrorOf>
+      <url>https://maven.aliyun.com/repository/central</url>
+    </mirror>
+  </mirrors>
+</settings>
+```
+
+保存后在项目目录重试 `jpm install`。
 
 ## 报告问题
 

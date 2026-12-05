@@ -14,7 +14,8 @@ jpm --version</code></pre>
 cd hello-jpm
 jpm jdk use 21
 jpm install</code></pre>
-<p>Spring Initializr supplies the template and Maven Wrapper. jpm adds a controller and an HTTP test. It picks up a local JDK 21 or downloads Temurin, then Maven resolves your project’s dependencies.</p></section>
+<p>Spring Initializr supplies the template and Maven Wrapper. jpm adds a controller and an HTTP test. It picks up a local JDK 21 or downloads Temurin, then Maven resolves your project’s dependencies.</p>
+<p><a href="../docs/troubleshooting/#network-and-private-repositories">Troubleshoot a slow or failed first download</a></p></section>
 <section id="dev"><h2>See a change in your browser</h2><p>Start the application and leave this terminal running.</p>
 <pre><code>jpm dev</code></pre>
 <p>Once Spring Boot starts, open <code>localhost:8080</code> or try the endpoint in a second terminal.</p>

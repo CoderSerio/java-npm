@@ -1,4 +1,4 @@
-import { errorCode, httpsBase, isJavaMajor, isRecord, secureFetch } from './validation.js';
+import { errorCode, httpsBase, isJavaMajor, isRecord, secureFetch, transferFailure } from './validation.js';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
@@ -36,6 +36,7 @@ interface JdkOptions {
   fetch?: typeof globalThis.fetch;
   installIfMissing?: boolean;
   onInstall?: () => void;
+  onProgress?: (received: number, total: number) => void;
   apiBase?: string;
   downloadBase?: string;
 }
@@ -200,18 +201,28 @@ async function exists(file: string) {
   try { await lstat(file); return true; } catch (error) { if (errorCode(error) === 'ENOENT') return false; throw error; }
 }
 
-async function readResponse(response: Response, limit: number) {
-  if (!response.ok) throw new Error(`JDK metadata request failed: HTTP ${response.status}.`);
-  if (response.url && new URL(response.url).protocol !== 'https:') throw new Error('JDK metadata redirected to an insecure URL.');
-  if (!response.body) throw new Error('JDK metadata request returned an empty response.');
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > limit) throw new Error('JDK metadata exceeded the size limit.');
-    chunks.push(chunk);
+async function fetchMetadata(request: typeof fetch, url: string, signal: AbortSignal, allowMissing = false): Promise<unknown> {
+  const recovery = 'Check network access to Adoptium or configure JPM_ADOPTIUM_API with a trusted metadata service.';
+  try {
+    const response = await secureFetch(request, url, { signal });
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (allowMissing && response.status === 404) return undefined;
+      throw new Error(`JDK metadata request failed: HTTP ${response.status}. ${recovery}`);
+    }
+    if (response.url && new URL(response.url).protocol !== 'https:') throw new Error('JDK metadata redirected to an insecure URL.');
+    if (!response.body) throw new Error('JDK metadata request returned an empty response.');
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > 2 * 1024 * 1024) throw new Error('JDK metadata exceeded the size limit.');
+      chunks.push(chunk);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch (error) {
+    throw transferFailure(error, 'the Adoptium metadata API', recovery, signal);
   }
-  return Buffer.concat(chunks).toString('utf8');
 }
 
 function downloadTarget(options: JdkOptions) {
@@ -263,13 +274,9 @@ export async function listRemoteJdks(version?: string | number, options: JdkOpti
   const apiBase = adoptiumApi(options);
   const request = options.fetch ?? globalThis.fetch;
   const signal = AbortSignal.timeout(30_000);
-  const readMetadata = async (url: string) => {
-    const response = await secureFetch(request, url, { signal });
-    return JSON.parse(await readResponse(response, 2 * 1024 * 1024)) as unknown;
-  };
   let versions = major === undefined ? [] : [major];
   if (major === undefined) {
-    const available = await readMetadata(`${apiBase}/v3/info/available_releases`);
+    const available = await fetchMetadata(request, `${apiBase}/v3/info/available_releases`, signal);
     if (!isRecord(available) || !Array.isArray(available.available_releases)
       || !available.available_releases.every(value => Number.isSafeInteger(value) && Number(value) > 0 && Number(value) <= 99)) {
       throw new Error('Adoptium returned invalid available Java versions.');
@@ -280,9 +287,8 @@ export async function listRemoteJdks(version?: string | number, options: JdkOpti
     const found = new Map<string, RemoteJdk>();
     const pageSize = major === undefined ? 1 : 20;
     for (let page = 0; page < 100; page++) {
-      const response = await secureFetch(request, releaseUrl(feature, target, pageSize, page, apiBase), { signal });
-      if (response.status === 404) return [...found.values()];
-      const assets: unknown = JSON.parse(await readResponse(response, 2 * 1024 * 1024));
+      const assets = await fetchMetadata(request, releaseUrl(feature, target, pageSize, page, apiBase), signal, true);
+      if (assets === undefined) return [...found.values()];
       if (!Array.isArray(assets) || assets.length > pageSize) throw new Error('Adoptium returned an invalid JDK release list.');
       for (const asset of assets) {
         const { jdk } = releasePackage(asset, feature, target, 'https://github.com/adoptium');
@@ -319,26 +325,11 @@ export async function installJdk(version: string | number, options: JdkOptions =
   try {
     staging = await mkdtemp(path.join(cacheRoot, '.install-'));
     const request = options.fetch ?? globalThis.fetch;
-    const response = await secureFetch(request, releaseUrl(major, target, 1, 0, apiBase), { signal: AbortSignal.timeout(30_000) });
-    const assets: unknown = JSON.parse(await readResponse(response, 2 * 1024 * 1024));
+    const assets = await fetchMetadata(request, releaseUrl(major, target, 1, 0, apiBase), AbortSignal.timeout(30_000));
     if (!Array.isArray(assets) || assets.length !== 1) throw new Error(`Adoptium did not return a Temurin JDK ${major} GA release for this platform.`);
     const { archive: { size: expectedSize, checksum, url } } = releasePackage(assets[0], major, target, downloadBase);
-    const download = await secureFetch(request, url, { signal: AbortSignal.timeout(300_000) });
-    if (!download.ok || !download.body) throw new Error(`JDK download failed: HTTP ${download.status}.`);
     const archivePath = path.join(staging, target.os === 'windows' ? 'jdk.zip' : 'jdk.tar.gz');
-    const hash = createHash('sha256');
-    let bytes = 0;
-    await pipeline(Readable.fromWeb(download.body), new Transform({
-      transform(chunk, encoding, callback) {
-        bytes += chunk.length;
-        if (bytes > expectedSize || bytes > MAX_ARCHIVE_BYTES) return callback(new Error('JDK archive exceeded its expected size.'));
-        hash.update(chunk);
-        callback(null, chunk);
-      },
-    }), createWriteStream(archivePath, { flags: 'wx', mode: 0o600 }));
-    if (bytes !== expectedSize || hash.digest('hex') !== checksum.toLowerCase()) {
-      throw new Error('JDK archive checksum or size verification failed. Nothing was installed.');
-    }
+    await downloadArchive(request, url, archivePath, expectedSize, checksum, options.onProgress);
     const unpacked = path.join(staging, 'unpacked');
     await mkdir(unpacked);
     if (target.os === 'windows') await extractWindowsJdk(archivePath, unpacked);
@@ -356,6 +347,51 @@ export async function installJdk(version: string | number, options: JdkOptions =
   } finally {
     if (staging) await rm(staging, { recursive: true, force: true });
     await rm(lock, { recursive: true, force: true });
+  }
+}
+
+async function downloadArchive(request: typeof fetch, url: string | URL, file: string, expectedSize: number, checksum: string, onProgress: JdkOptions['onProgress']) {
+  const recovery = 'Set JAVA_HOME to a matching local JDK or configure JPM_ADOPTIUM_DOWNLOAD with a trusted archive mirror.';
+  const controller = new AbortController();
+  const abortStalled = () => controller.abort();
+  let idle = setTimeout(abortStalled, 300_000);
+  const resetIdle = () => {
+    clearTimeout(idle);
+    idle = setTimeout(abortStalled, 300_000);
+  };
+  try {
+    onProgress?.(0, expectedSize);
+    const response = await secureFetch(request, url, { signal: controller.signal });
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      throw new Error(`JDK download failed: HTTP ${response.status}. ${recovery}`);
+    }
+    resetIdle();
+    const hash = createHash('sha256');
+    let bytes = 0;
+    let lastReport = Date.now();
+    await pipeline(Readable.fromWeb(response.body), new Transform({
+      transform(chunk, _encoding, callback) {
+        bytes += chunk.length;
+        if (bytes > expectedSize) return callback(new Error('JDK archive exceeded its expected size.'));
+        if (chunk.length) resetIdle();
+        hash.update(chunk);
+        const now = Date.now();
+        if (now - lastReport >= 5000 && bytes < expectedSize) {
+          onProgress?.(bytes, expectedSize);
+          lastReport = now;
+        }
+        callback(null, chunk);
+      },
+    }), createWriteStream(file, { flags: 'wx', mode: 0o600 }), { signal: controller.signal });
+    if (bytes !== expectedSize || hash.digest('hex') !== checksum.toLowerCase()) {
+      throw new Error('JDK archive checksum or size verification failed. Nothing was installed.');
+    }
+    onProgress?.(bytes, expectedSize);
+  } catch (error) {
+    throw transferFailure(error, 'Temurin archive download', recovery, controller.signal);
+  } finally {
+    clearTimeout(idle);
   }
 }
 

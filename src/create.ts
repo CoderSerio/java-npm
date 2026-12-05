@@ -1,5 +1,5 @@
 import { validWindowsPath } from './windows-archive.js';
-import { errorCode, httpsBase, isJavaMajor, isProjectName, isRecord, secureFetch } from './validation.js';
+import { errorCode, httpsBase, isJavaMajor, isProjectName, isRecord, secureFetch, transferFailure } from './validation.js';
 import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -31,21 +31,31 @@ function javaPackage(value: unknown) {
 }
 
 async function download(url: string, limit: number, accept: string) {
-  const response = await secureFetch(fetch, url, { headers: { Accept: accept, 'User-Agent': 'jpm/0.1.0' }, signal: AbortSignal.timeout(30_000) });
-  if (!response.ok) throw new Error(`Spring Initializr returned HTTP ${response.status}. Check the requested Spring Boot and Java versions.`);
-  if (Number(response.headers.get('content-length')) > limit) {
-    await response.body?.cancel();
-    throw new Error('Spring Initializr response exceeds the download limit.');
+  const signal = AbortSignal.timeout(30_000);
+  const recovery = 'Check network or proxy access, or set JPM_INITIALIZR_URL to a trusted Spring Initializr endpoint.';
+  try {
+    const response = await secureFetch(fetch, url, { headers: { Accept: accept, 'User-Agent': 'jpm/0.1.0' }, signal });
+    if (!response.ok) {
+      await response.body?.cancel();
+      const hint = response.status === 400 ? 'Check the requested Spring Boot and Java versions.' : recovery;
+      throw new Error(`Spring Initializr returned HTTP ${response.status}. ${hint}`);
+    }
+    if (Number(response.headers.get('content-length')) > limit) {
+      await response.body?.cancel();
+      throw new Error('Spring Initializr response exceeds the download limit.');
+    }
+    if (!response.body) throw new Error('Spring Initializr returned an empty response.');
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > limit) throw new Error('Spring Initializr response exceeds the download limit.');
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks);
+  } catch (error) {
+    throw transferFailure(error, 'Spring Initializr', recovery, signal);
   }
-  if (!response.body) throw new Error('Spring Initializr returned an empty response.');
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > limit) throw new Error('Spring Initializr response exceeds the download limit.');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
 }
 
 function dependenciesFromPom(xml: string, expected: Omit<JavaConfiguration, 'dependencies'>) {

@@ -14,7 +14,8 @@ jpm --version</code></pre>
 cd hello-jpm
 jpm jdk use 21
 jpm install</code></pre>
-<p>Spring Initializr 提供项目模板和 Maven Wrapper。jpm 加入控制器和 HTTP 测试。选择 JDK 时会优先使用本机的 JDK 21，找不到就下载 Temurin。最后，Maven 解析项目依赖。</p></section>
+<p>Spring Initializr 提供项目模板和 Maven Wrapper。jpm 加入控制器和 HTTP 测试。选择 JDK 时会优先使用本机的 JDK 21，找不到就下载 Temurin。最后，Maven 解析项目依赖。</p>
+<p><a href="../docs/troubleshooting/#_2">国内首次安装较慢？按下载阶段排查</a></p></section>
 <section id="dev"><h2>看一次改动生效</h2><p>启动开发服务，保持这个终端开启。</p>
 <pre><code>jpm dev</code></pre>
 <p>等 Spring Boot 启动后，打开 <code>localhost:8080</code>，或在另一个终端请求根路径。</p>

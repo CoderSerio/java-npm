@@ -199,6 +199,43 @@ test('rejects invalid version paths and unsupported platforms before downloading
   await assert.rejects(installJdk(21, { platform: 'freebsd' }), /Unsupported platform/);
 });
 
+test('a slow Temurin transfer remains active while bytes arrive and a stall cleans up', async t => {
+  const { options } = await fixture(t);
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const progress = [];
+  const release = remoteRelease(21);
+  release.binaries[0].package.size = 3;
+  let stream;
+  let signal;
+  const fetch = async (url, init) => {
+    if (new URL(url).hostname === 'api.adoptium.net') return Response.json([release]);
+    signal = init.signal;
+    return new Response(new ReadableStream({ start(controller) { stream = controller; } }));
+  };
+  const step = () => setImmediate(() => {
+    t.mock.timers.tick(200_000);
+    assert.equal(signal.aborted, false);
+    stream.enqueue(Uint8Array.of(1));
+  });
+  const onProgress = (received, total) => {
+    progress.push([received, total]);
+    if (received < 2) step();
+    else setImmediate(() => t.mock.timers.tick(300_001));
+  };
+  await assert.rejects(installJdk(21, { ...options, fetch, onProgress }), /timed out.*JPM_ADOPTIUM_DOWNLOAD/);
+  assert.deepEqual(progress, [[0, 3], [1, 3], [2, 3]]);
+  assert.deepEqual(await readdir(options.cacheRoot), []);
+});
+
+test('Adoptium API and archive connection errors identify their respective mirror settings', async t => {
+  const { options } = await fixture(t);
+  const offline = async () => { throw new TypeError('fetch failed'); };
+  await assert.rejects(listRemoteJdks(21, { ...options, fetch: offline }), /Adoptium.*JPM_ADOPTIUM_API/);
+  await assert.rejects(installJdk(21, { ...options, fetch: url =>
+    new URL(url).hostname === 'api.adoptium.net' ? Response.json([remoteRelease(21)]) : offline() }), /Temurin.*JPM_ADOPTIUM_DOWNLOAD/);
+  assert.deepEqual(await readdir(options.cacheRoot), []);
+});
+
 test('checksum failure leaves no installation or staging files', async t => {
   const { options } = await fixture(t);
   await assert.rejects(installJdk(21, { ...options, fetch: mockDownload(Buffer.from('corrupt archive'), '0'.repeat(64)) }), /checksum/);
