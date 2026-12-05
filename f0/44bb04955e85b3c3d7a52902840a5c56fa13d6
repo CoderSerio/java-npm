@@ -1,0 +1,59 @@
+docs/launch/README.md
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 8
+site/zh/index.html
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 47,51,158
+site/zh/guide/index.html
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 32
+README.md
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 23,26
+docs/launch/demo.md
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 3,15
+scripts/social-card.html
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 31
+docs/releasing.md
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 67,70,83-84,86
+  s_37b9d008a9f9ee::t_314adb62f7fde5 3
+docs/launch/announcement.md
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 12,24,33,45
+site/guide/index.html
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 32
+package.json
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 2
+docs/releases/0.1.0-alpha.1.md
+  s_37b9d008a9f9ee::t_f5c6ecd2ae2200 19
+  s_37b9d008a9f9ee::t_314adb62f7fde5 6,11-15,21,23
+test/create.test.js
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 93
+docs/troubleshooting.md
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 7-8
+test/package.test.js
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 34
+site/index.html
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 47,51,158
+README.zh-CN.md
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 23,26
+src/create.ts
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 247
+docs/cli.md
+  s_37b9d008a9f9ee::t_8b82d23b2a8e33 3
+CHANGELOG.md
+  s_37b9d008a9f9ee::t_314adb62f7fde5 5
+package-lock.json
+  s_37b9d008a9f9ee::t_a0d1718b102a47 2,8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "f044bb04955e85b3c3d7a52902840a5c56fa13d6",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
