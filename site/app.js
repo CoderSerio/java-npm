@@ -93,9 +93,13 @@ if (commandIndex) {
   narrow.addEventListener('change', setLayout);
 
   const links = [...commandIndex.querySelectorAll('nav a')];
+  const languages = document.querySelectorAll('.language-options a');
   const markCommand = () => {
+    const selected = links.find(link => link.href === location.href);
+    // The site build checks that both translations expose the same command IDs.
+    for (const language of languages) language.hash = selected?.hash ?? '';
     for (const link of links) {
-      if (link.href === location.href) link.setAttribute('aria-current', 'location');
+      if (link === selected) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
     }
   };

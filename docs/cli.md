@@ -4,8 +4,6 @@ The npm package `java-npm-cli` installs the `jpm` command. Use `jpm --help` and 
 
 ## Command overview
 
-[中文命令速查](cli.zh-CN.md)
-
 Run dependency, development and build commands from the project directory containing `package.json`. Maven runs through the generated `mvnw` (macOS/Linux) or `mvnw.cmd` (Windows).
 
 | Command | What it does |
