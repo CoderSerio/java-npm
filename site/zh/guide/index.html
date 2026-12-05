@@ -42,7 +42,7 @@
 <section id="install"><h2>安装 jpm</h2><p>准备好 Windows、macOS 或 Linux，以及 Node.js 22 或更高版本。当前 alpha 支持新建单模块 Spring MVC 应用，首次安装和创建项目需要联网。</p>
 <pre><code>npm install -g java-npm-cli
 jpm --version</code></pre>
-<p>如果 PowerShell 提示禁止运行脚本，可以使用 <code>npm.cmd</code> 和 <code>jpm.cmd</code>。在当前终端选择 Java 的命令见 <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md#windows-powershell">PowerShell 说明</a>。</p>
+<p>如果 PowerShell 提示禁止运行脚本，可以使用 <code>npm.cmd</code> 和 <code>jpm.cmd</code>。安装和启动命令见 <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.zh-CN.md#windows-powershell">PowerShell 说明</a>。</p>
 <p>也可以用 <code>brew install coderserio/tap/jpm</code> 一并安装 CLI 和 Node。Homebrew 的版本见 <a href="https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb">formula</a>。</p></section>
 <section id="create"><h2>创建项目</h2><pre><code>jpm create hello-jpm --java 21 -y
 cd hello-jpm
@@ -62,7 +62,7 @@ jpm build</code></pre>
 <p><code>jpm add</code> 更新 <code>package.json</code> 里的 <code>java.dependencies</code>，并生成对应的 <code>pom.xml</code>。<code>jpm build</code> 调用 Maven 执行测试、打包。要在 bash 或 zsh 中运行产出的 JAR，可以先让当前终端使用项目选定的 JDK。</p>
 <pre><code>eval &quot;$(jpm jdk env)&quot;
 java -jar target/hello-jpm-0.0.1-SNAPSHOT.jar</code></pre></section>
-<section class="guide-more"><h2>继续探索</h2><p>遇到环境问题，可以先在项目目录运行 <code>jpm doctor</code>。下面的文档整理了命令参数、项目配置与常见问题。</p><ul><li><a href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/cli.md">命令参考</a></li>
+<section class="guide-more"><h2>继续探索</h2><p>遇到环境问题，可以先在项目目录运行 <code>jpm doctor</code>。下面的文档整理了命令参数、项目配置与常见问题。</p><ul><li><a href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/cli.zh-CN.md">命令速查</a></li>
 <li><a href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/configuration.md">JDK 和项目配置</a></li>
 <li><a href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/troubleshooting.md">常见问题</a></li></ul></section>
 </div></main>

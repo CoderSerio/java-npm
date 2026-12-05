@@ -2,7 +2,36 @@
 
 The npm package `java-npm-cli` installs the `jpm` command. Use `jpm --help` and `jpm --version` to inspect the installed CLI. Node 22+ is required. Windows support starts with 0.1.0-alpha.2.
 
-Unless noted otherwise, project commands run from the directory containing the project's `package.json` and `mvnw`.
+## Command overview
+
+[中文命令速查](cli.zh-CN.md)
+
+Run dependency, development and build commands from the project directory containing `package.json`. Maven runs through the generated `mvnw` (macOS/Linux) or `mvnw.cmd` (Windows).
+
+| Command | What it does |
+| --- | --- |
+| `jpm` | Open the interactive menu. With redirected input or output, print help. |
+| `jpm help`, `jpm --help`, `jpm -h` | Show CLI help. |
+| `jpm --version`, `jpm -v` | Print the installed jpm version. |
+| `jpm create [name]` | Create a Spring MVC project. Use `jpm create hello-jpm --java 21 -y` to skip the wizard. |
+| `jpm install` | Sync the POM and ask Maven to fetch project dependencies and plugins. |
+| `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Declare a Maven dependency, sync the POM and resolve dependencies. |
+| `jpm remove <group:artifact>` | Remove a direct dependency from the manifest and POM. |
+| `jpm list [--json]` | List direct dependencies declared in `package.json`. |
+| `jpm tree` | Show Maven’s resolved dependency tree, including transitive dependencies. |
+| `jpm sync` | Regenerate `pom.xml` from `package.json`. |
+| `jpm dev` | Start Spring Boot and restart it after saved changes compile. |
+| `jpm test` | Run the Maven test phase. |
+| `jpm build` | Run tests and package an executable JAR in `target/`. |
+| `jpm run <task>` | Alias for `jpm dev`, `jpm test` or `jpm build`. |
+| `jpm doctor [--json]` | Check the project, JDK, wrapper and POM. Print repair suggestions. |
+| `jpm jdk`, `jpm jdk list [major]` | List installed JDKs and mark the selected one. |
+| `jpm jdk list [major] --remote` | List available Temurin releases for this platform. `-r` is short for `--remote`. |
+| `jpm jdk install [major]`, `jpm jdk i [major]` | Install or reuse a cached Temurin JDK. The current selection stays in effect. |
+| `jpm jdk use <major> [--global]` | Select a JDK, downloading Temurin if needed. `--global` sets the user default. |
+| `jpm jdk env [major]` | Print shell commands to set `JAVA_HOME` and `PATH`. |
+
+For Maven arguments, put `--` after the command, as in `jpm test -- -Dtest=JpmHelloTests`. See [project creation options](#create-a-project), [dependency scopes](#dependencies-and-pom), [JDK selection](#jdk-management) and the [PowerShell quick start](#windows-powershell).
 
 ## Interactive terminal
 
@@ -31,7 +60,7 @@ jpm create my-app --java 21 -y
 
 In an interactive terminal, missing name/Java choices are prompted. The Java selector offers the configured default, detected installed versions, and entry of another major version. Selecting a version does not install it; Spring Initializr still validates the requested Java target. Use `-y` and a project name to skip the wizard, including in a terminal.
 
-Creation fetches an official Maven template and adds a JSON manifest, `.jpmrc`, hello endpoint, and HTTP test. It refuses an existing destination. It does not install dependencies, install a JDK, or start a server. Completion output lists the next commands only after the project is created.
+Creation fetches a Maven template from the configured Spring Initializr endpoint and adds a JSON manifest, `.jpmrc`, hello endpoint, and HTTP test. It refuses an existing destination. It does not install dependencies, install a JDK, or start a server. Completion output lists the next commands only after the project is created.
 
 ## Dependencies and POM
 

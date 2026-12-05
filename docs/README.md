@@ -4,7 +4,7 @@ New to jpm? Visit the [product page](https://coderserio.github.io/java-npm/) to 
 
 | Topic | Guide |
 | --- | --- |
-| Commands and options | [CLI reference](cli.md) |
+| Commands and options | [Command overview](cli.md#command-overview) · [中文命令速查](cli.zh-CN.md) |
 | Java dependencies, POM, and JDK selection | [Configuration](configuration.md) |
 | Common failures and recovery | [Troubleshooting](troubleshooting.md) |
 | Implementation and boundaries | [Architecture](architecture.md) |
@@ -12,7 +12,7 @@ New to jpm? Visit the [product page](https://coderserio.github.io/java-npm/) to 
 | Contributing code or docs | [Contributing](../CONTRIBUTING.md) |
 | Branches, reviews, and repository settings | [Maintainer guide](maintaining.md) |
 | Publishing an alpha | [Release guide](releasing.md) |
-| npm release and validation | [First npm alpha](releases/0.1.0-alpha.1.md) · [Changelog](../CHANGELOG.md) · [Validation](../VALIDATION.md) |
+| npm release and validation | [Windows release](releases/0.1.0-alpha.2.md) · [Changelog](../CHANGELOG.md) · [Validation](../VALIDATION.md) |
 | Presenting jpm | [Launch kit](launch/README.md) |
 
 ## Project policies

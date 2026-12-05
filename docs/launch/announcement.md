@@ -4,7 +4,7 @@ Draft copy for the Windows release. [Release notes](../releases/0.1.0-alpha.2.md
 
 ## 中文
 
-我做了一个面向 Java / Spring Boot 的命令行工具：**jpm**，全称 java-npm。第一个 alpha 版本现在可以通过 npm 安装了。
+我做了一个开源工具 **jpm**，让你用熟悉的 npm 工作方式开发 Spring Boot 应用。现在可以通过 npm 安装，支持 Windows、macOS 和 Linux。
 
 想法很直接：用 `create`、`add`、`dev`、`test`、`build` 这一组熟悉的命令完成日常开发，把 Java 依赖写在 `package.json` 里。jpm 生成标准 POM，依赖解析和构建仍然交给 Maven。
 
@@ -21,11 +21,11 @@ jpm dev
 
 这一版聚焦新建的单模块 Spring MVC 项目，也提供 JDK 选择、依赖查看和 `doctor` 环境检查。Gradle、多模块以及任意现有 Maven 项目的导入还不在支持范围内。Alpha 阶段的命令和配置可能调整，欢迎带着具体场景来试用和反馈。
 
-[项目主页](https://coderserio.github.io/java-npm/) · [源码与文档](https://github.com/CoderSerio/java-npm) · [npm 包](https://www.npmjs.com/package/java-npm-cli) · MIT 许可
+[中文主页](https://coderserio.github.io/java-npm/zh/) · [源码与文档](https://github.com/CoderSerio/java-npm) · [npm 包](https://www.npmjs.com/package/java-npm-cli) · MIT 许可
 
 ## English
 
-I've been building **jpm (java-npm)**, a CLI for Java and Spring Boot. The first alpha is now available on npm.
+I've been building **jpm**, an open-source CLI that brings an npm-style workflow to Spring Boot. You can install it from npm on Windows, macOS and Linux.
 
 It brings familiar `create`, `add`, `dev`, `test`, and `build` commands to a Java workflow. Declare Java dependencies in `package.json`; jpm generates a standard POM, and Maven handles dependency resolution and builds.
 
