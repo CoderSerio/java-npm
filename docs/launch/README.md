@@ -1,6 +1,6 @@
 # Launch kit
 
-Use these materials to introduce jpm or record a short walkthrough. The first npm alpha is available on macOS and Linux with Node.js 22+.
+Use these materials to introduce jpm or record a short walkthrough. Use Node.js 22+ on Windows, macOS or Linux. The Windows workflow starts with 0.1.0-alpha.2.
 
 ## Public links
 

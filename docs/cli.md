@@ -1,6 +1,6 @@
 # CLI reference
 
-The npm package `java-npm-cli` installs the `jpm` command. Use `jpm --help` and `jpm --version` to inspect the installed CLI. Node 22+ and macOS/Linux are required.
+The npm package `java-npm-cli` installs the `jpm` command. Use `jpm --help` and `jpm --version` to inspect the installed CLI. Node 22+ is required. Windows support starts with 0.1.0-alpha.2.
 
 Unless noted otherwise, project commands run from the directory containing the project's `package.json` and `mvnw`.
 
@@ -89,9 +89,9 @@ eval "$(jpm jdk env)"
 - `jdk` lists installed JDKs, with the installation selected for jpm first. The current row has a blue accent and a `*` / `(current)` label, followed by the configuration source. This is jpm's selection, which may differ from the shell's `java`. Listing does not change it.
 - `jdk list` is an alias for `jdk`. Both detect installations and verify `java` and `javac`, without network access. `jdk list <major>` filters this local list; a current installation outside the filter is not shown. With no configuration, they list installations without marking one current. Invalid configuration or an unavailable selected JDK produces an error after displaying the installed versions.
 - `jdk list --remote` (or `-r`) queries Temurin releases for the current operating system and CPU. It shows the latest available GA release for each supported major version; `jdk list 21 -r` shows the available Java 21 patch/build history. Only JDKs are listed, not JREs or early-access builds. Installed/current labels require a matching detected Temurin runtime version. Remote listing fetches metadata only: it does not download JDK archives or change the selection.
-- `jdk install [major]` (or `jdk i [major]`) installs a Temurin JDK to `~/.jpm/jdks/<major>` and verifies size/checksum. It reuses an existing complete cached installation, without upgrading it or changing the selection. Omitting the version requires an existing selection. Installation supports x64 and arm64 on macOS/Linux.
+- `jdk install [major]` (or `jdk i [major]`) installs a Temurin JDK to `~/.jpm/jdks/<major>` and verifies size/checksum. It reuses an existing complete cached installation, without upgrading it or changing the selection. Omitting the version requires an existing selection. Windows uses the matching Adoptium ZIP when a build is available for the selected architecture.
 - `jdk use <major> [--global]` reuses a usable local JDK of that major version, regardless of distribution. If none is found, it installs Temurin. It checks project target compatibility before downloading and saves the choice in project/user `.jpmrc` only after successful preparation; a failed download leaves the previous choice intact. `--global` saves the user default without imposing the current project's target. Neither form changes the project's compilation target.
-- `jdk env [major]` prints quoted bash/zsh-compatible exports. It does not edit shell startup files; review the output before evaluating it.
+- `jdk env [major]` prints quoted bash/zsh exports on macOS/Linux or PowerShell assignments on Windows. It does not edit shell startup files; review the output before evaluating it.
 
 Version arguments are major versions from 17 to 99. New downloads select the latest available Temurin release for that major. Although remote listing displays full patch/build versions, installing or pinning an exact build and selecting another distribution are not supported yet. There are no `--distribution`, `--all`, or `--versions` flags; use a positional major version and `--remote` to choose the listing scope.
 
@@ -109,3 +109,20 @@ jpm doctor --json
 In a terminal, doctor shows an environment summary followed by labeled check results and repair suggestions. Warnings and errors remain visible even when colors are disabled. Redirected output keeps the plain checklist, and `doctor --json` always emits only the JSON report.
 
 JSON output has `ok` and `checks`; each check includes `name`, `status` (`ok`, `warn`, `error`), `detail`, and an optional `action`. Any error produces exit 1; warnings alone do not. Maven commands propagate failure status; signal exits use conventional codes such as 130 for SIGINT and 143 for SIGTERM.
+
+## Windows PowerShell
+
+Install Node.js 22 or newer. Install jpm with `npm.cmd install -g java-npm-cli`. Use `jpm.cmd` if your PowerShell policy blocks the npm-generated .ps1 shim.
+
+```powershell
+jpm.cmd create hello-jpm --java 21 -y
+cd hello-jpm
+jpm.cmd jdk use 21
+jpm.cmd dev
+# After stopping the app with Ctrl+C
+jpm.cmd test
+jpm.cmd build
+```
+
+jpm selects the JDK for its Maven children automatically. To select it for this PowerShell session as well, review `jpm.cmd jdk env` and run `(jpm.cmd jdk env) -join [Environment]::NewLine | Invoke-Expression`.
+Windows uses the generated `mvnw.cmd`. Spaces in project paths and Maven argument values are supported. Use a project path without quotes, percent or exclamation marks. Arguments containing cmd control characters are rejected.

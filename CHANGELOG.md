@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
+- Run jpm on native Windows with PowerShell, Maven Wrapper and verified Temurin ZIP downloads. [Release notes](docs/releases/0.1.0-alpha.2.md)
+
 ## 0.1.0-alpha.1 (npm prerelease)
 
 - Published the first npm alpha as `@seriohhhh/java-npm`, then as the unscoped `java-npm-cli`. Install it with `npm install -g java-npm-cli@alpha` to get the `jpm` command. [Release notes](docs/releases/0.1.0-alpha.1.md)

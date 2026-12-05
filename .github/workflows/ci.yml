@@ -28,10 +28,31 @@ jobs:
           "$RUNNER_TEMP/jpm-install/node_modules/.bin/jpm" --version
           "$RUNNER_TEMP/jpm-install/node_modules/.bin/jpm" --help
 
+  windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        node-version: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node --test test/windows.test.js
+      - name: Run the installed npm command in PowerShell
+        run: |
+          $archive = npm.cmd pack --ignore-scripts --silent
+          npm.cmd install --prefix "$env:RUNNER_TEMP/jpm-install" --ignore-scripts "./$archive"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/jpm-install/node_modules/.bin/jpm.cmd" --version
+
   # Branch protection requires these two check names. Both wait for the full matrix.
   check:
     if: ${{ always() }}
-    needs: runtime
+    needs: [runtime, windows]
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -40,4 +61,5 @@ jobs:
       - name: Require all runtime checks to pass
         env:
           RESULT: ${{ needs.runtime.result }}
-        run: test "$RESULT" = success
+          WINDOWS: ${{ needs.windows.result }}
+        run: test "$RESULT" = success && test "$WINDOWS" = success

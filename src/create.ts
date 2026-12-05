@@ -1,3 +1,4 @@
+import { validWindowsPath } from './windows-archive.js';
 import { errorCode, httpsBase, isJavaMajor, isProjectName, isRecord, secureFetch } from './validation.js';
 import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -108,6 +109,7 @@ async function extractArchive(archive: Buffer, directory: string) {
       if (++entries > 256 || entry.size > MAX_EXPANDED || !['File', 'OldFile', 'Directory'].includes(entry.type)
           || entry.path.includes('\\') || entry.path.includes('\0') || entry.path.split('/').includes('..')
           || path.posix.isAbsolute(entry.path) || /^[a-zA-Z]:/.test(entry.path)
+          || (process.platform === 'win32' && normalized !== '.' && !validWindowsPath(normalized))
           || normalized === '..' || normalized.startsWith('../') || seen.has(normalized)) {
         invalid = new Error('Spring Initializr archive contains unsafe or unsupported entries.');
       }
@@ -176,6 +178,7 @@ export async function createProject(name: string, options: CreateOptions = {}) {
   const groupId = options.group ?? 'com.example';
   const packageName = options.packageName ?? `${groupId}.${name.replaceAll('-', '')}`;
   if (!javaPackage(groupId) || !javaPackage(packageName)) throw new Error('Group and package names must contain valid Java identifiers separated by dots.');
+  if (process.platform === 'win32' && !validWindowsPath(name)) throw new Error('Choose a project name supported by Windows.');
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const javaVersion = String(options.java ?? (await readJavaConfig(cwd)).version ?? '21');
   if (!isJavaMajor(javaVersion)) throw new Error('jpm requires Java 17 or newer.');

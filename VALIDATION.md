@@ -1,3 +1,11 @@
+# Windows 11 x64 原生验收
+
+2026-12-05，使用隔离 npm prefix、Node 22.22.0、Temurin 21.0.13.1、Maven Wrapper 3.3.4 / Maven 3.10.2 和 Spring Boot 4.2.0。
+
+- 通过 PowerShell 的 `jpm.cmd` 从 Spring Initializr 创建了项目。`jdk use 21` 安装了 Windows x64 JDK 并写入项目选择，`doctor --json` 的所有检查均通过。测试机直连 GitHub 下载中断，安装时通过临时 HTTPS 镜像传输原版 ZIP，并用 Adoptium 官方元数据校验。
+- 从 npm 归档安装后运行 `jpm.cmd dev`，终端能看到 Maven 和 Spring 日志。修改 Controller 后实际 HTTP 响应从 `Hello from jpm!` 变为 `Windows reload OK`。按 Ctrl+C 后监听端口释放。
+- 使用预热的依赖缓存运行 `jpm.cmd test` 和 `jpm.cmd build`，两个 Java 测试均通过，生成可执行的 Spring Boot JAR。
+
 # TypeScript / Node 26 alpha 验证
 
 ## 文档与发布配套复核

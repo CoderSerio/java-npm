@@ -1,6 +1,6 @@
 {
   "name": "java-npm-cli",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "A familiar command-line workflow for Java and Spring Boot.",
   "type": "module",
   "bin": {
@@ -33,10 +33,12 @@
   ],
   "dependencies": {
     "fast-xml-parser": "^5.12.0",
-    "tar": "^7.5.22"
+    "tar": "^7.5.22",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
+    "@types/yauzl": "^3.4.0",
     "typescript": "7.0.2"
   },
   "repository": {

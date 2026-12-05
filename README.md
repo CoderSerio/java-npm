@@ -20,13 +20,15 @@ If you already reach for `npm install` and `npm run dev`, jpm gives you a famili
 
 <!-- publication-status:start -->
 
-Install the [npm alpha](https://www.npmjs.com/package/java-npm-cli) on macOS or Linux with Node.js 22 or later.
+Install the [npm alpha](https://www.npmjs.com/package/java-npm-cli) on Windows, macOS or Linux with Node.js 22 or later.
+
+In PowerShell, use `npm.cmd` and `jpm.cmd` if script execution is restricted. [Windows quick start](docs/cli.md#windows-powershell)
 
 ```sh
 npm install --global java-npm-cli
 ```
 
-Prefer Homebrew? `brew install coderserio/tap/jpm` includes Node. The [tap](https://github.com/CoderSerio/homebrew-tap/blob/main/Formula/jpm.rb) currently ships `0.1.0-alpha.0` and npm ships `0.1.0-alpha.1`.
+On macOS or Linux, `brew install coderserio/tap/jpm` installs jpm and Node together.
 
 <!-- publication-status:end -->
 
@@ -77,7 +79,7 @@ If you edit the manifest yourself, run `jpm install` to synchronize the POM. jpm
 
 ## Working with the alpha
 
-This release targets **new, single-module Spring MVC projects on macOS and Linux**. See the roadmap for existing Maven projects, Gradle, multi-module builds, and Windows. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
+This release targets **new, single-module Spring MVC projects on Windows, macOS and Linux**. See the roadmap for existing Maven projects, Gradle and multi-module builds. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
 | When you want to… | Start here |
 | --- | --- |

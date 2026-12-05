@@ -1,6 +1,6 @@
 # Demo recording script
 
-Aim for a 45–60 second edited walkthrough. Install jpm with `npm install -g java-npm-cli` and start in a new disposable directory. Use Node.js 22+ on macOS or Linux. Check network access, the Maven cache and the application port before recording. Label edits that shorten download time.
+Aim for a 45–60 second edited walkthrough. Install jpm with `npm install -g java-npm-cli` and start in a new disposable directory. Use Node.js 22+ on Windows, macOS or Linux. Check network access, the Maven cache and the application port before recording. Label edits that shorten download time.
 
 | Segment | Action | Explanation |
 | --- | --- | --- |

@@ -1,5 +1,5 @@
 import { errorCode } from './validation.js';
-import { spawn, type StdioOptions } from 'node:child_process';
+import { spawnSync, spawn, type StdioOptions } from 'node:child_process';
 import { access, cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
@@ -16,17 +16,18 @@ interface MavenOptions {
 const signalCode = (signal: NodeJS.Signals | null) => signal && osConstants.signals[signal] ? 128 + osConstants.signals[signal] : 1;
 
 export async function wrapperPath(cwd: string) {
-  if (process.platform === 'win32') throw new Error('jpm currently supports macOS and Linux. Use WSL on Windows.');
-  const wrapper = path.join(cwd, 'mvnw');
+  const name = process.platform === 'win32' ? 'mvnw.cmd' : 'mvnw';
+  const wrapper = path.join(cwd, name);
   try {
     if (!(await stat(wrapper)).isFile()) throw new Error('not a file');
     await access(wrapper, constants.X_OK);
   }
-  catch { throw new Error('Maven Wrapper is missing or not executable. Run this command in a jpm project containing ./mvnw.'); }
+  catch { throw new Error(`Maven Wrapper is missing or not executable. Run this command in a jpm project containing ./${name}.`); }
   return wrapper;
 }
 
 function spawnMaven(wrapper: string, cwd: string, args: string[], options: MavenOptions) {
+  if (process.platform === 'win32') return spawnWindowsMaven(cwd, args, options);
   const child = spawn(wrapper, args, {
     cwd, env: options.env ?? process.env, stdio: options.stdio ?? 'inherit', detached: true,
   });
@@ -70,6 +71,41 @@ function spawnMaven(wrapper: string, cwd: string, args: string[], options: Maven
     requestedSignal ??= signal;
     kill(signal);
     forceTimer ??= setTimeout(() => kill('SIGKILL'), 2000);
+  } };
+}
+
+// A batch wrapper needs cmd.exe. Keep the wrapper path relative to cwd (which can
+// contain spaces) and keep user arguments out of cmd expansion and control syntax.
+function spawnWindowsMaven(cwd: string, args: string[], options: MavenOptions) {
+  // The generated wrapper interpolates its directory into a PowerShell literal.
+  if (/['%!"\r\n]/.test(cwd)) throw new Error('The Windows Maven Wrapper needs a project path without quotes, percent or exclamation marks.');
+  if (args.some(arg => /[\x00-\x1f"%!&|<>^()]/.test(arg))) {
+    throw new Error('Maven arguments on Windows cannot contain cmd.exe control characters.');
+  }
+  const system = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
+  const command = ['.\\mvnw.cmd', ...args.map(arg => `"${arg}"`)].join(' ');
+  // Detaching cmd.exe loses output from its JVM grandchildren on Windows.
+  // Pipe Maven output through jpm so it works with both a terminal and redirects.
+  const forwardOutput = options.stdio === undefined || options.stdio === 'inherit';
+  const child = spawn(path.join(system, 'cmd.exe'), ['/d', '/v:off', '/s', '/c', `"${command}"`], {
+    cwd, env: options.env ?? process.env, stdio: forwardOutput ? ['inherit', 'pipe', 'pipe'] : options.stdio,
+    windowsHide: true, windowsVerbatimArguments: true,
+  });
+  if (forwardOutput) {
+    child.stdout?.pipe(process.stdout, { end: false });
+    child.stderr?.pipe(process.stderr, { end: false });
+  }
+  let requestedSignal: NodeJS.Signals | undefined;
+  const done = new Promise<number>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', code => resolve(requestedSignal ? signalCode(requestedSignal) : code ?? 1));
+  });
+  return { done, stop(signal: NodeJS.Signals = 'SIGTERM') {
+    if (!child.pid || child.exitCode !== null || child.signalCode || requestedSignal) return;
+    requestedSignal = signal;
+    // The wrapper starts Maven, which can start another JVM for Spring Boot.
+    const result = spawnSync(path.join(system, 'taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
+    if (result.error) throw result.error;
   } };
 }
 
@@ -187,6 +223,7 @@ export async function runDev(cwd: string, options: MavenOptions = {}) {
     }, 200);
   };
   let previous = await sourceSnapshot(sources);
+  const app = start(['spring-boot:run', ...(options.args ?? [])]);
   let polling = false;
   // Polling is portable and handles atomic editor saves without native watcher limits.
   poller = setInterval(async () => {
@@ -202,7 +239,6 @@ export async function runDev(cwd: string, options: MavenOptions = {}) {
     } catch (error) { fatalError = error; stop(); }
     finally { polling = false; }
   }, 300);
-  const app = start(['spring-boot:run', ...(options.args ?? [])]);
   const unlisten = listenForStop(stop, options.signal);
   try {
     const code = await app.done;

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
+import { extractWindowsJdk } from './windows-archive.js';
 import { x as extract } from 'tar';
 
 export interface Jdk {
@@ -59,8 +60,8 @@ function adoptiumDownload(options: JdkOptions) {
 
 function settings(options: JdkOptions) {
   const platform = options.platform ?? process.platform;
-  if (!['darwin', 'linux'].includes(platform)) {
-    throw new Error('jpm 0.1 supports JDK management on macOS and Linux. Windows support is not available yet.');
+  if (!['darwin', 'linux', 'win32'].includes(platform)) {
+    throw new Error('Unsupported platform for JDK management.');
   }
   const homeDir = options.homeDir ?? homedir();
   return { platform, homeDir, env: options.env ?? process.env, cacheRoot: options.cacheRoot ?? path.join(homeDir, '.jpm', 'jdks') };
@@ -74,11 +75,20 @@ async function output(command: string, args: string[], env: NodeJS.ProcessEnv, t
 function selectedEnvironment(home: string, env: NodeJS.ProcessEnv) {
   const bin = path.join(home, 'bin');
   const previousBin = env.JAVA_HOME && path.join(env.JAVA_HOME, 'bin');
-  const remaining = (env.PATH ? env.PATH.split(path.delimiter) : []).filter(entry => {
+  const childEnv = { ...env };
+  // Node passes only one spelling of each environment key to Windows children.
+  const pathKey = process.platform === 'win32' ? Object.keys(childEnv).find(key => key.toUpperCase() === 'PATH') : 'PATH';
+  const originalPath = pathKey && childEnv[pathKey];
+  if (process.platform === 'win32') {
+    for (const key of Object.keys(childEnv)) {
+      if (['JAVA_HOME', 'PATH'].includes(key.toUpperCase())) delete childEnv[key];
+    }
+  }
+  const remaining = (originalPath ? originalPath.split(path.delimiter) : []).filter(entry => {
     const normalized = entry && path.normalize(entry);
     return normalized !== bin && normalized !== previousBin;
   });
-  return { ...env, JAVA_HOME: home, PATH: [bin, ...remaining].join(path.delimiter) };
+  return { ...childEnv, JAVA_HOME: home, PATH: [bin, ...remaining].join(path.delimiter) };
 }
 
 export function shellEnvironment(jdk: Pick<Jdk, 'home'>, env = process.env) {
@@ -86,19 +96,28 @@ export function shellEnvironment(jdk: Pick<Jdk, 'home'>, env = process.env) {
     throw new Error('The JDK home must be an absolute path without a NUL or PATH separator.');
   }
   const selected = selectedEnvironment(jdk.home, env);
+  if (process.platform === 'win32') {
+    const literal = (value: string) => "'" + value.replace(/['\u2018-\u201b]/g, "'$&") + "'";
+    return `$env:JAVA_HOME = ${literal(selected.JAVA_HOME)}\n$env:Path = ${literal(selected.PATH)}\n`;
+  }
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   return `export JAVA_HOME=${quote(selected.JAVA_HOME)};\nexport PATH=${quote(selected.PATH)};\n`;
+}
+
+export function shellSwitchCommand(version = '') {
+  const command = 'jpm jdk env' + (version ? ' ' + version : '');
+  return process.platform === 'win32' ? `(${command}) -join [Environment]::NewLine | Invoke-Expression` : `eval "$(${command})"`;
 }
 
 async function inspectHome(candidate: string, version: number | undefined, env: NodeJS.ProcessEnv, timeout = 10_000): Promise<Jdk | null> {
   for (const home of [candidate, path.join(candidate, 'Contents', 'Home')]) {
     try {
-      const java = await output(path.join(home, 'bin', 'java'), ['-XshowSettings:properties', '-version'], env, timeout);
+      const java = await output(path.join(home, 'bin', process.platform === 'win32' ? 'java.exe' : 'java'), ['-XshowSettings:properties', '-version'], env, timeout);
       const javaVersion = java.match(/^\s*java\.specification\.version\s*=\s*(\d+)\s*$/m)?.[1]
         ?? java.match(/\bversion\s+"(?:1\.)?(\d+)/)?.[1];
       const detectedVersion = Number(javaVersion);
       if (!Number.isSafeInteger(detectedVersion) || detectedVersion < 17 || (version !== undefined && detectedVersion !== version)) continue;
-      const javac = await output(path.join(home, 'bin', 'javac'), ['-version'], env, timeout);
+      const javac = await output(path.join(home, 'bin', process.platform === 'win32' ? 'javac.exe' : 'javac'), ['-version'], env, timeout);
       if (Number(javac.match(/\bjavac\s+(?:1\.)?(\d+)/)?.[1]) !== detectedVersion) continue;
       const resolvedHome = await realpath(home);
       const runtime = java.match(/^\s*java\.runtime\.version\s*=\s*(\S+)\s*$/m)?.[1]
@@ -123,6 +142,8 @@ async function candidateHomes(options: JdkOptions, major?: number) {
   const sdkman = path.join(env.SDKMAN_CANDIDATES_DIR ?? path.join(homeDir, '.sdkman', 'candidates'), 'java');
   const systemRoots = options.systemRoots ?? (platform === 'darwin'
     ? ['/Library/Java/JavaVirtualMachines', path.join(homeDir, 'Library', 'Java', 'JavaVirtualMachines'), '/System/Library/Java/JavaVirtualMachines']
+    : platform === 'win32'
+    ? ['Java', 'Eclipse Adoptium', 'Microsoft', 'Amazon Corretto'].map(vendor => path.join(env.ProgramFiles ?? 'C:\\Program Files', vendor))
     : ['/usr/lib/jvm']);
   const directories = [sdkman, ...systemRoots];
   if (major === undefined) directories.unshift(cacheRoot);
@@ -198,7 +219,7 @@ function downloadTarget(options: JdkOptions) {
   const arch = options.arch ?? process.arch;
   const architecture = arch === 'x64' ? 'x64' : arch === 'arm64' ? 'aarch64' : undefined;
   if (!architecture) throw new Error('JDK downloads support x64 and arm64 processors.');
-  return { architecture, os: platform === 'darwin' ? 'mac' : 'linux' } as const;
+  return { architecture, os: platform === 'darwin' ? 'mac' : platform === 'win32' ? 'windows' : 'linux' } as const;
 }
 
 function archivePackage(archive: unknown, downloadBase: string) {
@@ -304,7 +325,7 @@ export async function installJdk(version: string | number, options: JdkOptions =
     const { archive: { size: expectedSize, checksum, url } } = releasePackage(assets[0], major, target, downloadBase);
     const download = await secureFetch(request, url, { signal: AbortSignal.timeout(300_000) });
     if (!download.ok || !download.body) throw new Error(`JDK download failed: HTTP ${download.status}.`);
-    const archivePath = path.join(staging, 'jdk.tar.gz');
+    const archivePath = path.join(staging, target.os === 'windows' ? 'jdk.zip' : 'jdk.tar.gz');
     const hash = createHash('sha256');
     let bytes = 0;
     await pipeline(Readable.fromWeb(download.body), new Transform({
@@ -320,26 +341,8 @@ export async function installJdk(version: string | number, options: JdkOptions =
     }
     const unpacked = path.join(staging, 'unpacked');
     await mkdir(unpacked);
-    let extractedBytes = 0;
-    let unsafeArchive = false;
-    await extract({ file: archivePath, cwd: unpacked, strict: true, preserveOwner: false, chmod: true,
-      filter(entryPath, entry) {
-        if (!('type' in entry)) return false;
-        extractedBytes += entry.size;
-        const linkpath = entry.linkpath ?? '';
-        const link = entry.type === 'SymbolicLink' ? path.posix.join(path.posix.dirname(entryPath), linkpath) : linkpath;
-        if (entryPath.includes('\\') || path.posix.isAbsolute(entryPath) || entryPath.split('/').includes('..')
-          || !['File', 'Directory', 'SymbolicLink', 'Link'].includes(entry.type)
-          || (link && (path.posix.isAbsolute(linkpath) || link.includes('\\') || path.posix.normalize(link).split('/').includes('..')
-            || path.posix.normalize(link).split('/')[0] !== path.posix.normalize(entryPath).split('/')[0]))
-          || extractedBytes > 2 * 1024 * 1024 * 1024) {
-          unsafeArchive = true;
-          return false;
-        }
-        return true;
-      },
-    });
-    if (unsafeArchive) throw new Error('JDK archive contains an unsafe path, entry type, or excessive expanded data.');
+    if (target.os === 'windows') await extractWindowsJdk(archivePath, unpacked);
+    else await extractTarJdk(archivePath, unpacked);
     const entries = await readdir(unpacked, { withFileTypes: true });
     if (entries.length !== 1 || !entries[0].isDirectory()) throw new Error('JDK archive has an unexpected directory structure.');
     const extractedRoot = path.join(unpacked, entries[0].name);
@@ -354,4 +357,27 @@ export async function installJdk(version: string | number, options: JdkOptions =
     if (staging) await rm(staging, { recursive: true, force: true });
     await rm(lock, { recursive: true, force: true });
   }
+}
+
+async function extractTarJdk(archivePath: string, unpacked: string) {
+  let extractedBytes = 0;
+  let unsafeArchive = false;
+  await extract({ file: archivePath, cwd: unpacked, strict: true, preserveOwner: false, chmod: true,
+    filter(entryPath, entry) {
+      if (!('type' in entry)) return false;
+      extractedBytes += entry.size;
+      const linkpath = entry.linkpath ?? '';
+      const link = entry.type === 'SymbolicLink' ? path.posix.join(path.posix.dirname(entryPath), linkpath) : linkpath;
+      if (entryPath.includes('\\') || path.posix.isAbsolute(entryPath) || entryPath.split('/').includes('..')
+        || !['File', 'Directory', 'SymbolicLink', 'Link'].includes(entry.type)
+        || (link && (path.posix.isAbsolute(linkpath) || link.includes('\\') || path.posix.normalize(link).split('/').includes('..')
+          || path.posix.normalize(link).split('/')[0] !== path.posix.normalize(entryPath).split('/')[0]))
+        || extractedBytes > 2 * 1024 * 1024 * 1024) {
+        unsafeArchive = true;
+        return false;
+      }
+      return true;
+    },
+  });
+  if (unsafeArchive) throw new Error('JDK archive contains an unsafe path, entry type, or excessive expanded data.');
 }

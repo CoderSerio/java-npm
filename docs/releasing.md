@@ -1,6 +1,6 @@
 # Publishing an alpha
 
-Maintainers publish `java-npm-cli` manually. The package installs the `jpm` command. Publish prereleases with `--tag alpha`. `latest` currently points to a `0.0.0-stage` placeholder; see the [first npm release](releases/0.1.0-alpha.1.md). Record the registry's actual tags before and after publishing.
+Maintainers publish `java-npm-cli` manually. The package installs the `jpm` command. Publish prereleases with `--tag alpha`. Update `latest` when the release is approved for default installation. Record the registry's actual tags before and after publishing.
 
 ## Prepare the release
 
