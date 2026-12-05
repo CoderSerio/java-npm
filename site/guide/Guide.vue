@@ -1,19 +1,4 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#07080b">
-  <title>Your first Spring Boot app · jpm</title>
-  <meta name="description" content="Start with an empty directory. By the end you’ll have a local HTTP endpoint, a passing test and a JAR you can run with Java.">
-  <meta property="og:type" content="article"><meta property="og:title" content="Your first Spring Boot app · jpm">
-  <meta property="og:description" content="Start with an empty directory. By the end you’ll have a local HTTP endpoint, a passing test and a JAR you can run with Java."><meta property="og:url" content="https://coderserio.github.io/java-npm/guide/">
-  <meta property="og:image" content="https://coderserio.github.io/java-npm/social.png"><meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://coderserio.github.io/java-npm/guide/">
-  <link rel="alternate" hreflang="en" href="https://coderserio.github.io/java-npm/guide/"><link rel="alternate" hreflang="zh-CN" href="https://coderserio.github.io/java-npm/zh/guide/"><link rel="alternate" hreflang="x-default" href="https://coderserio.github.io/java-npm/guide/">
-  <link rel="icon" href="../icon.png" type="image/png"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../guide.css"><script src="../app.js" defer></script>
-</head>
-<body class="guide-page">
-<a class="guide-skip" href="#main">Skip to guide</a>
-<!-- site-header -->
+<template>
 <main class="wrap guide-layout" id="main"><aside class="guide-index"><nav aria-label="On this page">
   <p>Getting started</p><ol><li><a href="#install">Install jpm</a></li>
 <li><a href="#create">Create the project</a></li>
@@ -49,7 +34,7 @@ java -jar target/hello-jpm-0.0.1-SNAPSHOT.jar</code></pre></section>
 </div></main>
 <footer class="site-footer"><div class="wrap footer-row">
   <a class="brand" href="../" aria-label="jpm home">
-    <img src="../wordmark-dark.png" width="320" height="247" alt="">
+    <img :src="'../wordmark-dark.png'" width="320" height="247" alt="">
   </a>
   <a class="text-link" href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">MIT license</a><a class="text-link" href="../sitemap.xml">Sitemap</a></div></footer>
-</body></html>
+</template>

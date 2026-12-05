@@ -11,7 +11,7 @@ from resvg_py import svg_to_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets" / "brand"
-SITE = ROOT / "site"
+SITE = ROOT / "site" / "public"
 
 WORDMARK = "196 62 1118 863"
 # The README PNGs keep the original 1565 × 1005 artboard so their display width stays unchanged.

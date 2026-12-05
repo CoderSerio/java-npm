@@ -5,3 +5,6 @@ coverage/
 dist/
 /.site-build/
 __pycache__/
+
+/site/.vitepress/cache/
+/site/.vitepress/.temp/
