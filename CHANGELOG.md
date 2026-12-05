@@ -3,6 +3,11 @@
 ## Unreleased
 
 - `jpm init` adopts an existing single-module Spring Boot Maven project. jpm takes over the POM when `package.json` can describe it, and otherwise leaves `pom.xml` to you while dev, test, build and JDK commands still work.
+
+## 0.1.0-alpha.3
+
+[Release notes](docs/releases/0.1.0-alpha.3.md)
+
 - `jpm add group:artifact` without a version saves the latest stable release when Spring Boot does not manage the library, and rejects unknown coordinates before changing files. `JPM_MAVEN_REPOSITORY` points the lookup at a mirror.
 - `jpm i` is an alias for `jpm install`, `jpm install <group:artifact>` adds a dependency, and unknown commands suggest the nearest jpm command.
 - `jpm dev` exits with an error when the app stops on its own, for example on a busy port, instead of reporting success.
