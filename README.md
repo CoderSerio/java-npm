@@ -90,7 +90,7 @@ If you edit the manifest yourself, run `jpm install` to synchronize the POM. jpm
 
 ## Working with the alpha
 
-This release targets **single-module Spring Boot projects on Windows, macOS and Linux**: new ones from `jpm create`, or existing Maven Wrapper projects with `jpm init`. See the roadmap for Gradle and multi-module builds. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
+This release targets **Spring Boot Maven projects on Windows, macOS and Linux**: new single-module ones from `jpm create`, or existing Maven Wrapper projects, including multi-module builds, with `jpm init`. See the roadmap for Gradle. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
 | When you want to… | Start here |
 | --- | --- |

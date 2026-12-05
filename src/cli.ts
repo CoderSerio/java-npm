@@ -7,8 +7,8 @@ import { readJavaConfig, writeJavaConfig } from './config.js';
 import { runMaven, runDev, wrapperPath } from './maven.js';
 import { latestRelease, managedCoordinates } from './repository.js';
 import { inspectDoctor } from './doctor.js';
-import { readProject, saveProject, syncPom, parseDependency, validateManifest, isScope, isManual, type JavaDependency } from './project.js';
-import { declaresDependency, initProject } from './init.js';
+import { findProject, saveProject, syncPom, parseDependency, isScope, isManual, validateManifest, type JavaDependency } from './project.js';
+import { declaresDependency, initProject, readModules } from './init.js';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { banner, choose, cleanText, color, interactive, PromptCancelled, question, terminalOutput } from './terminal.js';
@@ -68,11 +68,12 @@ async function cliVersion(): Promise<string> {
 async function welcome() {
   let project;
   let problem;
+  let root = process.cwd();
   try {
-    const manifest: unknown = JSON.parse(await readFile(path.join(process.cwd(), 'package.json'), 'utf8'));
-    if (isRecord(manifest) && manifest.java !== undefined) project = validateManifest(manifest);
+    const found = await findProject(root);
+    if (found) ({ root, manifest: project } = found);
   } catch (error) {
-    if (errorCode(error) !== 'ENOENT') problem = errorMessage(error);
+    if (!/must contain a java configuration/.test(errorMessage(error))) problem = errorMessage(error);
   }
   const choices = [
     ...(project ? [
@@ -89,7 +90,7 @@ async function welcome() {
     subtitle: 'An npm-style CLI for Spring Boot.',
     details: [
       `Node     ${process.versions.node}`,
-      `Project  ${project ? (isManual(project) ? path.basename(process.cwd()) : project.java.artifactId) : problem ? 'Needs attention' : 'Not selected'}`,
+      `Project  ${project ? (isManual(project) ? path.basename(root) : project.java.artifactId) : problem ? 'Needs attention' : 'Not selected'}`,
       ...(project ? [`Target   Java ${project.java.version}`, 'Build    Maven Wrapper'] : []),
       ...(problem ? [problem] : []),
     ],
@@ -270,8 +271,9 @@ export async function main(args = process.argv.slice(2)) {
     } else {
       console.log(`Added a java configuration to package.json. pom.xml stays yours to edit, because ${result.reason}.\njpm dev, test, build, install, tree and jdk work as usual; edit dependencies in pom.xml rather than with jpm add.`);
     }
+    if (result.modules) console.log('Run jpm here for the whole build, or inside a module for that module and the modules it needs.');
     // jpm dev watches the standard source layout.
-    const sources = await lstat(path.join(process.cwd(), 'src', 'main')).then(() => true, () => false);
+    const sources = Boolean(result.modules) || await lstat(path.join(process.cwd(), 'src', 'main')).then(() => true, () => false);
     if (!sources) console.log('jpm dev watches src/main, which this project does not have; test and build still work.');
     console.log(`\nNext:\n  jpm jdk use ${version}\n  ${sources ? 'jpm dev' : 'jpm test'}`);
     return 0;
@@ -320,20 +322,30 @@ export async function main(args = process.argv.slice(2)) {
     return 0;
   }
   if (!['install', 'add', 'remove', 'list', 'tree', 'sync', 'dev', 'build', 'test'].includes(command)) throw new Error(`Unknown command: ${command}.${didYouMean(command)} Run jpm --help for all commands.`);
-  const project = await readProject(cwd);
+  const found = await findProject(cwd);
+  if (!found) throw new Error('No package.json here. Run this command from a jpm project directory, or adopt a Maven project with jpm init.');
+  const { root, manifest: project } = found;
   if (isManual(project)) {
     if (['add', 'remove', 'list', 'sync'].includes(command)) throw new Error(`jpm ${command} works with dependencies in package.json, but this project keeps them in pom.xml (java.pom is "manual"). Edit pom.xml, then run jpm install; jpm tree shows the resolved dependencies.`);
     if (rest.length && rest[0] !== '--') throw new Error('Pass Maven arguments after --, for example jpm build -- -DskipTests.');
-    const { version } = await readJavaConfig(cwd, { fallbackVersion: project.java.version });
+    const { version } = await readJavaConfig(root, { fallbackVersion: project.java.version });
     requireCompatibleJdk(version, project.java.version);
     const jdk = await resolveJdk(version);
+    // As in npm workspaces, a command run inside a module applies to that module (and builds what it needs).
+    const modules = await readModules(root);
+    const here = await realpath(cwd);
+    const module = modules.filter(candidate => !path.relative(path.join(root, candidate.path), here).startsWith('..')).sort((a, b) => b.path.length - a.path.length)[0];
     if (command === 'dev') {
-      if (!declaresDependency(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), 'org.springframework.boot', 'spring-boot-devtools')) {
-        console.error('jpm: pom.xml does not declare spring-boot-devtools, so the app will not restart after edits. Add org.springframework.boot:spring-boot-devtools (optional) to pom.xml.');
+      const apps = modules.filter(candidate => candidate.boot);
+      const app = !modules.length ? undefined : module ? module : apps.length === 1 ? apps[0] : undefined;
+      if (modules.length && !app) throw new Error(apps.length ? `Several modules are Spring Boot applications (${apps.map(candidate => candidate.path).join(', ')}). Run jpm dev in one of them, for example cd ${apps[0].path} && jpm dev.` : 'No module declares spring-boot-maven-plugin, so jpm dev cannot tell which application to start.');
+      if (app && !app.boot) throw new Error(`${app.path} does not declare spring-boot-maven-plugin, so it is not an application jpm dev can start.${apps.length ? ` Run jpm dev in ${apps.map(candidate => candidate.path).join(' or ')}.` : ''}`);
+      if (!declaresDependency(app?.xml ?? await readFile(path.join(root, 'pom.xml'), 'utf8'), 'org.springframework.boot', 'spring-boot-devtools')) {
+        console.error(`jpm: ${app ? `${app.path}/` : ''}pom.xml does not declare spring-boot-devtools, so the app will not restart after edits. Add org.springframework.boot:spring-boot-devtools (optional) to it.`);
       }
-      return runDev(cwd, { env: jdk.env, args: rest.slice(1) });
+      return runDev(root, { env: jdk.env, args: rest.slice(1), module: app && { path: app.path, others: modules.filter(candidate => candidate !== app).map(candidate => candidate.path) } });
     }
-    return runMaven(cwd, [mavenGoals[command], ...rest.slice(1)], { env: jdk.env });
+    return runMaven(root, [...(module ? ['-pl', module.path, '-am'] : []), mavenGoals[command], ...rest.slice(1)], { env: jdk.env });
   }
   const manifest = project;
   if (command === 'list') {
@@ -377,39 +389,39 @@ export async function main(args = process.argv.slice(2)) {
     const { coordinate } = parseDependency(rest[0]);
     if (!Object.hasOwn(manifest.java.dependencies, coordinate)) throw new Error(`${coordinate} is not a direct Java dependency.`);
     delete manifest.java.dependencies[coordinate];
-    await saveProject(cwd, manifest);
+    await saveProject(root, manifest);
     console.log(`Removed ${coordinate}.`);
     return 0;
   }
   if (command === 'sync') {
     if (rest.length) throw new Error('Usage: jpm sync');
-    await syncPom(cwd, manifest);
+    await syncPom(root, manifest);
     console.log('pom.xml is up to date.');
     return 0;
   }
   if (rest.length && rest[0] !== '--') throw new Error('Pass Maven arguments after --, for example jpm build -- -DskipTests.');
   const forwarded = rest.slice(1);
-  const { version } = await readJavaConfig(cwd, { fallbackVersion: manifest.java.version });
+  const { version } = await readJavaConfig(root, { fallbackVersion: manifest.java.version });
   requireCompatibleJdk(version, manifest.java.version);
   const jdk = await resolveJdk(version);
   if (added) {
-    await wrapperPath(cwd);
+    await wrapperPath(root);
     // Like npm, a bare name means the latest release, unless Spring Boot already manages the version.
-    if (unversioned && !(await managedCoordinates(cwd, jdk.env, manifest)).has(added)) {
+    if (unversioned && !(await managedCoordinates(root, jdk.env, manifest)).has(added)) {
       unversioned.version = await latestRelease(added);
       console.log(`${added} is not managed by Spring Boot; using its latest release, ${unversioned.version}.`);
     }
-    await saveProject(cwd, manifest);
+    await saveProject(root, manifest);
     console.log(`Added ${added}. Resolving Java dependencies…`);
-  } else await syncPom(cwd, manifest);
+  } else await syncPom(root, manifest);
   if (command === 'dev') {
     if (!Object.hasOwn(manifest.java.dependencies, 'org.springframework.boot:spring-boot-devtools')) throw new Error('jpm dev requires org.springframework.boot:spring-boot-devtools. Add it with jpm add org.springframework.boot:spring-boot-devtools --optional.');
-    return runDev(cwd, { env: jdk.env, args: forwarded });
+    return runDev(root, { env: jdk.env, args: forwarded });
   }
   const goal = mavenGoals[command];
   if (!goal) throw new Error(`Unknown Maven command: ${command}.`);
   let code;
-  try { code = await runMaven(cwd, [goal, ...forwarded], { env: jdk.env }); }
+  try { code = await runMaven(root, [goal, ...forwarded], { env: jdk.env }); }
   finally {
     if (added && code !== 0) console.error(`jpm: ${added} remains saved in package.json and pom.xml, but dependency resolution did not complete. Fix the Maven error and retry jpm install, or remove it with jpm remove ${added}.`);
   }

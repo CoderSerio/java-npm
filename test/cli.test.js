@@ -523,7 +523,7 @@ test('init refuses projects it cannot run before writing anything', async t => {
   await writeFile(path.join(cwd, 'pom.xml'), initializrPom().replace('<java.version>21</java.version>', '<java.version>11</java.version>'));
   await fails(/targets Java 11; jpm supports Java 17 or newer/);
   await writeFile(path.join(cwd, 'pom.xml'), initializrPom().replace('<properties>', '<modules><module>api</module></modules>\n\t<properties>'));
-  await fails(/Multi-module/);
+  await fails(/Module api has no pom\.xml/);
   await writeFile(path.join(cwd, 'pom.xml'), initializrPom());
   await rm(path.join(cwd, 'mvnw'));
   await fails(/Maven Wrapper.*mvn wrapper:wrapper/);
@@ -560,7 +560,7 @@ test('init keeps dependency order and refuses conflicting Java targets and profi
   // Expressions are resolved from the POM's properties, and refused when they cannot be.
   await refuses(compiler('plugins', '<release>${compiler.level}</release>').replace('</java.version>', '</java.version><compiler.level>17</compiler.level>'), ['--java', '21'], /different Java targets \(java\.version 21, maven-compiler-plugin release 17\)/);
   await refuses(compiler('plugins', '<release>${parent.level}</release>'), [], /maven-compiler-plugin release to \$\{parent\.level\}, which jpm cannot resolve/);
-  await refuses(initializrPom().replace('<properties>', '<profiles><profile><id>all</id><modules><module>api</module></modules></profile></profiles>\n\t<properties>'), [], /Multi-module/);
+  await refuses(initializrPom().replace('<properties>', '<profiles><profile><id>all</id><modules><module>api</module></modules></profile></profiles>\n\t<properties>'), [], /modules in a profile/);
 });
 
 test('manual dev warns unless the POM itself declares devtools', async t => {
@@ -578,4 +578,82 @@ test('manual dev warns unless the POM itself declares devtools', async t => {
     const stderr = await run(['dev']).then(result => result.stderr, error => error.stderr);
     assert.equal(warning.test(stderr), warns);
   }
+});
+
+// A Spring Boot build with a library module (common) and an application module (app).
+async function multiModuleFixture(t) {
+  const fixture = await switchingFixture(t);
+  const { cwd } = fixture;
+  await rm(path.join(cwd, 'package.json'));
+  const child = (artifactId, extra) => `<?xml version="1.0" encoding="UTF-8"?>\n<project xmlns="http://maven.apache.org/POM/4.0.0">\n\t<modelVersion>4.0.0</modelVersion>\n\t<parent><groupId>com.example</groupId><artifactId>demo</artifactId><version>0.0.1-SNAPSHOT</version></parent>\n\t<artifactId>${artifactId}</artifactId>${extra}\n</project>\n`;
+  const poms = {
+    'pom.xml': initializrPom().replace('<properties>', '<packaging>pom</packaging>\n\t<modules><module>common</module><module>app</module></modules>\n\t<properties>'),
+    'common/pom.xml': child('common', '\n\t<properties><java.version>17</java.version></properties>'),
+    'app/pom.xml': child('app', '\n\t<dependencies><dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-devtools</artifactId></dependency></dependencies>\n\t<build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>'),
+  };
+  for (const [file, contents] of Object.entries(poms)) {
+    await mkdir(path.join(cwd, path.dirname(file), 'src', 'main', 'java'), { recursive: true });
+    await writeFile(path.join(cwd, file), contents);
+  }
+  // The stand-in Maven records where it runs and with which arguments, then exits.
+  await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}\nrequire('node:fs').appendFileSync(require('node:path').join(__dirname, 'maven.log'), JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }) + '\\n');\n`, { mode: 0o755 });
+  const maven = async () => {
+    const log = await readFile(path.join(cwd, 'maven.log'), 'utf8').catch(() => '');
+    await rm(path.join(cwd, 'maven.log'), { force: true });
+    return log.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+  };
+  return { ...fixture, poms, maven };
+}
+
+test('init adopts a multi-module build, and commands run for the module they start in', async t => {
+  const { cwd, run, poms, maven } = await multiModuleFixture(t);
+  const stdout = (await run(['init'])).stdout;
+  assert.match(stdout, /pom\.xml stays yours to edit, because it builds 2 modules \(common, app\)/);
+  assert.match(stdout, /inside a module for that module/);
+  // The build needs a JDK for its highest target.
+  assert.deepEqual(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java, { version: '21', pom: 'manual' });
+  for (const [file, contents] of Object.entries(poms)) assert.equal(await readFile(path.join(cwd, file), 'utf8'), contents);
+
+  const root = await realpath(cwd);
+  await run(['test']);
+  await run(['test', '--', '-Dtest=GreetingTests'], path.join(cwd, 'common'));
+  await run(['build'], path.join(cwd, 'app', 'src', 'main', 'java'));
+  assert.deepEqual(await maven(), [
+    { cwd: root, args: ['test'] },
+    { cwd: root, args: ['-pl', 'common', '-am', 'test', '-Dtest=GreetingTests'] },
+    { cwd: root, args: ['-pl', 'app', '-am', 'package'] },
+  ]);
+  await assert.rejects(run(['add', 'com.google.guava:guava'], path.join(cwd, 'app')), error => error.code === 1 && /keeps them in pom\.xml/.test(error.stderr));
+  await assert.rejects(run(['init'], path.join(cwd, 'app')), error => error.code === 1 && /inside the jpm project at/.test(error.stderr));
+  const doctor = JSON.parse(await run(['doctor', '--json'], path.join(cwd, 'app')).then(result => result.stdout, error => error.stdout));
+  assert.match(doctor.checks.find(check => check.name === 'POM').detail, /pom\.xml and 2 module POMs \(common, app\) are maintained by hand/);
+});
+
+test('init checks the Java targets of every module', async t => {
+  const { cwd, run, poms } = await multiModuleFixture(t);
+  await writeFile(path.join(cwd, 'common/pom.xml'), poms['common/pom.xml'].replace('</java.version>', '</java.version><maven.compiler.release>21</maven.compiler.release>'));
+  await assert.rejects(run(['init']), error => error.code === 1 && /common\/pom\.xml sets different Java targets/.test(error.stderr));
+  await writeFile(path.join(cwd, 'common/pom.xml'), poms['common/pom.xml']);
+  await assert.rejects(run(['init', '--java', '17']), error => error.code === 1 && /targets Java 21, so --java 17/.test(error.stderr));
+  await assert.rejects(readFile(path.join(cwd, 'package.json')), error => error.code === 'ENOENT');
+});
+
+test('dev in a multi-module build installs the modules the app needs, then runs the app module', async t => {
+  const { cwd, run, poms, maven } = await multiModuleFixture(t);
+  await run(['init']);
+  // The stand-in Maven exits at once, which dev reports as the app stopping.
+  const dev = location => run(['dev'], location).then(result => result, error => error);
+  const fromRoot = await dev(cwd);
+  assert.doesNotMatch(fromRoot.stderr, /devtools/);
+  const fromApp = await dev(path.join(cwd, 'app', 'src'));
+  assert.match(fromApp.stderr, /stopped on its own/);
+  const install = ['-pl', 'app', '-am', 'install', '-DskipTests'];
+  assert.deepEqual((await maven()).map(call => call.args), [install, ['-pl', 'app', 'spring-boot:run'], install, ['-pl', 'app', 'spring-boot:run']]);
+
+  const fromLibrary = await dev(path.join(cwd, 'common'));
+  assert.match(fromLibrary.stderr, /common does not declare spring-boot-maven-plugin.*Run jpm dev in app\./);
+  await writeFile(path.join(cwd, 'app/pom.xml'), poms['app/pom.xml'].replace(/<dependencies>.*<\/dependencies>/, ''));
+  assert.match((await dev(cwd)).stderr, /app\/pom\.xml does not declare spring-boot-devtools/);
+  await writeFile(path.join(cwd, 'common/pom.xml'), poms['app/pom.xml'].replace('<artifactId>app</artifactId>', '<artifactId>common</artifactId>'));
+  assert.match((await dev(cwd)).stderr, /Several modules are Spring Boot applications \(common, app\)/);
 });

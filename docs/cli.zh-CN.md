@@ -80,12 +80,28 @@ cd existing-spring-app
 jpm init
 ```
 
-`jpm init` 让 jpm 接手已有的单模块 Spring Boot 项目，前提是项目带有 Maven Wrapper（`mvnw` 或 `mvnw.cmd`）。它在 `package.json` 中加入 `java` 配置，文件不存在时会新建；已有的 `package.json`（比如前端项目的）其他字段保持不变。Java 编译目标取自 POM 中的 `java.version`、`maven.compiler.release` 或 `maven.compiler.target`，或 `maven-compiler-plugin` 配置中的 `<release>`/`<target>`；POM 没有设置时，用 `--java <major>` 指定。如果这几项互相矛盾，或 `--java` 与它们不同，init 会停止：`package.json` 记录的必须是 Maven 实际使用的编译目标。
+`jpm init` 让 jpm 接手已有的 Spring Boot Maven 项目（单模块或多模块），前提是项目带有 Maven Wrapper（`mvnw` 或 `mvnw.cmd`）。它在 `package.json` 中加入 `java` 配置，文件不存在时会新建；已有的 `package.json`（比如前端项目的）其他字段保持不变。Java 编译目标取自 POM 中的 `java.version`、`maven.compiler.release` 或 `maven.compiler.target`，或 `maven-compiler-plugin` 配置中的 `<release>`/`<target>`；POM 没有设置时，用 `--java <major>` 指定。如果同一个 POM 中这几项互相矛盾，或 `--java` 与它们不同，init 会停止：`package.json` 记录的必须是 Maven 实际使用的编译目标。
 
 - 如果 `package.json` 能完整描述这个 POM，jpm 会接管它：之后的 POM 由 `package.json` 生成，Maven 模型保持不变，依赖改用 `jpm add` 和 `jpm remove` 管理。生成的 POM 不保留注释，因此带注释的 POM 会先复制为 `pom.xml.bak`。
 - 否则（比如有额外的 properties、插件、BOM 或仓库），`pom.xml` 仍由你维护，jpm 不会修改它，`package.json` 中会记录 `"pom": "manual"`。`jpm dev`、`test`、`build`、`install`、`tree`、`jdk` 和 `doctor` 照常使用；依赖直接在 `pom.xml` 中修改，不使用 `add`、`remove`、`list` 或 `sync`。输出会说明是 POM 中的哪些设置让它保持手动维护。`jpm dev` 监听 `src/main`；使用其他源码目录的项目仍可以测试和构建。
 
-多模块构建、没有 Spring Boot parent 或 Maven 插件的项目、低于 17 的 Java 目标，以及已有 jpm 配置的目录，`jpm init` 都会在写入任何文件之前拒绝。
+#### <a id="multi-module-builds"></a>多模块构建
+
+在根 `pom.xml` 所在目录运行 `jpm init`。jpm 读取 `<modules>` 中列出的模块以及每个模块自己的 Java 目标；`package.json` 记录其中最高的一个，因为 JDK 需要能构建所有模块。多模块项目的 POM 始终由你维护（`"pom": "manual"`）。
+
+和 npm workspaces 一样，命令作用于运行时所在的模块：
+
+```sh
+jpm test                 # 整个构建
+cd order && jpm test     # order 及其依赖的模块（-pl order -am）
+cd app && jpm dev        # 运行 app 中的 Spring Boot 应用
+```
+
+在根目录运行 `jpm dev` 时，会启动唯一声明了 `spring-boot-maven-plugin` 的模块；有多个时，到其中一个模块里运行。Maven 3 无法让一个模块直接使用兄弟模块的 class 运行，所以 `jpm dev` 会先把应用模块及其依赖的模块安装到本地 Maven 仓库（`install -DskipTests`）。修改应用模块会经由 DevTools 重新编译并重启；修改其他模块会重新安装它们并重启应用。
+
+只在 profile 中声明的模块、位于项目目录之外的模块、没有 Spring Boot parent 或 Maven 插件的项目、低于 17 的 Java 目标，以及已有 jpm 配置或位于 jpm 项目之内的目录，`jpm init` 都会在写入任何文件之前拒绝。
+
+和 npm 一样，命令从最近的、带有 `java` 配置的 `package.json` 找到项目，因此在模块目录或源码目录中也能使用。
 
 ## <a id="dependencies-and-pom"></a>依赖与 POM
 

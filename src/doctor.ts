@@ -5,7 +5,8 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { readJavaConfig } from './config.js';
 import { resolveJdk, shellSwitchCommand } from './jdk.js';
-import { inspectPom, isManual, readProject } from './project.js';
+import { findProject, inspectPom, isManual } from './project.js';
+import { readModules } from './init.js';
 
 interface DoctorOptions {
   env?: NodeJS.ProcessEnv;
@@ -48,12 +49,18 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   add('Platform', supportedPlatform ? 'ok' : 'error', platform, supportedPlatform ? undefined : 'Run jpm on Windows, macOS or Linux.');
 
   // Outside a project, only the environment is checked; project files are not expected.
-  const inProject = await stat(path.join(cwd, 'package.json')).then(() => true, error => { if (errorCode(error) === 'ENOENT') return false; throw error; });
+  // Like other commands, doctor inspects the project that contains cwd.
+  let inProject = true;
   let manifest;
-  if (!inProject) add('Project', 'warn', `No jpm project in ${path.resolve(cwd)}.`, 'Create one with jpm create my-app, or run jpm doctor in a project directory.');
-  else try {
-    manifest = await readProject(cwd);
-    add('Project', 'ok', `${isManual(manifest) ? path.basename(path.resolve(cwd)) : `${manifest.java.groupId}:${manifest.java.artifactId}`} (${path.resolve(cwd)})`);
+  try {
+    const found = await findProject(cwd);
+    if (!found) {
+      inProject = false;
+      add('Project', 'warn', `No jpm project in ${path.resolve(cwd)}.`, 'Create one with jpm create my-app, or run jpm doctor in a project directory.');
+    } else {
+      ({ root: cwd, manifest } = found);
+      add('Project', 'ok', `${isManual(manifest) ? path.basename(cwd) : `${manifest.java.groupId}:${manifest.java.artifactId}`} (${cwd})`);
+    }
   } catch (error) {
     add('Project', 'error', errorMessage(error), 'Run jpm doctor from the project root and correct its package.json.');
   }
@@ -122,7 +129,8 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   if (manifest && isManual(manifest)) {
     try {
       const present = await stat(path.join(cwd, 'pom.xml')).then(info => info.isFile(), error => { if (errorCode(error) === 'ENOENT') return false; throw error; });
-      add('POM', present ? 'ok' : 'error', present ? 'pom.xml is maintained by hand; jpm does not change it.' : 'pom.xml is missing.', present ? undefined : 'Restore pom.xml from version control.');
+      const modules = present ? await readModules(cwd) : [];
+      add('POM', present ? 'ok' : 'error', present ? `pom.xml${modules.length ? ` and ${modules.length} module POM${modules.length === 1 ? '' : 's'} (${modules.map(module => module.path).join(', ')}) are` : ' is'} maintained by hand; jpm does not change ${modules.length ? 'them' : 'it'}.` : 'pom.xml is missing.', present ? undefined : 'Restore pom.xml from version control.');
     } catch (error) {
       add('POM', 'error', errorMessage(error), 'Check access to pom.xml.');
     }
