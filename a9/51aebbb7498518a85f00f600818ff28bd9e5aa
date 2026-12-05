@@ -1,0 +1,58 @@
+src/jdk.ts
+  s_37b9d008a9f9ee::t_28b9f6fe184ada 328
+  s_37b9d008a9f9ee::t_43d0d802529ee9 329
+src/repository.ts
+  s_37b9d008a9f9ee::t_9fa0cb184f01d6 1-69
+src/cli.ts
+  s_37b9d008a9f9ee::t_bc00e60df91fac 15,86
+  s_37b9d008a9f9ee::t_8cadb1bd65434d 237-238
+  s_37b9d008a9f9ee::t_e1604193c797fa 8,10,319-320,331-332,334,361-365
+  s_37b9d008a9f9ee::t_4d1235c76d946d 116,122
+  s_37b9d008a9f9ee::t_9cb4919b157343 20,22,42-60,268,270-272,301
+docs/cli.md
+  s_37b9d008a9f9ee::t_9178d57a8ea420 83,86,90
+  s_37b9d008a9f9ee::t_c45e5f385a19e7 173
+test/cli.test.js
+  s_37b9d008a9f9ee::t_02bea1a4bfc868 414-420,422-437
+  s_37b9d008a9f9ee::t_9f1e0070dab57b 384-413
+  s_37b9d008a9f9ee::t_5b803c81966099 41-43,49-53
+  s_37b9d008a9f9ee::t_442e23e8c19ed9 421
+  s_37b9d008a9f9ee::t_d4912ad69ad0e1 15
+src/doctor.ts
+  s_37b9d008a9f9ee::t_4d1235c76d946d 50-51,53-54,65,101-102,133
+src/maven.ts
+  s_37b9d008a9f9ee::t_35bfedc4eb3bca 246-250
+docs/cli.zh-CN.md
+  s_37b9d008a9f9ee::t_c45e5f385a19e7 58,66
+  s_37b9d008a9f9ee::t_9178d57a8ea420 35,38
+src/project.ts
+  s_37b9d008a9f9ee::t_046ca780f5b58c 38
+src/create.ts
+  s_37b9d008a9f9ee::t_8cadb1bd65434d 18-19,205
+test/maven.test.js
+  s_37b9d008a9f9ee::t_02bea1a4bfc868 173-183
+docs/configuration.zh-CN.md
+  s_37b9d008a9f9ee::t_c45e5f385a19e7 30
+CHANGELOG.md
+  s_37b9d008a9f9ee::t_061151af7f81d4 3-9
+VALIDATION.md
+  s_37b9d008a9f9ee::t_061151af7f81d4 1-12
+docs/configuration.md
+  s_37b9d008a9f9ee::t_c45e5f385a19e7 87,94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "a951aebbb7498518a85f00f600818ff28bd9e5aa",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
