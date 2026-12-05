@@ -5,7 +5,7 @@
 | 现象 | 可以怎么查 |
 | --- | --- |
 | `jpm: command not found` | 运行 `npm install -g java-npm-cli`。macOS 和 Linux 检查 `npm prefix -g` 下的 `bin` 目录是否在 shell 的 PATH 中；Windows 检查 `npm.cmd prefix -g` 显示的目录是否在 PATH 中。PowerShell 禁止运行脚本时，用 `npm.cmd install -g java-npm-cli` 安装，再运行 `jpm.cmd`。 |
-| npm 找不到 `java-npm-cli` | 检查包名拼写：是 `java-npm-cli`，不是 `jpm` 或 `java-npm`。运行 `npm view java-npm-cli version --registry=https://registry.npmjs.org/`，如果能查到，再检查本机配置的 registry 或镜像。[npm 上的包](https://www.npmjs.com/package/java-npm-cli) |
+| npm 找不到 `java-npm-cli` | 检查包名拼写：是 `java-npm-cli`，不是 `jpm` 或 `java-npm`。运行 `npm view java-npm-cli version --registry=https://registry.npmjs.org/`（PowerShell 禁止运行脚本时用 `npm.cmd view …`），如果能查到，再检查本机配置的 registry 或镜像。[npm 上的包](https://www.npmjs.com/package/java-npm-cli) |
 | 提示需要 Node 22 | 用版本管理工具切换到 Node 22 或更高版本，并在运行 jpm 的同一个终端里确认 `node --version`。 |
 | 找不到项目清单 | 在生成的应用根目录运行项目命令，而不是在 jpm 源码仓库或某个源码子目录中。 |
 | 找不到 JDK | 运行 `jpm jdk list`，选择同时提供 java 和 javac 的完整 JDK，或显式运行 `jpm jdk install <major>`。 |
