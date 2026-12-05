@@ -1,0 +1,26 @@
+CHANGELOG.md
+  s_37b9d008a9f9ee::t_69dfc794e859d7 6
+  s_37b9d008a9f9ee::t_ede412574f75a3 7-10
+docs/releases/0.1.0-alpha.3.md
+  s_37b9d008a9f9ee::t_ede412574f75a3 1-11
+package.json
+  s_37b9d008a9f9ee::t_ede412574f75a3 3
+package-lock.json
+  s_37b9d008a9f9ee::t_ee8c933d632597 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "2d9f050109d5212288f04e38037533d7667bb65c",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
