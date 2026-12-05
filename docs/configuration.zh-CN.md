@@ -27,5 +27,6 @@
 | `JPM_INITIALIZR_URL` | Spring Initializr 元数据和项目模板 | `https://start.spring.io` |
 | `JPM_ADOPTIUM_API` | Temurin 版本信息、归档大小和 SHA-256 摘要 | `https://api.adoptium.net` |
 | `JPM_ADOPTIUM_DOWNLOAD` | JDK 压缩包下载 | `https://github.com/adoptium` |
+| `JPM_MAVEN_REPOSITORY` | 不写 `@version` 的 `jpm add` 查询最新版本（仅限 Spring Boot 不管理的库） | `https://repo.maven.apache.org/maven2` |
 
 镜像地址使用 HTTPS。单次创建可以用 `--initializr <url>` 覆盖环境变量。只设置下载镜像时，jpm 仍使用 Adoptium 官方 API 的摘要校验文件；同时替换 API 后，摘要也来自所配置的镜像。

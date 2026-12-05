@@ -47,8 +47,11 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   const supportedPlatform = ['darwin', 'linux', 'win32'].includes(platform);
   add('Platform', supportedPlatform ? 'ok' : 'error', platform, supportedPlatform ? undefined : 'Run jpm on Windows, macOS or Linux.');
 
+  // Outside a project, only the environment is checked; project files are not expected.
+  const inProject = await stat(path.join(cwd, 'package.json')).then(() => true, error => { if (errorCode(error) === 'ENOENT') return false; throw error; });
   let manifest;
-  try {
+  if (!inProject) add('Project', 'warn', `No jpm project in ${path.resolve(cwd)}.`, 'Create one with jpm create my-app, or run jpm doctor in a project directory.');
+  else try {
     manifest = await readProject(cwd);
     add('Project', 'ok', `${manifest.java.groupId}:${manifest.java.artifactId} (${path.resolve(cwd)})`);
   } catch (error) {
@@ -59,6 +62,7 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   try {
     configuration = await readJavaConfig(cwd, { homeDir, fallbackVersion: manifest?.java.version });
     if (configuration.version) add('Java configuration', 'ok', `JDK ${configuration.version}, selected by ${configuration.source}.`);
+    else if (!inProject) add('Java configuration', 'warn', 'No JDK is selected outside a project.', 'Projects select one with jpm jdk use <major>; jpm jdk lists the JDKs already installed.');
     else add('Java configuration', 'error', 'No Java version is configured.', 'Use jpm jdk use <major>, or set java=<major> in .jpmrc.');
   } catch (error) {
     add('Java configuration', 'error', errorMessage(error), 'Correct the reported .jpmrc configuration.');
@@ -94,6 +98,8 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
     }
   }
 
+  if (!inProject) return { ok: checks.every(check => check.status !== 'error'), project: false, checks };
+
   const wrapperProblems = [];
   const wrapperName = platform === 'win32' ? 'mvnw.cmd' : 'mvnw';
   const wrapper = path.join(cwd, wrapperName);
@@ -124,5 +130,5 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
     }
   } else add('POM', 'warn', 'POM comparison requires a valid project manifest.', 'Correct package.json, then rerun jpm doctor.');
 
-  return { ok: checks.every(check => check.status !== 'error'), checks };
+  return { ok: checks.every(check => check.status !== 'error'), project: true, checks };
 }

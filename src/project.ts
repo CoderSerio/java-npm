@@ -35,7 +35,7 @@ const javaFields = new Set(['version', 'springBoot', 'groupId', 'artifactId', 'p
 export function parseDependency(value: string): { coordinate: string; dependency: JavaDependency } {
   const [coordinate, version, ...rest] = value.split('@');
   if (!coordinatePattern.test(coordinate) || rest.length || (version !== undefined && !versionPattern.test(version))) {
-    throw new Error('Use Maven coordinates: group:artifact@version (omit @version for a Boot-managed dependency).');
+    throw new Error('Use Maven coordinates: group:artifact@version (omit @version for the latest release, or the version Spring Boot manages).');
   }
   return { coordinate, dependency: version ? { version } : {} };
 }

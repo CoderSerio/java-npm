@@ -325,7 +325,8 @@ export async function installJdk(version: string | number, options: JdkOptions =
   try {
     staging = await mkdtemp(path.join(cacheRoot, '.install-'));
     const request = options.fetch ?? globalThis.fetch;
-    const assets = await fetchMetadata(request, releaseUrl(major, target, 1, 0, apiBase), AbortSignal.timeout(30_000));
+    const assets = await fetchMetadata(request, releaseUrl(major, target, 1, 0, apiBase), AbortSignal.timeout(30_000), true);
+    if (assets === undefined) throw new Error(`Temurin JDK ${major} is not available for ${target.os}/${target.architecture}. Run jpm jdk list --remote to see the versions you can install.`);
     if (!Array.isArray(assets) || assets.length !== 1) throw new Error(`Adoptium did not return a Temurin JDK ${major} GA release for this platform.`);
     const { archive: { size: expectedSize, checksum, url } } = releasePackage(assets[0], major, target, downloadBase);
     const archivePath = path.join(staging, target.os === 'windows' ? 'jdk.zip' : 'jdk.tar.gz');

@@ -15,6 +15,8 @@ interface CreateOptions {
   group?: string;
   packageName?: string;
   initializrUrl?: string;
+  /** Called once local checks pass, just before contacting Spring Initializr. */
+  onStart?: () => void;
 }
 
 const INITIALIZR = 'https://start.spring.io';
@@ -200,6 +202,7 @@ export async function createProject(name: string, options: CreateOptions = {}) {
     if (errorCode(error) !== 'ENOENT') throw error;
   }
   const initializr = initializrBase(options);
+  options.onStart?.();
   const metadata: unknown = JSON.parse((await download(`${initializr}/`, 2 * 1024 * 1024, 'application/vnd.initializr.v2.3+json')).toString());
   if (!isRecord(metadata) || !isRecord(metadata.bootVersion) || !isRecord(metadata.javaVersion)
     || !Array.isArray(metadata.bootVersion.values) || !Array.isArray(metadata.javaVersion.values)) {

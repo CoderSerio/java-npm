@@ -5,19 +5,21 @@ import { createProject } from './create.js';
 import { resolveJdk, installJdk, listJdks, listRemoteJdks, majorVersion, shellSwitchCommand, shellEnvironment, type Jdk } from './jdk.js';
 import { readJavaConfig, writeJavaConfig } from './config.js';
 import { runMaven, runDev, wrapperPath } from './maven.js';
+import { latestRelease, managedCoordinates } from './repository.js';
 import { inspectDoctor } from './doctor.js';
-import { readProject, saveProject, syncPom, parseDependency, validateManifest, isScope } from './project.js';
+import { readProject, saveProject, syncPom, parseDependency, validateManifest, isScope, type JavaDependency } from './project.js';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { banner, choose, cleanText, color, interactive, PromptCancelled, question, terminalOutput } from './terminal.js';
 
-const help = `jpm — a frontend-friendly Java workflow
+const help = `jpm — an npm-style CLI for Spring Boot
 
   jpm                            Open the interactive welcome page
   jpm create <name> [--java 21] [--boot <version>] [--group com.example] [--initializr <url>] [-y]
   jpm doctor [--json]             Inspect the project and environment without changing files
-  jpm install                    Resolve Java dependencies with Maven Wrapper
+  jpm install                    Resolve Java dependencies with Maven Wrapper (alias: i)
   jpm add <group:artifact[@version]> [--scope test] [--optional]
+                                 Without @version: the Boot-managed version, else the latest release
   jpm remove <group:artifact>     Remove a Java dependency
   jpm list [--json]               Show declared Java dependencies without resolving them
   jpm tree [-- <Maven args>]      Show the resolved Maven dependency tree
@@ -36,6 +38,25 @@ Pass Maven arguments after --, for example jpm build -- -DskipTests.
 .jpmrc selects the JDK; package.json java.version remains the compile target.
 Requires Node.js 22+. Supports Windows, macOS and Linux.
 `;
+
+const commands = ['create', 'doctor', 'install', 'add', 'remove', 'list', 'tree', 'sync', 'dev', 'build', 'test', 'run', 'jdk'];
+// npm habits that have a jpm counterpart under another name.
+const npmCommands: Record<string, string> = { start: 'dev', serve: 'dev', init: 'create', uninstall: 'remove', un: 'remove', rm: 'remove', ls: 'list', pack: 'build' };
+
+function distance(a: string, b: string) {
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+function didYouMean(command: string) {
+  const match = npmCommands[command] ?? commands.find(name => distance(command, name) <= (name.length > 4 ? 2 : 1));
+  return match ? ` Did you mean jpm ${match}?` : '';
+}
 
 async function cliVersion(): Promise<string> {
   return JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -62,7 +83,7 @@ async function welcome() {
   ];
   return choose('What would you like to do?', choices, { header: {
     version: await cliVersion(),
-    subtitle: 'A familiar workflow for Java.',
+    subtitle: 'An npm-style CLI for Spring Boot.',
     details: [
       `Node     ${process.versions.node}`,
       `Project  ${project?.java.artifactId ?? (problem ? 'Needs attention' : 'Not selected')}`,
@@ -92,13 +113,13 @@ function printDoctor(report: Awaited<ReturnType<typeof inspectDoctor>>, version:
     }
     const count = (status: string) => report.checks.filter(check => check.status === status).length;
     console.log(`\n  ${count('ok')} passed · ${count('warn')} warning${count('warn') === 1 ? '' : 's'} · ${count('error')} error${count('error') === 1 ? '' : 's'}`);
-    console.log(`  ${report.ok ? 'Project checks passed.' : 'Resolve the errors above, then run jpm doctor again.'}\n`);
+    console.log(`  ${report.ok ? (report.project ? 'Project checks passed.' : 'Environment checks passed. Run jpm create my-app to start a project.') : 'Resolve the errors above, then run jpm doctor again.'}\n`);
   } else {
     for (const check of report.checks) {
       console.log(`${check.status.toUpperCase()} ${check.name}: ${check.detail}`);
       if (check.action) console.log(`  Next: ${check.action}`);
     }
-    console.log(report.ok ? 'Project checks passed.' : 'Resolve the errors above, then run jpm doctor again.');
+    console.log(report.ok ? (report.project ? 'Project checks passed.' : 'Environment checks passed. Run jpm create my-app to start a project.') : 'Resolve the errors above, then run jpm doctor again.');
   }
 }
 
@@ -212,9 +233,9 @@ async function create(args: string[]) {
     }
   }
   if (!name) throw new Error('Provide a project name: jpm create my-app --java 21');
-  console.log(wizard ? `\n  ${color('›', 'blue')} Creating ${cleanText(name)} from Spring Initializr…` : `Creating ${name} from Spring Initializr…`);
   java ??= defaultJava;
-  const result = await createProject(name, { java, boot: values.boot, group: values.group, packageName: values['package-name'], initializrUrl: values.initializr });
+  const result = await createProject(name, { java, boot: values.boot, group: values.group, packageName: values['package-name'], initializrUrl: values.initializr,
+    onStart: () => console.log(wizard ? `\n  ${color('›', 'blue')} Creating ${cleanText(name)} from Spring Initializr…` : `Creating ${name} from Spring Initializr…`) });
   if (wizard) {
     console.log(`\n  ${color('✓', 'blue')} Created ${cleanText(result.directory)}\n\n  ${color('Next steps', 'text')}\n\n    cd ${name}\n    jpm jdk use ${java}\n    jpm install\n    jpm dev\n\n  After the application starts, open http://localhost:8080.\n  jdk use downloads Temurin only if a matching local JDK is missing.\n`);
   } else console.log(`\nCreated ${result.directory}\n\n  cd ${name}\n  jpm jdk use ${java}\n  jpm install\n  jpm dev\n\nThen open http://localhost:8080. jdk use downloads Temurin only if a matching local JDK is missing.`);
@@ -244,8 +265,11 @@ export async function main(args = process.argv.slice(2)) {
   }
   if (command === 'run') {
     [command, ...rest] = rest;
-    if (!['dev', 'build', 'test'].includes(command)) throw new Error('Usage: jpm run <dev|build|test>.');
+    if (!['dev', 'build', 'test'].includes(command)) throw new Error(`Usage: jpm run <dev|build|test>.${didYouMean(command ?? '')}`);
   }
+  if (command === 'i') command = 'install';
+  // As with npm install <package>, a coordinate after install adds it.
+  if (command === 'install' && rest.length && rest[0] !== '--') command = 'add';
   const cwd = process.cwd();
   if (command === 'jdk') {
     const [action, ...jdkArgs] = rest;
@@ -274,7 +298,7 @@ export async function main(args = process.argv.slice(2)) {
     } else throw new Error('Usage: jpm jdk [list [major] [--remote|-r] | install|i [major] | use <major> [--global] | env [major]]');
     return 0;
   }
-  if (!['install', 'add', 'remove', 'list', 'tree', 'sync', 'dev', 'build', 'test'].includes(command)) throw new Error(`Unknown command: ${command}. Run jpm --help.`);
+  if (!['install', 'add', 'remove', 'list', 'tree', 'sync', 'dev', 'build', 'test'].includes(command)) throw new Error(`Unknown command: ${command}.${didYouMean(command)} Run jpm --help for all commands.`);
   const manifest = await readProject(cwd);
   if (command === 'list') {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { json: { type: 'boolean' } } });
@@ -292,7 +316,8 @@ export async function main(args = process.argv.slice(2)) {
     }
     return 0;
   }
-  let added;
+  let added: string | undefined;
+  let unversioned: JavaDependency | undefined;
   if (command === 'add') {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { scope: { type: 'string' }, optional: { type: 'boolean' } } });
     if (positionals.length !== 1) throw new Error('Usage: jpm add <group:artifact[@version]> [--scope test] [--optional]');
@@ -303,8 +328,10 @@ export async function main(args = process.argv.slice(2)) {
       dependency.scope = values.scope;
     }
     if (values.optional) dependency.optional = true;
-    manifest.java.dependencies[coordinate] = { ...(typeof existing === 'string' ? { version: existing } : existing), ...dependency };
+    const entry: JavaDependency = { ...(typeof existing === 'string' ? { version: existing } : existing), ...dependency };
+    manifest.java.dependencies[coordinate] = entry;
     validateManifest(manifest);
+    if (!entry.version) unversioned = entry;
     added = coordinate;
     command = 'install';
     rest = [];
@@ -331,6 +358,11 @@ export async function main(args = process.argv.slice(2)) {
   const jdk = await resolveJdk(version);
   if (added) {
     await wrapperPath(cwd);
+    // Like npm, a bare name means the latest release, unless Spring Boot already manages the version.
+    if (unversioned && !(await managedCoordinates(cwd, jdk.env)).has(added)) {
+      unversioned.version = await latestRelease(added);
+      console.log(`${added} is not managed by Spring Boot; using its latest release, ${unversioned.version}.`);
+    }
     await saveProject(cwd, manifest);
     console.log(`Added ${added}. Resolving Java dependencies…`);
   } else await syncPom(cwd, manifest);

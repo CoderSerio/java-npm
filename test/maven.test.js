@@ -170,3 +170,14 @@ if (process.argv[2] === 'spring-boot:run') {
   assert.equal(await running, 143);
   assert.deepEqual(await events(cwd), [{ source: 'broken' }, { source: 'fixed' }]);
 });
+
+test('dev fails when the app stops on its own even though Maven reports success', async (t) => {
+  const cwd = await fixture(t, `process.exitCode = 0;\n`);
+  await mkdir(path.join(cwd, 'src/main/java'), { recursive: true });
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args.join(' '));
+  t.after(() => { console.error = original; });
+  assert.equal(await runDev(cwd, { stdio: 'ignore' }), 1);
+  assert.match(errors.join('\n'), /stopped on its own.*server\.port/s);
+});

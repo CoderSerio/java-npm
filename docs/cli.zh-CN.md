@@ -32,9 +32,10 @@
 ```sh
 jpm add org.springframework.boot:spring-boot-starter-validation
 jpm add org.assertj:assertj-core --scope test
+jpm add com.google.guava:guava
 ```
 
-坐标写作 `group:artifact[@version]`。由 Spring Boot 管理版本时可以省略 `@version`。`--scope` 支持 `compile`、`runtime`、`provided`、`test`；用 `--optional` 声明可选依赖。jpm 写入清单并同步 POM，然后调用 Maven 解析依赖。
+坐标写作 `group:artifact[@version]`。省略 `@version` 时，Spring Boot 管理的依赖沿用它管理的版本；其他库会保存 Maven Central 上最新的稳定版，和 npm 保存当前版本的做法一样。设置 `JPM_MAVEN_REPOSITORY` 可改用可信镜像查询版本。坐标不存在等预检错误不会改动文件。`--scope` 支持 `compile`、`runtime`、`provided`、`test`；用 `--optional` 声明可选依赖。jpm 写入清单并同步 POM，然后调用 Maven 解析依赖。
 
 ### `jpm build`
 
@@ -54,7 +55,7 @@ jpm create hello-jpm --java 21 -y
 
 ### `jpm doctor`
 
-在项目目录下运行 `jpm doctor`，检查 JDK、Maven Wrapper 和 POM。要在脚本里读取诊断结果，使用 `jpm doctor --json`。报告中出现错误时退出码为 1。
+在项目目录下运行 `jpm doctor`，检查 JDK、Maven Wrapper 和 POM。要在脚本里读取诊断结果，使用 `jpm doctor --json`。报告中出现错误时退出码为 1。在项目目录之外只检查运行环境，缺少项目会显示为警告。
 
 ### `jpm help`
 
@@ -62,7 +63,7 @@ jpm create hello-jpm --java 21 -y
 
 ### `jpm install`
 
-手动修改 `package.json` 后运行 `jpm install`。它同步 POM，再通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件。
+`jpm i` 是它的简写。和 `npm install <包名>` 一样，`jpm install <group:artifact>` 会添加这个依赖。手动修改 `package.json` 后运行 `jpm install`。它同步 POM，再通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件。
 
 ### `jpm jdk`
 

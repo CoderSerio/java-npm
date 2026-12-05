@@ -243,6 +243,11 @@ export async function runDev(cwd: string, options: MavenOptions = {}) {
   try {
     const code = await app.done;
     if (fatalError) throw fatalError;
+    // A web app runs until it is stopped. Maven reports success when the app fails to start, for example on a busy port.
+    if (code === 0 && !stopped) {
+      console.error('jpm: The Spring application stopped on its own. See the error above. If port 8080 is busy, run jpm dev -- -Dspring-boot.run.arguments=--server.port=8081.');
+      return 1;
+    }
     return code;
   } finally {
     stop();

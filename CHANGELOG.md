@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `jpm add group:artifact` without a version saves the latest stable release when Spring Boot does not manage the library, and rejects unknown coordinates before changing files. `JPM_MAVEN_REPOSITORY` points the lookup at a mirror.
+- `jpm i` is an alias for `jpm install`, `jpm install <group:artifact>` adds a dependency, and unknown commands suggest the nearest jpm command.
+- `jpm dev` exits with an error when the app stops on its own, for example on a busy port, instead of reporting success.
+- `jpm jdk use` explains when Temurin does not publish the requested version. `jpm doctor` outside a project checks only the environment.
+
 ## 0.1.0-alpha.2
 
 - Run jpm on native Windows with PowerShell, Maven Wrapper and verified Temurin ZIP downloads. [Release notes](docs/releases/0.1.0-alpha.2.md)

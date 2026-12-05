@@ -84,13 +84,14 @@ The selection records only a major version, not a specific installation path or 
 
 ## Environment variables and mirrors
 
-Project creation and JDK downloads reach two external services. Both can be redirected without changing a project, so jpm keeps working behind mirrors or in restricted networks:
+Project creation, JDK downloads and version lookups reach external services. Both can be redirected without changing a project, so jpm keeps working behind mirrors or in restricted networks:
 
 | Variable | Default | Used by |
 | --- | --- | --- |
 | `JPM_INITIALIZR_URL` | `https://start.spring.io` | `jpm create` — Initializr metadata and project archive |
 | `JPM_ADOPTIUM_API` | `https://api.adoptium.net` | `jpm jdk list --remote` and `jdk install` — release metadata |
 | `JPM_ADOPTIUM_DOWNLOAD` | `https://github.com/adoptium` | `jdk install` — JDK archive downloads |
+| `JPM_MAVEN_REPOSITORY` | `https://repo.maven.apache.org/maven2` | `jpm add` without `@version` — latest release lookup for libraries Spring Boot does not manage |
 
 `jpm create --initializr <url>` overrides the Initializr endpoint for one invocation. The Adoptium values must use https; a download mirror may host the metadata API, the archives, or both. These are machine-level settings, so they belong in the shell environment or user configuration, not in a committed `.jpmrc`.
 
