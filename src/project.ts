@@ -92,7 +92,8 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 export function renderPom(manifest: ProjectManifest) {
   if (isManual(validateManifest(manifest))) throw new Error('pom.xml is maintained by hand in this project.');
   const java = manifest.java;
-  const dependencies = Object.entries(java.dependencies).sort(([a], [b]) => a.localeCompare(b)).map(([coordinate, raw]) => {
+  // Declaration order is Maven's classpath order, so the POM keeps package.json's order.
+  const dependencies = Object.entries(java.dependencies).map(([coordinate, raw]) => {
     const [groupId, artifactId] = coordinate.split(':');
     const dep = typeof raw === 'string' ? { version: raw } : raw;
     const fields = { groupId, artifactId, ...dep };

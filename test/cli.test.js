@@ -528,3 +528,27 @@ test('init refuses projects it cannot run before writing anything', async t => {
   await rm(path.join(cwd, 'mvnw'));
   await fails(/Maven Wrapper.*mvn wrapper:wrapper/);
 });
+
+test('init keeps dependency order and refuses conflicting Java targets and profile modules', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  await rm(path.join(cwd, 'package.json'));
+  // Generated POMs keep the declaration order, so an unsorted Initializr POM is still taken over.
+  await writeFile(path.join(cwd, 'pom.xml'), initializrPom());
+  await run(['init']);
+  const generated = await readFile(path.join(cwd, 'pom.xml'), 'utf8');
+  assert.ok(generated.indexOf('spring-boot-starter-webmvc<') < generated.indexOf('spring-boot-devtools<'));
+  await rm(path.join(cwd, 'package.json'));
+  // An omitted relativePath resolves the parent differently from an empty one.
+  await writeFile(path.join(cwd, 'pom.xml'), initializrPom().replace('\t\t<relativePath/> <!-- lookup parent from repository -->\n', ''));
+  assert.match((await run(['init'])).stdout, /cannot describe its <parent>/);
+  await rm(path.join(cwd, 'package.json'));
+
+  const refuses = async (pom, args, pattern) => {
+    await writeFile(path.join(cwd, 'pom.xml'), pom);
+    await assert.rejects(run(['init', ...args]), error => error.code === 1 && pattern.test(error.stderr));
+    await assert.rejects(readFile(path.join(cwd, 'package.json')), error => error.code === 'ENOENT');
+  };
+  await refuses(initializrPom('\n\t\t<maven.compiler.release>17</maven.compiler.release>'), [], /different Java targets \(maven\.compiler\.release 17, java\.version 21\)/);
+  await refuses(initializrPom(), ['--java', '25'], /targets Java 21, so --java 25/);
+  await refuses(initializrPom().replace('<properties>', '<profiles><profile><id>all</id><modules><module>api</module></modules></profile></profiles>\n\t<properties>'), [], /Multi-module/);
+});

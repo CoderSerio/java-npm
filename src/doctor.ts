@@ -120,8 +120,12 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
     wrapperProblems.length ? (platform === 'win32' ? 'Restore mvnw.cmd and .mvn/wrapper/maven-wrapper.properties.' : 'Restore the project Maven Wrapper files; if mvnw exists, make it executable with chmod +x mvnw.') : undefined);
 
   if (manifest && isManual(manifest)) {
-    const present = await stat(path.join(cwd, 'pom.xml')).then(info => info.isFile(), error => { if (errorCode(error) === 'ENOENT') return false; throw error; });
-    add('POM', present ? 'ok' : 'error', present ? 'pom.xml is maintained by hand; jpm does not change it.' : 'pom.xml is missing.', present ? undefined : 'Restore pom.xml from version control.');
+    try {
+      const present = await stat(path.join(cwd, 'pom.xml')).then(info => info.isFile(), error => { if (errorCode(error) === 'ENOENT') return false; throw error; });
+      add('POM', present ? 'ok' : 'error', present ? 'pom.xml is maintained by hand; jpm does not change it.' : 'pom.xml is missing.', present ? undefined : 'Restore pom.xml from version control.');
+    } catch (error) {
+      add('POM', 'error', errorMessage(error), 'Check access to pom.xml.');
+    }
   } else if (manifest) {
     try {
       const pom = await inspectPom(cwd, manifest);

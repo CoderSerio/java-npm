@@ -5,11 +5,14 @@ The [first npm alpha](releases/0.1.0-alpha.1.md) is available for feedback on th
 ## Available in the alpha
 
 - New single-module Spring MVC projects through Initializr.
-- Existing single-module Spring Boot Maven projects through `jpm init`, either taken over by `package.json` or with a hand-maintained POM.
 - JSON-managed Maven dependencies and POM synchronization.
 - Development compilation/restart, tests, JAR builds, dependency inspection, and diagnostics.
 - JDK discovery, major-version selection, shell exports, and explicit verified Temurin installation.
 - Node 22+, Windows/macOS/Linux, and a separately installed CLI.
+
+## Unreleased
+
+- Existing single-module Spring Boot Maven projects through `jpm init`, either taken over by `package.json` or with a hand-maintained POM. See the [command reference](cli.md#jpm-init).
 
 ## Native Windows
 

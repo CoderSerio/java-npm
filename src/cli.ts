@@ -270,7 +270,10 @@ export async function main(args = process.argv.slice(2)) {
     } else {
       console.log(`Added a java configuration to package.json. pom.xml stays yours to edit, because ${result.reason}.\njpm dev, test, build, install, tree and jdk work as usual; edit dependencies in pom.xml rather than with jpm add.`);
     }
-    console.log(`\nNext:\n  jpm jdk use ${version}\n  jpm dev`);
+    // jpm dev watches the standard source layout.
+    const sources = await lstat(path.join(process.cwd(), 'src', 'main')).then(() => true, () => false);
+    if (!sources) console.log('jpm dev watches src/main, which this project does not have; test and build still work.');
+    console.log(`\nNext:\n  jpm jdk use ${version}\n  ${sources ? 'jpm dev' : 'jpm test'}`);
     return 0;
   }
   if (command === 'doctor') {
@@ -325,7 +328,8 @@ export async function main(args = process.argv.slice(2)) {
     requireCompatibleJdk(version, project.java.version);
     const jdk = await resolveJdk(version);
     if (command === 'dev') {
-      if (!/<artifactId>\s*spring-boot-devtools\s*<\/artifactId>/.test(await readFile(path.join(cwd, 'pom.xml'), 'utf8'))) {
+      const pom = (await readFile(path.join(cwd, 'pom.xml'), 'utf8')).replace(/<!--[\s\S]*?-->/g, '');
+      if (!/<artifactId>\s*spring-boot-devtools\s*<\/artifactId>/.test(pom)) {
         console.error('jpm: pom.xml does not declare spring-boot-devtools, so the app will not restart after edits. Add org.springframework.boot:spring-boot-devtools (optional) to pom.xml.');
       }
       return runDev(cwd, { env: jdk.env, args: rest.slice(1) });

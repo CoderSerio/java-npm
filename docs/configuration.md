@@ -49,7 +49,7 @@ A dependency value can be an exact version string or an object with `version`, `
 
 ## Generated POM
 
-`package.json` is the source of truth. jpm writes a standard `pom.xml` with a content digest and refuses to overwrite an unmanaged or manually modified POM. To regenerate intentionally, back up and review the existing POM, remove it, and run `jpm sync`. A project adopted with `jpm init` whose POM `package.json` cannot describe keeps `"pom": "manual"`, and jpm never writes its `pom.xml`.
+`package.json` is the source of truth. jpm writes a standard `pom.xml` with a content digest and refuses to overwrite an unmanaged or manually modified POM. To regenerate intentionally, back up and review the existing POM, remove it, and run `jpm sync`. Dependencies appear in the POM in `package.json` order, which is the order Maven puts them on the classpath. A project adopted with `jpm init` whose POM `package.json` cannot describe keeps `"pom": "manual"`, and jpm never writes its `pom.xml`.
 
 The supported model is a single module with the Spring Boot parent and Maven plugin. Custom BOMs, extra plugins/repositories, profiles, and multi-module configuration are not represented. Maven still uses its normal settings for repository access; the JSON format is not a complete Maven model.
 

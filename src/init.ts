@@ -1,5 +1,6 @@
 import { errorCode, errorMessage, isJavaMajor, isRecord } from './validation.js';
-import { lstat, readFile, writeFile } from 'node:fs/promises';
+import { access, lstat, readFile, rm, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
@@ -19,19 +20,20 @@ const parser = new XMLParser({ parseTagValue: false, ignoreAttributes: true });
 const records = (value: unknown) => [value].flat().filter(isRecord);
 const field = (value: unknown, key: string) => isRecord(value) ? value[key] : undefined;
 
-// Compare Maven models without formatting, list order or empty placeholders such as Initializr's <url/>.
-function normalize(value: unknown): unknown {
+// Compare Maven models without formatting or empty placeholders such as Initializr's <url/>.
+// List order is kept because dependency order is classpath order. An empty <relativePath/>
+// differs from an omitted one, so it is kept too.
+function normalize(value: unknown, key = ''): unknown {
   if (Array.isArray(value)) {
-    const items = value.map(normalize).filter(item => item !== undefined);
-    if (items.length < 2) return items[0];
-    return items.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    const items = value.map(item => normalize(item, key)).filter(item => item !== undefined);
+    return items.length < 2 ? items[0] : items;
   }
   if (isRecord(value)) {
-    const entries = Object.entries(value).map(([key, item]) => [key, normalize(item)] as const).filter(([, item]) => item !== undefined);
+    const entries = Object.entries(value).map(([name, item]) => [name, normalize(item, name)] as const).filter(([, item]) => item !== undefined);
     return entries.length ? Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))) : undefined;
   }
   const text = String(value ?? '').trim();
-  return text === '' ? undefined : text;
+  return text === '' && key !== 'relativePath' ? undefined : text;
 }
 
 /** The manifest that regenerates the same Maven model, or why there is none. */
@@ -74,6 +76,7 @@ function adopt(project: Record<string, unknown>, version: string, existing?: Rec
 export async function initProject(cwd: string, options: { java?: string } = {}): Promise<InitResult> {
   const packageFile = path.join(cwd, 'package.json');
   let existing: Record<string, unknown> | undefined;
+  let originalText: string | undefined;
   let indent: string | number = 2;
   try {
     if ((await lstat(packageFile)).isSymbolicLink()) throw new Error('Refusing to change a symlinked package.json.');
@@ -84,6 +87,7 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
     if (!isRecord(parsed)) throw new Error('package.json must contain a JSON object.');
     if (parsed.java !== undefined) throw new Error('This is already a jpm project: package.json has a java configuration.');
     existing = parsed;
+    originalText = text;
     indent = /^\{\r?\n([ \t]+)"/.exec(text)?.[1] ?? 2;
   } catch (error) {
     if (errorCode(error) !== 'ENOENT') throw error;
@@ -99,7 +103,7 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
   if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error('pom.xml is not valid XML.');
   const project = field(parser.parse(xml), 'project');
   if (!isRecord(project)) throw new Error('pom.xml has no <project> element.');
-  if (project.modules !== undefined) throw new Error('Multi-module Maven projects are not supported yet. Run jpm init in a single-module Spring Boot project.');
+  if (project.modules !== undefined || records(field(project.profiles, 'profile')).some(profile => profile.modules !== undefined)) throw new Error('Multi-module Maven projects are not supported yet. Run jpm init in a single-module Spring Boot project.');
   const plugins = records(field(field(project.build, 'plugins'), 'plugin'));
   if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent' && !plugins.some(plugin => plugin.artifactId === 'spring-boot-maven-plugin')) {
     throw new Error('jpm init supports Spring Boot projects built with Maven, but pom.xml has neither the Spring Boot parent nor spring-boot-maven-plugin.');
@@ -109,15 +113,24 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
     throw new Error(`jpm runs Maven through the Maven Wrapper, but ./${process.platform === 'win32' ? 'mvnw.cmd' : 'mvnw'} is missing or not executable. Add it with mvn wrapper:wrapper, then run jpm init again.`);
   }
 
-  const declared = ['java.version', 'maven.compiler.release', 'maven.compiler.target'].map(key => field(project.properties, key)).find(value => typeof value === 'string');
-  const version = options.java ?? declared;
+  // package.json must name the target Maven compiles for, so conflicting or overridden targets are refused.
+  const targets = ['maven.compiler.release', 'java.version', 'maven.compiler.target']
+    .map(key => [key, field(project.properties, key)] as const)
+    .filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string' && !entry[1].includes('${'));
+  const declared = new Set(targets.map(([, value]) => value));
+  if (declared.size > 1) throw new Error(`pom.xml sets different Java targets (${targets.map(([key, value]) => `${key} ${value}`).join(', ')}). Make them agree, then run jpm init again.`);
+  const [pomVersion] = declared;
+  if (options.java !== undefined && pomVersion !== undefined && options.java !== pomVersion) throw new Error(`pom.xml targets Java ${pomVersion}, so --java ${options.java} would not change what Maven compiles for. Change the target in pom.xml, or omit --java.`);
+  const version = options.java ?? pomVersion;
   if (!isJavaMajor(version)) {
     if (options.java !== undefined) throw new Error('Use a Java major version from 17 to 99, for example jpm init --java 21.');
-    if (typeof declared === 'string' && /^[\d.]+$/.test(declared)) throw new Error(`pom.xml targets Java ${declared}; jpm supports Java 17 or newer.`);
+    if (pomVersion !== undefined && /^[\d.]+$/.test(pomVersion)) throw new Error(`pom.xml targets Java ${pomVersion}; jpm supports Java 17 or newer.`);
     throw new Error('Could not read the Java version from pom.xml. Pass it explicitly, for example jpm init --java 21.');
   }
 
-  const adopted = adopt(project, String(version), existing);
+  // jpm can only take over a POM it is able to replace.
+  const writable = !(await lstat(pomFile)).isSymbolicLink() && await access(pomFile, constants.W_OK).then(() => true, () => false);
+  const adopted = writable ? adopt(project, String(version), existing) : 'pom.xml is a symlink or not writable';
   if (typeof adopted !== 'string') {
     // The generated POM has the same Maven model; only comments would be lost, so keep a copy when there are some.
     let backup;
@@ -130,7 +143,14 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
       }
     }
     await atomicWrite(packageFile, `${JSON.stringify(adopted, null, indent)}\n`);
-    await atomicWrite(pomFile, renderPom(adopted));
+    try { await atomicWrite(pomFile, renderPom(adopted)); }
+    catch (error) {
+      // Put package.json back so jpm init can be retried.
+      if (originalText === undefined) await rm(packageFile, { force: true });
+      else await atomicWrite(packageFile, originalText);
+      if (backup) await rm(path.join(cwd, backup), { force: true });
+      throw error;
+    }
     return { mode: 'managed', manifest: adopted, backup };
   }
   const manifest = { ...(existing ?? { name: path.basename(path.resolve(cwd)), private: true, scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' } }), java: { version: String(version), pom: 'manual' as const } };

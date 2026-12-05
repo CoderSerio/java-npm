@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `jpm init` adopts an existing single-module Spring Boot Maven project. jpm takes over the POM when `package.json` can describe it, and otherwise leaves `pom.xml` to you while dev, test, build and JDK commands still work.
+- Generated POMs list dependencies in `package.json` order instead of alphabetically, because Maven uses declaration order for the classpath. The next jpm command regenerates existing POMs.
 
 ## 0.1.0-alpha.3
 
