@@ -552,3 +552,20 @@ test('init keeps dependency order and refuses conflicting Java targets and profi
   await refuses(initializrPom(), ['--java', '25'], /targets Java 21, so --java 25/);
   await refuses(initializrPom().replace('<properties>', '<profiles><profile><id>all</id><modules><module>api</module></modules></profile></profiles>\n\t<properties>'), [], /Multi-module/);
 });
+
+test('manual dev warns unless the POM itself declares devtools', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ java: { version: '21', pom: 'manual' } }));
+  await mkdir(path.join(cwd, 'src', 'main'), { recursive: true });
+  await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}\n`, { mode: 0o755 });
+  const warning = /does not declare spring-boot-devtools/;
+  const devtools = '<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-devtools</artifactId></dependency>';
+  const managedOnly = initializrPom().replace(`\t\t${devtools.replace('</artifactId>', '</artifactId><scope>runtime</scope><optional>true</optional>')}\n`, '')
+    .replace('<dependencies>', `<dependencyManagement><dependencies>${devtools}</dependencies></dependencyManagement>\n\t<dependencies>`);
+  for (const [pom, warns] of [[initializrPom(), false], [managedOnly, true], [initializrPom().replace('<dependencies>', '<!-- ' + devtools + ' -->\n\t<dependencies>').replace(/\t\t<dependency><groupId>org\.springframework\.boot<\/groupId><artifactId>spring-boot-devtools<\/artifactId>.*\n/, ''), true]]) {
+    await writeFile(path.join(cwd, 'pom.xml'), pom);
+    // The stand-in Maven exits at once, which dev reports as the app stopping.
+    const stderr = await run(['dev']).then(result => result.stderr, error => error.stderr);
+    assert.equal(warning.test(stderr), warns);
+  }
+});

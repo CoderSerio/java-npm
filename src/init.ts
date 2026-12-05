@@ -36,6 +36,13 @@ function normalize(value: unknown, key = ''): unknown {
   return text === '' && key !== 'relativePath' ? undefined : text;
 }
 
+/** Whether the POM's own dependencies (not dependencyManagement, plugins or profiles) include the coordinate. */
+export function declaresDependency(xml: string, groupId: string, artifactId: string) {
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) return false;
+  const dependencies = field(field(field(parser.parse(xml), 'project'), 'dependencies'), 'dependency');
+  return records(dependencies).some(dependency => dependency.groupId === groupId && dependency.artifactId === artifactId);
+}
+
 /** The manifest that regenerates the same Maven model, or why there is none. */
 function adopt(project: Record<string, unknown>, version: string, existing?: Record<string, unknown>): ProjectManifest | string {
   if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent') return 'it does not use spring-boot-starter-parent as its parent';

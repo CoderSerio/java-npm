@@ -8,7 +8,7 @@ import { runMaven, runDev, wrapperPath } from './maven.js';
 import { latestRelease, managedCoordinates } from './repository.js';
 import { inspectDoctor } from './doctor.js';
 import { readProject, saveProject, syncPom, parseDependency, validateManifest, isScope, isManual, type JavaDependency } from './project.js';
-import { initProject } from './init.js';
+import { declaresDependency, initProject } from './init.js';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { banner, choose, cleanText, color, interactive, PromptCancelled, question, terminalOutput } from './terminal.js';
@@ -328,8 +328,7 @@ export async function main(args = process.argv.slice(2)) {
     requireCompatibleJdk(version, project.java.version);
     const jdk = await resolveJdk(version);
     if (command === 'dev') {
-      const pom = (await readFile(path.join(cwd, 'pom.xml'), 'utf8')).replace(/<!--[\s\S]*?-->/g, '');
-      if (!/<artifactId>\s*spring-boot-devtools\s*<\/artifactId>/.test(pom)) {
+      if (!declaresDependency(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), 'org.springframework.boot', 'spring-boot-devtools')) {
         console.error('jpm: pom.xml does not declare spring-boot-devtools, so the app will not restart after edits. Add org.springframework.boot:spring-boot-devtools (optional) to pom.xml.');
       }
       return runDev(cwd, { env: jdk.env, args: rest.slice(1) });
