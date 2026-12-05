@@ -1,5 +1,5 @@
 import { errorCode, errorMessage, isJavaMajor, isRecord } from './validation.js';
-import { access, lstat, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, lstat, open, readFile, rm } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -156,11 +156,18 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
     // The generated POM has the same Maven model; only comments would be lost, so keep a copy when there are some.
     let backup: string | undefined;
     if (xml.replaceAll('<!-- lookup parent from repository -->', '').includes('<!--')) {
-      try { await writeFile(path.join(cwd, 'pom.xml.bak'), xml, { flag: 'wx' }); }
-      catch (error) {
+      const backupFile = path.join(cwd, 'pom.xml.bak');
+      const handle = await open(backupFile, 'wx').catch(error => {
         if (errorCode(error) === 'EEXIST') throw new Error('pom.xml.bak already exists. Move it aside, then run jpm init again.');
-        // The file did not exist before this attempt, so a partial copy is ours to remove.
-        await rm(path.join(cwd, 'pom.xml.bak'), { force: true }).catch(() => {});
+        throw error;
+      });
+      // The exclusive open succeeded, so a partial copy is this attempt's to remove.
+      try {
+        await handle.writeFile(xml);
+        await handle.close();
+      } catch (error) {
+        await handle.close().catch(() => {});
+        if (await rm(backupFile, { force: true }).then(() => false, () => true)) throw new Error(`${errorMessage(error)} Delete pom.xml.bak before running jpm init again.`);
         throw error;
       }
       backup = 'pom.xml.bak';

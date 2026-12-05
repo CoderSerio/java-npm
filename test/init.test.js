@@ -82,24 +82,52 @@ test('init says what to undo when package.json cannot be restored', async t => {
   assert.equal(await exists(path.join(cwd, 'pom.xml.bak')), false);
 });
 
-test('init removes a partial backup it created, but never one that already existed', async t => {
-  const { initProject } = await import('../dist/init.js');
-  const cwd = await project(t);
-  const writeFile = fs.writeFile;
-  mock.method(fs, 'writeFile', async (file, data, options) => {
-    if (path.basename(String(file)) !== 'pom.xml.bak') return writeFile(file, data, options);
-    await writeFile(file, String(data).slice(0, 10), options);
-    throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+// Make the backup's exclusive open fail, or its write fail after the file exists.
+function failBackup(t, { open: openError, rm: rmError } = {}) {
+  const { open, rm } = fs;
+  mock.method(fs, 'open', async (file, ...rest) => {
+    if (path.basename(String(file)) !== 'pom.xml.bak') return open(file, ...rest);
+    if (openError) throw Object.assign(new Error('too many open files'), { code: openError });
+    const handle = await open(file, ...rest);
+    handle.writeFile = async data => {
+      await handle.write(String(data).slice(0, 10));
+      throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+    };
+    return handle;
+  });
+  if (rmError) mock.method(fs, 'rm', async (file, options) => {
+    if (path.basename(String(file)) === 'pom.xml.bak') throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    return rm(file, options);
   });
   syncBuiltinESMExports();
   t.after(() => { mock.restoreAll(); syncBuiltinESMExports(); });
-  await assert.rejects(initProject(cwd), /disk full/);
+}
+
+test('init removes a partial backup it created, so it can be retried', async t => {
+  const { initProject } = await import('../dist/init.js');
+  const cwd = await project(t);
+  failBackup(t);
+  await assert.rejects(initProject(cwd), /^Error: disk full$/);
   assert.equal(await exists(path.join(cwd, 'pom.xml.bak')), false);
   assert.equal(await exists(path.join(cwd, 'package.json')), false);
-
   mock.restoreAll();
   syncBuiltinESMExports();
+  assert.equal((await initProject(cwd)).mode, 'managed');
+});
+
+test('init says to delete a partial backup it could not remove', async t => {
+  const { initProject } = await import('../dist/init.js');
+  const cwd = await project(t);
+  failBackup(t, { rm: true });
+  await assert.rejects(initProject(cwd), /disk full Delete pom\.xml\.bak before running jpm init again\./);
+});
+
+test('init never removes a backup it did not create', async t => {
+  const { initProject } = await import('../dist/init.js');
+  const cwd = await project(t);
   await fs.writeFile(path.join(cwd, 'pom.xml.bak'), 'mine');
   await assert.rejects(initProject(cwd), /pom\.xml\.bak already exists/);
+  failBackup(t, { open: 'EMFILE' });
+  await assert.rejects(initProject(cwd), /too many open files/);
   assert.equal(await fs.readFile(path.join(cwd, 'pom.xml.bak'), 'utf8'), 'mine');
 });
