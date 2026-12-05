@@ -45,6 +45,23 @@ for (const install of document.querySelectorAll('.install')) {
   });
 }
 
+// Native details handles activation, including when JavaScript is disabled.
+const picker = document.querySelector('.language-picker');
+if (picker) {
+  document.addEventListener('click', event => {
+    if (!picker.contains(event.target)) picker.open = false;
+  });
+  picker.addEventListener('focusout', event => {
+    if (event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && picker.open) {
+      picker.open = false;
+      picker.querySelector('summary').focus();
+    }
+  });
+}
+
 // The header gains a surface once the page scrolls.
 const header = document.querySelector('.site-header');
 if (header) {
