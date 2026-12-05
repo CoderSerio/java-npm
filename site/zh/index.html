@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#07080b">
-  <meta name="description" content="给熟悉 npm 的 Java 开发者。在本机创建 Spring Boot 应用，用 package.json 管理 Maven 依赖，构建可运行的 JAR。">
-  <title>jpm — 在终端里开发 Spring Boot</title>
+  <meta name="description" content="用 npm 的方式开发 Spring Boot。用 package.json 管理 Maven 依赖，用 jpm dev 查看 Java 代码改动，用 jpm build 打包可执行 JAR。">
+  <title>jpm — 用 npm 的方式开发 Spring Boot</title>
   <link rel="canonical" href="https://coderserio.github.io/java-npm/zh/">
   <link rel="alternate" hreflang="en" href="https://coderserio.github.io/java-npm/">
   <link rel="alternate" hreflang="zh-CN" href="https://coderserio.github.io/java-npm/zh/">
@@ -14,11 +14,11 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="jpm">
   <meta property="og:locale" content="zh_CN">
-  <meta property="og:title" content="jpm — 在终端里开发 Spring Boot">
-  <meta property="og:description" content="给熟悉 npm 的 Java 开发者。在本机创建 Spring Boot 应用，用 package.json 管理 Maven 依赖，构建可运行的 JAR。">
+  <meta property="og:title" content="jpm — 用 npm 的方式开发 Spring Boot">
+  <meta property="og:description" content="用 npm 的方式开发 Spring Boot。用 package.json 管理 Maven 依赖，用 jpm dev 查看 Java 代码改动，用 jpm build 打包可执行 JAR。">
   <meta property="og:url" content="https://coderserio.github.io/java-npm/zh/">
   <meta property="og:image" content="https://coderserio.github.io/java-npm/social.png">
-  <meta property="og:image:alt" content="jpm — 在终端里开发 Spring Boot">
+  <meta property="og:image:alt" content="jpm — 用 npm 的方式开发 Spring Boot">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../icon.png" type="image/png">
   <link rel="preload" href="../fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -34,7 +34,7 @@
       <a class="brand" href="./" aria-label="jpm 首页"><img src="../wordmark-dark.png" width="320" height="247" alt=""></a>
       <div class="navlinks">
         <a href="./guide/">快速上手</a>
-        <a class="hide-sm" href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/cli.md">文档</a>
+        <a class="hide-sm" href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/cli.zh-CN.md">文档</a>
         <a class="nav-icon" href="https://github.com/CoderSerio/java-npm" aria-label="GitHub 仓库" title="GitHub 仓库">
           <svg aria-hidden="true" width="20" height="20" fill="currentColor"><use href="../nav-icons.svg#github"/></svg>
         </a>
@@ -79,8 +79,8 @@
           <rect id="rim" x="307" y="450" width="200" height="6" fill="none"/>
           <rect id="anchor" x="405" y="490" width="4" height="4" fill="none"/>
         </svg></button>
-        <h1 id="intro"><span class="reveal">在终端里，</span> <em class="reveal">开发 Spring Boot。</em></h1>
-        <p class="lede reveal">习惯了 npm 的命令？用 jpm，你可以沿用这套工作方式，在本机创建 Spring 应用、添加 Maven 依赖，再构建出可运行的 JAR。</p>
+        <h1 id="intro"><span class="reveal">用 npm 的方式</span> <em class="reveal">开发 Spring Boot</em></h1>
+        <p class="lede reveal">在 package.json 里声明 Maven 依赖，用 jpm dev 看 Java 代码改动生效，再用 jpm build 打出可运行的 JAR。</p>
         <div class="install reveal">
           <div class="channels" role="group" aria-label="安装方式">
             <button type="button" aria-pressed="true" data-command="npm i -g java-npm-cli" data-meta="Node.js 22+ · Windows、macOS 或 Linux">npm</button>
@@ -105,8 +105,8 @@
         <div class="rise">
           <p class="eyebrow">熟悉的命令</p>
           <h2 id="map-heading">这些命令，<em>你早就会了。</em></h2>
-          <p class="section-copy">jpm 沿用你每天在用的 npm 动词。底层由 Spring Initializr 提供模板，Maven Wrapper 解析依赖，每个项目固定自己的 JDK。</p>
-          <a class="text-link" href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/cli.md">查看命令手册（英文）</a>
+          <p class="section-copy">jpm 沿用你每天在用的 npm 动词。底层由 Spring Initializr 提供模板，Maven Wrapper 解析依赖，每个项目可以选择自己的 JDK 主版本。</p>
+          <a class="text-link" href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/cli.zh-CN.md">查看命令速查</a>
         </div>
         <div class="map rise delay" role="table" aria-label="npm 命令与对应的 jpm 命令">
           <div class="map-row map-head" role="row"><span role="columnheader">用 npm</span><span aria-hidden="true"></span><span role="columnheader">用 jpm</span></div>
@@ -238,7 +238,7 @@
         <a href="https://github.com/CoderSerio/java-npm/blob/HEAD/LICENSE">采用 MIT 许可证的开源项目</a>
       </div>
       <nav class="footer-links" aria-label="项目链接">
-        <a href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/cli.md">命令手册（英文）</a><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">源代码</a><a href="../" lang="en" hreflang="en">English</a>
+        <a href="https://github.com/CoderSerio/java-npm/blob/HEAD/docs/cli.zh-CN.md">命令速查</a><a href="https://www.npmjs.com/package/java-npm-cli">npm</a><a href="https://github.com/CoderSerio/java-npm">源代码</a><a href="../" lang="en" hreflang="en">English</a>
       </nav>
     </div>
   </footer>

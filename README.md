@@ -10,11 +10,11 @@
 <p align="center">
   <a href="https://coderserio.github.io/java-npm/">Website &amp; demo</a> ·
   <a href="#quick-start">Quick start</a> ·
-  <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md">CLI reference</a> ·
+  <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md#command-overview">All commands</a> ·
   <a href="https://github.com/CoderSerio/java-npm/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 
-If you already reach for `npm install` and `npm run dev`, jpm gives you a familiar way to start a Java project. Declare Java dependencies in `package.json`, save a controller to restart the app, and build an executable JAR. Maven resolves and builds through the project's Wrapper. The JAR runs on the JVM.
+Declare Maven dependencies in `package.json`. Run `jpm dev`, edit a Java controller and save to see the change. When you’re ready, `jpm build` runs the tests and packages an executable JAR using the project’s Maven Wrapper.
 
 ## Quick start
 
@@ -22,7 +22,7 @@ If you already reach for `npm install` and `npm run dev`, jpm gives you a famili
 
 Install the [npm alpha](https://www.npmjs.com/package/java-npm-cli) on Windows, macOS or Linux with Node.js 22 or later.
 
-In PowerShell, use `npm.cmd` and `jpm.cmd` if script execution is restricted. [Windows quick start](docs/cli.md#windows-powershell)
+In PowerShell, use `npm.cmd` and `jpm.cmd` if script execution is restricted. [Windows quick start](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md#windows-powershell)
 
 ```sh
 npm install --global java-npm-cli
@@ -76,6 +76,17 @@ jpm build
 ```
 
 If you edit the manifest yourself, run `jpm install` to synchronize the POM. jpm detects manual edits to its generated POM before overwriting it. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
+
+## Commands at a glance
+
+| Task | Commands |
+| --- | --- |
+| Start a project | `jpm create` |
+| Manage dependencies | `jpm add`, `jpm remove`, `jpm install`, `jpm list`, `jpm tree`, `jpm sync` |
+| Develop and ship | `jpm dev`, `jpm test`, `jpm build` |
+| Set up Java and check the project | `jpm jdk list`, `jpm jdk install`, `jpm jdk use`, `jpm jdk env`, `jpm doctor` |
+
+[All commands, aliases and options](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md#command-overview)
 
 ## Working with the alpha
 

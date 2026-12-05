@@ -24,12 +24,13 @@ flowchart LR
 | `src/project.ts` | Validate manifest/dependencies, render POM, guard modifications, preserve modes during writes |
 | `src/config.ts` | Parse `.jpmrc`, resolve boundaries/precedence, write JDK choices |
 | `src/jdk.ts` | Discover and verify JDKs, construct child environments, validate/download/install Temurin |
+| `src/windows-archive.ts` | Validate Windows archive paths and extract Temurin ZIP entries |
 | `src/maven.ts` | Run Wrapper process groups, forward signals, poll source changes, serialize compilation |
 | `src/doctor.ts` | Aggregate read-only configuration/environment diagnostics |
 | `src/validation.ts` | Narrow external records and unknown errors |
 | `bin/` | Check the Node baseline, then load compiled CLI modules |
 
-TypeScript 7 compiles sources to ESM in `dist/`. npm ships compiled JavaScript, not a runtime TypeScript compiler. The two direct runtime dependencies are `fast-xml-parser` and `tar`.
+TypeScript 7 compiles sources to ESM in `dist/`. npm ships compiled JavaScript, not a runtime TypeScript compiler. jpm uses `fast-xml-parser` to read XML, `tar` to extract tar archives, and `yauzl` to read Windows JDK ZIP archives.
 
 ## Contracts to preserve
 

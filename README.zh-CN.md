@@ -10,11 +10,11 @@
 <p align="center">
   <a href="https://coderserio.github.io/java-npm/zh/">官网与演示</a> ·
   <a href="#快速开始">快速开始</a> ·
-  <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md">命令参考</a> ·
+  <a href="https://github.com/CoderSerio/java-npm/blob/main/docs/cli.zh-CN.md">命令速查</a> ·
   <a href="https://github.com/CoderSerio/java-npm/blob/main/README.md">English</a>
 </p>
 
-如果你已经习惯了 `npm install` 和 `npm run dev`，上手 Java 项目也可以沿用这套习惯。用 jpm 把 Java 依赖写进 `package.json`，改好控制器后保存就能重启应用，交付时打成可执行的 JAR。jpm 通过项目自带的 Maven Wrapper 解析依赖、运行构建，打好的 JAR 在 JVM 上运行。
+把 Maven 依赖声明在 `package.json` 里。运行 `jpm dev` 后，修改 Java 控制器并保存，即可看到改动生效。准备交付时，`jpm build` 通过项目自带的 Maven Wrapper 运行测试，打出可执行的 JAR。
 
 ## 快速开始
 
@@ -22,7 +22,7 @@
 
 在 Windows、macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/java-npm-cli)。
 
-如果 PowerShell 提示禁止运行脚本，可以直接使用 `npm.cmd` 和 `jpm.cmd`。[Windows 快速开始](docs/cli.md#windows-powershell)
+如果 PowerShell 提示禁止运行脚本，可以直接使用 `npm.cmd` 和 `jpm.cmd`。[Windows 快速开始](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.zh-CN.md#windows-powershell)
 
 ```sh
 npm install --global java-npm-cli
@@ -76,6 +76,17 @@ jpm build
 ```
 
 如果手动修改了 `package.json`，运行 `jpm install` 即可同步 POM。同步前，jpm 会检查生成的 POM 是否被手动改过。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
+
+## 常用命令
+
+| 要做什么 | 命令 |
+| --- | --- |
+| 创建项目 | `jpm create` |
+| 管理依赖 | `jpm add`、`jpm remove`、`jpm install`、`jpm list`、`jpm tree`、`jpm sync` |
+| 开发、测试和打包 | `jpm dev`、`jpm test`、`jpm build` |
+| 选择 Java 和检查项目 | `jpm jdk list`、`jpm jdk install`、`jpm jdk use`、`jpm jdk env`、`jpm doctor` |
+
+[完整命令、别名和选项](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.zh-CN.md)
 
 ## 使用 alpha 版
 
