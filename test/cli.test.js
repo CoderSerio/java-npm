@@ -12,6 +12,7 @@ import { c as pack } from 'tar';
 delete process.env.JPM_ADOPTIUM_API;
 delete process.env.JPM_ADOPTIUM_DOWNLOAD;
 delete process.env.JPM_INITIALIZR_URL;
+delete process.env.JPM_MAVEN_REPOSITORY;
 
 const execute = promisify(execFile);
 const binary = fileURLToPath(new URL('../bin/jpm.js', import.meta.url));
@@ -37,17 +38,19 @@ test('noninteractive entry points stay plain and never wait for a welcome or cre
     assert.doesNotMatch(error.stdout, /\x1b|Project name|Java compile target/);
     return true;
   });
-  await assert.rejects(execute(process.execPath, [binary, 'doctor'], options), error => {
-    assert.equal(error.code, 1);
-    assert.match(error.stdout, /ERROR Project:/);
-    assert.doesNotMatch(error.stdout, /\x1b|[\u2800-\u28ff]/);
-    return true;
-  });
+  const doctor = (await execute(process.execPath, [binary, 'doctor'], options)).stdout;
+  assert.match(doctor, /WARN Project: No jpm project/);
+  assert.doesNotMatch(doctor, /ERROR|\x1b|[\u2800-\u28ff]/);
 });
 
 test('doctor reports multiple failures as JSON and returns a nonzero exit code without writing files', async t => {
   const cwd = await mkdtemp(path.join(os.tmpdir(), 'jpm-cli-doctor-'));
   t.after(() => rm(cwd, { recursive: true, force: true }));
+  // Outside a project only the environment is checked, and a healthy environment passes.
+  const outside = JSON.parse((await execute(process.execPath, [binary, 'doctor', '--json'], { cwd })).stdout);
+  assert.equal(outside.project, false);
+  assert.deepEqual(outside.checks.map(check => check.name).filter(name => ['Maven Wrapper', 'POM'].includes(name)), []);
+  await writeFile(path.join(cwd, 'package.json'), '{"java": {}}');
   await assert.rejects(execute(process.execPath, [binary, 'doctor', '--json'], { cwd }), error => {
     const report = JSON.parse(error.stdout);
     assert.equal(error.code, 1);
@@ -377,4 +380,63 @@ test('add retains a saved dependency after Maven failure and explains how to ret
   });
   assert.deepEqual(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java.dependencies['org.example:another'], { version: '1.0.0' });
   assert.match(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), /<artifactId>another<\/artifactId>/);
+});
+
+test('add without a version pins the latest stable release unless Spring Boot manages the dependency', async t => {
+  const { cwd, manifest, runWithFetch } = await switchingFixture(t);
+  manifest.java.version = '21';
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+  await writeFile(path.join(cwd, '.jpmrc'), 'java=21\n');
+  // The fake wrapper answers help:effective-pom with one managed dependency and succeeds for every other goal.
+  await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}
+const fs = require('node:fs'), path = require('node:path');
+const output = process.argv.find(arg => arg.startsWith('-Doutput='));
+if (output) {
+  const model = process.argv[process.argv.indexOf('-f') + 1];
+  const file = path.join(path.dirname(model), output.slice('-Doutput='.length));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '<project><dependencyManagement><dependencies><dependency><groupId>org.example</groupId><artifactId>managed</artifactId><version>1.0.0</version></dependency></dependencies></dependencyManagement></project>');
+}
+`, { mode: 0o755 });
+  const metadata = `globalThis.fetch = async url => String(url).includes('/org/example/missing/')
+    ? new Response('Not found', { status: 404 })
+    : new Response('<metadata><versioning><release>3.0.0-RC1</release><versions><version>1.0.0</version><version>2.4.1</version><version>3.0.0-RC1</version></versions></versioning></metadata>');`;
+  const saved = async () => JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java.dependencies;
+
+  const existingOutput = path.join(cwd, 'target', 'jpm-effective-pom.xml');
+  await mkdir(path.dirname(existingOutput), { recursive: true });
+  await writeFile(existingOutput, 'keep this file');
+  const pinned = await runWithFetch(['add', 'org.example:library'], metadata);
+  assert.match(pinned.stdout, /using its latest release, 2\.4\.1/);
+  await runWithFetch(['add', 'org.example:managed'], metadata);
+  assert.deepEqual(await saved(), { 'org.example:library': { version: '2.4.1' }, 'org.example:managed': {} });
+
+  await assert.rejects(runWithFetch(['add', 'org.example:missing'], metadata), error => error.code === 1 && /was not found/.test(error.stderr));
+  assert.equal(await readFile(existingOutput, 'utf8'), 'keep this file');
+  assert.equal(Object.hasOwn(await saved(), 'org.example:missing'), false);
+  assert.doesNotMatch(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), /<artifactId>missing<\/artifactId>/);
+});
+
+test('npm habits map to jpm: i installs, install <coordinate> adds, and near misses get a suggestion', async t => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'jpm-cli-habits-'));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const run = args => execute(process.execPath, [binary, ...args], { cwd });
+  const fails = (args, pattern) => assert.rejects(run(args), error => error.code === 1 && pattern.test(error.stderr));
+  await fails(['i'], /No package.json here/);
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ name: 'demo', java: { version: '21', springBoot: '4.1.2', groupId: 'com.example', artifactId: 'demo', dependencies: {} } }));
+  await fails(['i', 'lodash'], /Use Maven coordinates/);
+  await fails(['start'], /Did you mean jpm dev\?/);
+  await fails(['instal'], /Did you mean jpm install\?/);
+  await fails(['run', 'start'], /Usage: jpm run.*Did you mean jpm dev\?/);
+  await fails(['frobnicate'], /Unknown command: frobnicate\. Run jpm --help/);
+});
+
+test('JDK use explains a version Adoptium does not publish instead of reporting a network failure', async t => {
+  const { runWithFetch } = await switchingFixture(t);
+  const missing = 'globalThis.fetch = async () => new Response("Not found", { status: 404 });';
+  await assert.rejects(runWithFetch(['jdk', 'use', '99', '--global'], missing), error => {
+    assert.match(error.stderr, /Temurin JDK 99 is not available.*jpm jdk list --remote/);
+    assert.doesNotMatch(error.stderr, /network/i);
+    return error.code === 1;
+  });
 });

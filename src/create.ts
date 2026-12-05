@@ -1,5 +1,5 @@
 import { validWindowsPath } from './windows-archive.js';
-import { errorCode, httpsBase, isJavaMajor, isProjectName, isRecord, secureFetch, transferFailure } from './validation.js';
+import { errorCode, httpsBase, isJavaMajor, isProjectName, isRecord, readLimitedBody, secureFetch, transferFailure } from './validation.js';
 import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -15,6 +15,8 @@ interface CreateOptions {
   group?: string;
   packageName?: string;
   initializrUrl?: string;
+  /** Called once local checks pass, just before contacting Spring Initializr. */
+  onStart?: () => void;
 }
 
 const INITIALIZR = 'https://start.spring.io';
@@ -40,19 +42,7 @@ async function download(url: string, limit: number, accept: string) {
       const hint = response.status === 400 ? 'Check the requested Spring Boot and Java versions.' : recovery;
       throw new Error(`Spring Initializr returned HTTP ${response.status}. ${hint}`);
     }
-    if (Number(response.headers.get('content-length')) > limit) {
-      await response.body?.cancel();
-      throw new Error('Spring Initializr response exceeds the download limit.');
-    }
-    if (!response.body) throw new Error('Spring Initializr returned an empty response.');
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of response.body) {
-      size += chunk.length;
-      if (size > limit) throw new Error('Spring Initializr response exceeds the download limit.');
-      chunks.push(chunk);
-    }
-    return Buffer.concat(chunks);
+    return await readLimitedBody(response, limit, 'Spring Initializr');
   } catch (error) {
     throw transferFailure(error, 'Spring Initializr', recovery, signal);
   }
@@ -200,6 +190,7 @@ export async function createProject(name: string, options: CreateOptions = {}) {
     if (errorCode(error) !== 'ENOENT') throw error;
   }
   const initializr = initializrBase(options);
+  options.onStart?.();
   const metadata: unknown = JSON.parse((await download(`${initializr}/`, 2 * 1024 * 1024, 'application/vnd.initializr.v2.3+json')).toString());
   if (!isRecord(metadata) || !isRecord(metadata.bootVersion) || !isRecord(metadata.javaVersion)
     || !Array.isArray(metadata.bootVersion.values) || !Array.isArray(metadata.javaVersion.values)) {

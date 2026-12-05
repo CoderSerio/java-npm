@@ -79,14 +79,15 @@ jpm create my-app --java 21 -y
 ```sh
 jpm add org.springframework.boot:spring-boot-starter-validation
 jpm add org.assertj:assertj-core --scope test
+jpm add com.google.guava:guava
 jpm add org.apache.commons:commons-lang3@3.20.0
 ```
 
-坐标写作 `group:artifact[@version]`，可选加上 `--scope`（`compile`、`runtime`、`provided` 或 `test`）和 `--optional`。jpm 记录依赖、同步 POM，然后运行 Maven。预检失败时文件保持不变。如果文件已保存但 Maven 失败，修正坐标或网络问题后用 `jpm install` 重试。
+坐标写作 `group:artifact[@version]`，可选加上 `--scope`（`compile`、`runtime`、`provided` 或 `test`）和 `--optional`。新添加的坐标省略版本时，优先使用 Spring Boot 管理的版本。其他库会从 Maven 仓库查询最新稳定版并保存具体版本。jpm 记录依赖、同步 POM，然后运行 Maven。预检失败时文件保持不变。如果文件已保存但 Maven 失败，修正坐标或网络问题后用 `jpm install` 重试。
 
 ### `jpm install`
 
-在项目目录运行 `jpm install`，同步 POM，并通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件。
+`jpm i` 是 `jpm install` 的简写。运行 `jpm install <group:artifact>` 可以添加依赖。在项目目录运行 `jpm install`，同步 POM，并通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件。
 
 ### `jpm list`
 
@@ -170,6 +171,8 @@ jpm doctor --json
 ```
 
 `doctor` 检查 Node 和平台、JSON 清单、JDK 选择、编译目标兼容性、shell 环境、Maven Wrapper 和 POM 状态。它会在本机运行 Java 版本探测，但不调用 Maven、不访问网络、不安装工具，也不修改文件。
+
+在没有项目清单的目录运行时，只检查环境并提示如何创建项目。
 
 在终端中，doctor 先显示环境摘要，再列出带标签的检查结果和修复建议。即使关闭颜色，警告和错误也仍然可见。重定向输出时使用纯文本检查清单，`doctor --json` 始终只输出 JSON 报告。
 

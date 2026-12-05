@@ -84,13 +84,14 @@ java=21
 
 ## <a id="environment-variables-and-mirrors"></a>环境变量与镜像
 
-创建项目和下载 JDK 会访问两个外部服务。两者都可以在不改动项目的情况下重定向，便于在镜像或受限网络中使用：
+创建项目、下载 JDK 和查询依赖版本时，可通过以下环境变量指定可信的 HTTPS 镜像。
 
 | 环境变量 | 默认地址 | 用于 |
 | --- | --- | --- |
 | `JPM_INITIALIZR_URL` | `https://start.spring.io` | `jpm create`：Initializr 元数据和项目模板 |
 | `JPM_ADOPTIUM_API` | `https://api.adoptium.net` | `jpm jdk list --remote` 和 `jdk install`：发行版元数据 |
 | `JPM_ADOPTIUM_DOWNLOAD` | `https://github.com/adoptium` | `jdk install`：JDK 压缩包下载 |
+| `JPM_MAVEN_REPOSITORY` | `https://repo.maven.apache.org/maven2` | `jpm add` 为未受 Spring Boot 管理的依赖查询可用版本。Maven 下载依赖仍使用自己的 settings。 |
 
 `jpm create --initializr <url>` 可以为单次创建覆盖 Initializr 地址。Adoptium 相关地址必须使用 https；下载镜像可以只托管元数据 API、只托管压缩包，或两者都托管。这些是机器级设置，应放在 shell 环境或用户配置中，不要写进提交到仓库的 `.jpmrc`。
 

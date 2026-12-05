@@ -1,3 +1,15 @@
+# Tested environments
+
+A summary in English; the detailed records below are in Chinese.
+
+| Date | Environment | What was exercised |
+| --- | --- | --- |
+| 2026-12-06 | macOS arm64, Node 26.8.1, JDK 21, Spring Boot 4.2.0, npm `java-npm-cli@0.1.0-alpha.2` in an isolated prefix and empty home | `create`, first `install` with an empty Maven cache, `dev` with a controller edit picked up, Ctrl+C cleanup, a failing and a passing `test`, `build` with the JAR started, `add`/`remove`, `list`, `tree`, `doctor`, and a verified Temurin 25 download |
+| 2026-12-05 | Windows 11 x64, PowerShell, Node 22.22.0, Temurin 21, Spring Boot 4.2.0 | `create`, `jdk use 21` with a JDK download, `doctor --json`, `dev` with reload and Ctrl+C, `test` and `build` |
+| 2026-11-12 | macOS arm64, Temurin 21, Spring Boot 4.1.2 | `install`, `doctor --json`, `build`, `dev` with reload, SIGINT cleanup |
+
+CI runs type checking, tests, an archive install and a CLI smoke test on macOS and Ubuntu. Local runs do not cover every platform.
+
 # Windows 11 x64 原生验收
 
 2026-12-05，使用隔离 npm prefix、Node 22.22.0、Temurin 21.0.13.1、Maven Wrapper 3.3.4 / Maven 3.10.2 和 Spring Boot 4.2.0。

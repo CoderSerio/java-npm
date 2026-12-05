@@ -80,13 +80,14 @@ Creation fetches a Maven template from the configured Spring Initializr endpoint
 jpm add org.springframework.boot:spring-boot-starter-validation
 jpm add org.assertj:assertj-core --scope test
 jpm add org.apache.commons:commons-lang3@3.20.0
+jpm add com.google.guava:guava
 ```
 
-Use `group:artifact[@version]`, optionally followed by `--scope` (`compile`, `runtime`, `provided` or `test`) and `--optional`. jpm records the dependency, syncs the POM and runs Maven. A preflight error leaves the files unchanged. If Maven fails after the files are saved, fix the coordinate or network issue and retry with `jpm install`.
+Use `group:artifact[@version]`, optionally followed by `--scope` (`compile`, `runtime`, `provided` or `test`) and `--optional`. jpm records the dependency, syncs the POM and runs Maven. Without `@version`, jpm keeps the version Spring Boot manages; for any other library it saves the latest stable release from Maven Central, like npm saving the current version. Set `JPM_MAVEN_REPOSITORY` to look up versions in a trusted mirror instead. A preflight error, including an unknown coordinate, leaves the files unchanged. If Maven fails after the files are saved, fix the coordinate or network issue and retry with `jpm install`.
 
 ### `jpm install`
 
-Run `jpm install` in the project directory to synchronize the POM and fetch Java dependencies and plugins through Maven’s `dependency:go-offline` goal.
+`jpm i` is an alias. As with `npm install <package>`, `jpm install <group:artifact>` adds that dependency. Run `jpm install` in the project directory to synchronize the POM and fetch Java dependencies and plugins through Maven’s `dependency:go-offline` goal.
 
 ### `jpm list`
 
@@ -169,7 +170,7 @@ jpm doctor
 jpm doctor --json
 ```
 
-`doctor` checks Node/platform, JSON, JDK selection, target compatibility, shell environment, Maven Wrapper, and POM state. It executes local Java version probes, but does not call Maven, access the network, install tools, or change files.
+`doctor` checks Node/platform, JSON, JDK selection, target compatibility, shell environment, Maven Wrapper, and POM state. It executes local Java version probes, but does not call Maven, access the network, install tools, or change files. Outside a project it checks only the environment and reports the missing project as a warning.
 
 In a terminal, doctor shows an environment summary followed by labeled check results and repair suggestions. Warnings and errors remain visible even when colors are disabled. Redirected output keeps the plain checklist, and `doctor --json` always emits only the JSON report.
 
