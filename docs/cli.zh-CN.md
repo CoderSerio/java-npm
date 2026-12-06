@@ -12,7 +12,7 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm help`, `jpm --help`, `jpm -h` | 查看命令帮助。 |
 | `jpm --version`, `jpm -v` | 查看已安装的 jpm 版本。 |
 | `jpm create [name]` | 创建 Spring MVC 项目。用 `jpm create hello-jpm --java 21 -y` 跳过向导。 |
-| `jpm init [--java <major>]` | 在已有的 Spring Boot Maven 项目中使用 jpm。 |
+| `jpm init [--java <major>]` | 接入已有的 Spring Boot Maven 项目（main 分支，尚未发布）。 |
 | `jpm install` | 同步 POM，让 Maven 下载项目依赖和插件。 |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 声明 Maven 依赖、同步 POM 并解析依赖。 |
 | `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
@@ -74,6 +74,8 @@ jpm create my-app --java 21 -y
 创建时从配置的 Spring Initializr 地址获取 Maven 模板，并添加 JSON 清单、`.jpmrc`、hello 接口和 HTTP 测试。目标目录已存在时拒绝创建。创建过程不安装依赖、不安装 JDK，也不启动服务。项目创建成功后才会列出接下来要运行的命令。
 
 ### `jpm init`
+
+> 尚未发布。`jpm init`、多模块构建和在子目录中运行 `build` 等项目命令已在 `main` 分支上，但不在 0.1.0-alpha.3 及更早的发布包中，这些版本会报 `Unknown command: init`。
 
 ```sh
 cd existing-spring-app

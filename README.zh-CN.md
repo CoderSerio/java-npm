@@ -90,7 +90,7 @@ jpm build
 
 ## 使用 alpha 版
 
-当前支持 **Windows、macOS 和 Linux 上的 Spring Boot Maven 项目**：用 `jpm create` 新建单模块项目，或用 `jpm init` 接入带 Maven Wrapper 的已有项目，沿用原有 POM，包括多模块构建。Gradle 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
+当前发布版本支持 **Windows、macOS 和 Linux 上的 Spring Boot Maven 项目**，用 `jpm create` 新建单模块项目。用 `jpm init` 接入带 Maven Wrapper 的已有项目（沿用原有 POM，包括多模块构建）已在 `main` 分支上，尚未发布。Gradle 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
