@@ -45,12 +45,12 @@ test('sync is stable and refuses to destroy a manually edited or unmanaged POM',
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const manifest = project();
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
-  assert.deepEqual(await inspectPom(cwd), { status: 'missing' });
+  assert.deepEqual(await inspectPom(cwd), { status: 'missing', file: 'pom.xml' });
   const rendered = await syncPom(cwd);
   assert.equal(await syncPom(cwd), rendered);
   assert.deepEqual(await inspectPom(cwd), { status: 'current' });
   manifest.java.dependencies['org.example:utility'] = '2.0.0';
-  assert.deepEqual(await inspectPom(cwd, manifest), { status: 'stale' });
+  assert.deepEqual(await inspectPom(cwd, manifest), { status: 'stale', file: 'pom.xml' });
   assert.equal(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), rendered);
   await saveProject(cwd, manifest);
   assert.equal((await readProject(cwd)).java.dependencies['org.example:utility'], '2.0.0');
@@ -120,4 +120,30 @@ test('manifest validation rejects values that only stringify to a Java version',
   assert.equal(validateManifest(manifest), manifest);
   manifest.description = {};
   assert.throws(() => validateManifest(manifest), /description must be a string/);
+});
+
+test('multi-module POMs stay inside the project, and a hand-edited one is reported before a stale one', async t => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'jpm-project-modules-'));
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'jpm-project-outside-'));
+  t.after(() => Promise.all([cwd, outside].map(directory => rm(directory, { recursive: true, force: true }))));
+  const manifest = project();
+  manifest.java.dependencies = {};
+  manifest.java.modules = { common: { dependencies: {} }, app: { application: true, dependencies: { 'com.example:common': {} } } };
+  // Every module inherits the root dependencies, so a module cannot be one of them.
+  assert.throws(() => validateManifest({ ...manifest, java: { ...manifest.java, dependencies: { 'com.example:common': {} } } }), /java\.dependencies cannot include com\.example:common/);
+  await syncPom(cwd, manifest);
+  // Nor is one that leads to another module, which would write that POM twice.
+  await symlink(path.join(cwd, 'common'), path.join(cwd, 'alias'));
+  await assert.rejects(syncPom(cwd, { ...manifest, java: { ...manifest.java, modules: { ...manifest.java.modules, alias: { dependencies: {} } } } }), /Refusing to write alias\/pom\.xml: alias is a symlink/);
+  await rm(path.join(cwd, 'alias'));
+  await writeFile(path.join(cwd, 'app/pom.xml'), 'edited');
+  manifest.java.versions = { 'com.google.guava:guava': '33.0.0-jre' };
+  assert.deepEqual((({ status, file }) => ({ status, file }))(await inspectPom(cwd, manifest)), { status: 'modified', file: 'app/pom.xml' });
+
+  // A module directory that is a symlink to elsewhere is not written through.
+  delete manifest.java.versions;
+  await rm(path.join(cwd, 'app'), { recursive: true });
+  await symlink(outside, path.join(cwd, 'app'));
+  await assert.rejects(syncPom(cwd, manifest), /Refusing to write app\/pom\.xml: app is a symlink/);
+  await assert.rejects(lstat(path.join(outside, 'pom.xml')), error => error.code === 'ENOENT');
 });

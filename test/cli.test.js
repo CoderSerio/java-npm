@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { c as pack } from 'tar';
@@ -512,7 +512,7 @@ test('init refuses projects it cannot run before writing anything', async t => {
   await writeFile(path.join(cwd, 'pom.xml'), initializrPom().replace('<java.version>21</java.version>', '<java.version>11</java.version>'));
   await fails(/targets Java 11; jpm supports Java 17 or newer/);
   await writeFile(path.join(cwd, 'pom.xml'), initializrPom().replace('<properties>', '<modules><module>api</module></modules>\n\t<properties>'));
-  await fails(/Multi-module/);
+  await fails(/Module api has no pom\.xml/);
   await writeFile(path.join(cwd, 'pom.xml'), initializrPom());
   await rm(path.join(cwd, 'mvnw'));
   await fails(/Maven Wrapper.*mvn wrapper:wrapper/);
@@ -577,4 +577,202 @@ test('manual dev warns unless the POM itself declares devtools', async t => {
     assert.match(stderr, /stopped on its own/);
     assert.equal(warning.test(stderr), warns);
   }
+});
+
+// A Spring Boot build with a library module (common) and an application module (app).
+async function multiModuleFixture(t) {
+  const fixture = await switchingFixture(t);
+  const { cwd } = fixture;
+  await rm(path.join(cwd, 'package.json'));
+  const child = (artifactId, extra) => `<?xml version="1.0" encoding="UTF-8"?>\n<project xmlns="http://maven.apache.org/POM/4.0.0">\n\t<modelVersion>4.0.0</modelVersion>\n\t<parent><groupId>com.example</groupId><artifactId>demo</artifactId><version>0.0.1-SNAPSHOT</version></parent>\n\t<artifactId>${artifactId}</artifactId>${extra}\n</project>\n`;
+  const poms = {
+    'pom.xml': initializrPom().replace('<properties>', '<packaging>pom</packaging>\n\t<modules><module>common</module><module>app</module></modules>\n\t<properties>')
+      .replace(/\t<dependencies>[\s\S]*<\/build>\n/, ''),
+    'common/pom.xml': child('common', '\n\t<properties><java.version>17</java.version></properties>'),
+    'app/pom.xml': child('app', '\n\t<dependencies><dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-devtools</artifactId></dependency></dependencies>\n\t<build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>'),
+  };
+  for (const [file, contents] of Object.entries(poms)) {
+    await mkdir(path.join(cwd, path.dirname(file), 'src', 'main', 'java'), { recursive: true });
+    await writeFile(path.join(cwd, file), contents);
+  }
+  // The stand-in Maven records where it runs and with which arguments, then exits.
+  await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}\nrequire('node:fs').appendFileSync(require('node:path').join(__dirname, 'maven.log'), JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }) + '\\n');\n`, { mode: 0o755 });
+  const maven = async () => {
+    const log = await readFile(path.join(cwd, 'maven.log'), 'utf8').catch(() => '');
+    await rm(path.join(cwd, 'maven.log'), { force: true });
+    return log.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+  };
+  return { ...fixture, poms, maven };
+}
+
+test('init adopts a multi-module build, and commands run for the module they start in', async t => {
+  const { cwd, run, poms, maven } = await multiModuleFixture(t);
+  const stdout = (await run(['init'])).stdout;
+  assert.match(stdout, /Manage dependencies in pom\.xml/);
+  assert.match(stdout, /inside a module for that module/);
+  // The build needs a JDK for its highest target.
+  assert.deepEqual(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java, { version: '21', pom: 'manual' });
+  for (const [file, contents] of Object.entries(poms)) assert.equal(await readFile(path.join(cwd, file), 'utf8'), contents);
+
+  const root = await realpath(cwd);
+  await run(['test']);
+  await run(['test', '--', '-Dtest=GreetingTests'], path.join(cwd, 'common'));
+  await run(['build'], path.join(cwd, 'app', 'src', 'main', 'java'));
+  assert.deepEqual(await maven(), [
+    { cwd: root, args: ['test'] },
+    { cwd: root, args: ['-pl', 'common', '-am', 'test', '-Dtest=GreetingTests'] },
+    { cwd: root, args: ['-pl', 'app', '-am', 'package'] },
+  ]);
+  await assert.rejects(run(['add', 'com.google.guava:guava'], path.join(cwd, 'app')), error => error.code === 1 && /keeps them in pom\.xml/.test(error.stderr));
+  await assert.rejects(run(['init'], path.join(cwd, 'app')), error => error.code === 1 && /inside the jpm project at/.test(error.stderr));
+  const doctor = JSON.parse(await run(['doctor', '--json'], path.join(cwd, 'app')).then(result => result.stdout, error => error.stdout));
+  assert.match(doctor.checks.find(check => check.name === 'POM').detail, /pom\.xml and 2 module POMs \(common, app\) are maintained by hand/);
+  // At the root, Maven reads the modules itself, so -N works without them.
+  await rm(path.join(cwd, 'app/pom.xml'));
+  await run(['build', '--', '-N']);
+  assert.deepEqual(await maven(), [{ cwd: root, args: ['package', '-N'] }]);
+});
+
+test('init checks the Java targets of every module', async t => {
+  const { cwd, run, poms } = await multiModuleFixture(t);
+  await writeFile(path.join(cwd, 'common/pom.xml'), poms['common/pom.xml'].replace('<java.version>17', '<java.version>25'));
+  await assert.rejects(run(['init', '--java', '21']), /build declares Java 25/);
+  await assert.rejects(readFile(path.join(cwd, 'package.json')), { code: 'ENOENT' });
+
+  // A module whose parent is another release of the root POM does not inherit the properties of the POM that lists it.
+  await writeFile(path.join(cwd, 'common/pom.xml'), poms['common/pom.xml']
+    .replace(/<parent>.*<\/parent>/, '<parent><groupId>com.example</groupId><artifactId>demo</artifactId><version>0.0.0</version><relativePath/></parent>')
+    .replace(/<properties>.*<\/properties>/, '<properties><maven.compiler.release>17</maven.compiler.release></properties>'));
+  await run(['init']);
+  assert.deepEqual(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java, { version: '21', pom: 'manual' });
+});
+
+test('init refuses a module directory that links outside the project', async t => {
+  const { cwd, run, poms } = await multiModuleFixture(t);
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'jpm-outside-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await rm(path.join(cwd, 'app'), { recursive: true });
+  await writeFile(path.join(outside, 'pom.xml'), poms['app/pom.xml']);
+  await symlink(outside, path.join(cwd, 'app'));
+  await assert.rejects(run(['init']), error => error.code === 1 && /Module app is outside the project directory/.test(error.stderr));
+  assert.equal(await readFile(path.join(outside, 'pom.xml'), 'utf8'), poms['app/pom.xml']);
+  await assert.rejects(readFile(path.join(cwd, 'package.json')), error => error.code === 'ENOENT');
+});
+
+test('dev in a multi-module build installs the modules the app needs, then runs the app module', async t => {
+  const { cwd, run, poms, maven } = await multiModuleFixture(t);
+  const plugin = '<plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>';
+  await writeFile(path.join(cwd, 'pom.xml'), poms['pom.xml'].replace('</project>', `<build><plugins>${plugin}</plugins></build></project>`));
+  await writeFile(path.join(cwd, 'app/pom.xml'), poms['app/pom.xml'].replace(plugin, ''));
+  await run(['init']);
+  // The stand-in Maven exits at once, which dev reports as the app stopping.
+  const dev = location => run(['dev'], location).then(result => result, error => error);
+  // Supply the same effective plugin entries whether declared locally or inherited.
+  const effective = async (apps, withDevtools = true) => {
+    const dependency = '<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-devtools</artifactId></dependency>';
+    const models = ['common', 'app'].map(name => `<project><groupId>com.example</groupId><artifactId>${name}</artifactId>
+      <dependencies>${withDevtools && name === 'app' ? dependency : ''}</dependencies>
+      <build><plugins>${apps.includes(name) ? plugin : ''}</plugins></build></project>`);
+    await writeFile(path.join(cwd, 'effective-fixture.xml'), `<projects>${models.join('')}</projects>`);
+  };
+  const wrapper = path.join(cwd, 'mvnw');
+  const original = await readFile(wrapper, 'utf8');
+  const help = `if (process.argv.includes('help:effective-pom')) {
+    const output = process.argv.find(arg => arg.startsWith('-Doutput=')).slice('-Doutput='.length);
+    require('node:fs').copyFileSync('effective-fixture.xml', output);
+    process.exit(0);
+  }`;
+  await writeFile(wrapper, original.replace('\n', `\n${help}\n`));
+  await effective(['app']);
+  const fromRoot = await dev(cwd);
+  assert.doesNotMatch(fromRoot.stderr, /devtools/);
+  const fromApp = await dev(path.join(cwd, 'app', 'src'));
+  assert.match(fromApp.stderr, /stopped on its own/);
+  const install = ['-pl', 'app', '-am', 'install', '-DskipTests'];
+  assert.deepEqual((await maven()).map(call => call.args), [install, ['-pl', 'app', 'spring-boot:run'], install, ['-pl', 'app', 'spring-boot:run']]);
+
+  const fromLibrary = await dev(path.join(cwd, 'common'));
+  assert.match(fromLibrary.stderr, /common does not use spring-boot-maven-plugin.*Run jpm dev in app\./);
+  await writeFile(path.join(cwd, 'app/pom.xml'), poms['app/pom.xml'].replace(/<dependencies>.*<\/dependencies>/, ''));
+  await effective(['app'], false);
+  assert.match((await dev(cwd)).stderr, /app\/pom\.xml does not declare spring-boot-devtools/);
+  await writeFile(path.join(cwd, 'common/pom.xml'), poms['app/pom.xml'].replace('<artifactId>app</artifactId>', '<artifactId>common</artifactId>'));
+  await effective(['app', 'common']);
+  assert.match((await dev(cwd)).stderr, /Several modules are Spring Boot applications \(common, app\)/);
+});
+
+test('dependency commands follow the module in a JSON-managed reactor', async t => {
+  const { cwd, run, poms, maven } = await multiModuleFixture(t);
+  const app = poms['app/pom.xml'];
+  for (const name of Object.keys(poms)) await rm(path.join(cwd, name));
+  const java = { version: '21', springBoot: '4.1.2', groupId: 'com.example', artifactId: 'demo', dependencies: {},
+    versions: { 'com.google.guava:guava': '33.0.0-jre' },
+    modules: { common: { dependencies: {} }, app: { application: true, dependencies: {
+      'com.example:common': {}, 'org.springframework.boot:spring-boot-devtools': {},
+    } } },
+  };
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ name: 'demo', java }));
+  await run(['sync']);
+  const generatedApp = await readFile(path.join(cwd, 'app/pom.xml'), 'utf8');
+  assert.match(generatedApp, /Generated by jpm/);
+
+  // Like npm workspaces: the module you are in, or -w, gets the dependency; the version goes to java.versions.
+  await run(['add', 'com.google.guava:guava'], path.join(cwd, 'app'));
+  await run(['add', 'org.assertj:assertj-core@3.27.0', '--scope', 'test', '-w', 'common']);
+  let manifest = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  assert.deepEqual(manifest.java.modules.app.dependencies['com.google.guava:guava'], {});
+  assert.deepEqual(manifest.java.modules.common.dependencies, { 'org.assertj:assertj-core': { scope: 'test' } });
+  assert.deepEqual(manifest.java.versions, { 'com.google.guava:guava': '33.0.0-jre', 'org.assertj:assertj-core': '3.27.0' });
+  const realRoot = await realpath(cwd);
+  assert.deepEqual((await maven()).map(call => [call.cwd, call.args]), [
+    [realRoot, ['-pl', 'app', '-am', 'dependency:go-offline']],
+    [realRoot, ['-pl', 'common', '-am', 'dependency:go-offline']],
+  ]);
+  assert.match(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), /<artifactId>assertj-core<\/artifactId>\n {8}<version>3\.27\.0<\/version>/);
+  await assert.rejects(run(['add', 'com.example:common'], path.join(cwd, 'common')), error => error.code === 1 && /common cannot depend on itself/.test(error.stderr));
+  await assert.rejects(run(['add', 'x:y', '-w', 'web']), error => error.code === 1 && /web is not a module of this project\. Modules: common, app\./.test(error.stderr));
+
+  const list = JSON.parse((await run(['list', '--json'])).stdout).dependencies;
+  assert.deepEqual(list.map(entry => [entry.module, entry.coordinate, entry.version]), [
+    ['common', 'org.assertj:assertj-core', '3.27.0'],
+    ['app', 'com.example:common', '0.0.1-SNAPSHOT'],
+    ['app', 'com.google.guava:guava', '33.0.0-jre'],
+    ['app', 'org.springframework.boot:spring-boot-devtools', null],
+  ]);
+  assert.equal(JSON.parse((await run(['list', '--json'], path.join(cwd, 'common'))).stdout).dependencies.length, 1);
+
+  // A version leaves java.versions once no module uses it.
+  await run(['remove', 'org.assertj:assertj-core'], path.join(cwd, 'common'));
+  manifest = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  assert.deepEqual(manifest.java.versions, { 'com.google.guava:guava': '33.0.0-jre' });
+  assert.deepEqual(manifest.java.modules.common.dependencies, {});
+
+  // A new module in package.json gets a generated POM.
+  manifest.java.modules.worker = { dependencies: { 'com.example:common': {} } };
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+  assert.match((await run(['sync'])).stdout, /module POMs are up to date/);
+  assert.match(await readFile(path.join(cwd, 'worker/pom.xml'), 'utf8'), /<artifactId>worker<\/artifactId>/);
+  assert.match(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), /<module>worker<\/module>/);
+  const doctor = JSON.parse(await run(['doctor', '--json'], path.join(cwd, 'worker')).then(result => result.stdout, error => error.stdout));
+  assert.equal(doctor.checks.find(check => check.name === 'POM').detail, 'pom.xml and 3 module POMs match package.json.');
+  // Root dependencies reach every module, so a module cannot be one of them.
+  await assert.rejects(run(['add', 'com.example:common']), error => error.code === 1 && /java\.dependencies cannot include com\.example:common/.test(error.stderr));
+  // Re-adding keeps a version pinned in the module instead of changing it for every module.
+  manifest = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  manifest.java.modules.app.dependencies['com.google.guava:guava'] = '32.0.0-jre';
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+  await run(['add', 'com.google.guava:guava', '--scope', 'test', '-w', 'app']);
+  manifest = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  assert.deepEqual(manifest.java.modules.app.dependencies['com.google.guava:guava'], { version: '32.0.0-jre', scope: 'test' });
+  assert.deepEqual(manifest.java.versions, { 'com.google.guava:guava': '33.0.0-jre' });
+  await maven();
+  // -w names a module directory before an artifactId.
+  manifest.java.modules = { tools: { artifactId: 'worker', dependencies: {} }, ...manifest.java.modules };
+  manifest.java.modules.worker.artifactId = 'jobs';
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+  assert.deepEqual(JSON.parse((await run(['list', '--json', '-w', 'worker'])).stdout).dependencies.map(entry => entry.module), ['worker']);
+  await assert.rejects(run(['list', '-w', 'constructor']), error => error.code === 1 && /constructor is not a module/.test(error.stderr));
+  // Edited module POMs are protected like the root POM.
+  await writeFile(path.join(cwd, 'app/pom.xml'), app);
+  await assert.rejects(run(['sync']), error => error.code === 1 && /app\/pom\.xml contains unmanaged or manual changes/.test(error.stderr));
 });

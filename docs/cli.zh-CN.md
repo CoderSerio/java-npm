@@ -12,7 +12,7 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm help`, `jpm --help`, `jpm -h` | 查看命令帮助。 |
 | `jpm --version`, `jpm -v` | 查看已安装的 jpm 版本。 |
 | `jpm create [name]` | 创建 Spring MVC 项目。用 `jpm create hello-jpm --java 21 -y` 跳过向导。 |
-| `jpm init [--java <major>]` | 在已有的单模块 Spring Boot Maven 项目中使用 jpm。 |
+| `jpm init [--java <major>]` | 在已有的 Spring Boot Maven 项目中使用 jpm。 |
 | `jpm install` | 同步 POM，让 Maven 下载项目依赖和插件。 |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 声明 Maven 依赖、同步 POM 并解析依赖。 |
 | `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
@@ -84,7 +84,15 @@ jpm init
 
 jpm 从项目声明的 Java 版本和编译器插件设置（含 execution）选择最高版本作为构建 JDK。它读取 `release`、`target`、`testRelease`、`testTarget`，以及对应的 `java.version` 和 `maven.compiler.*` 属性，不读取 `source` 设置。Maven 仍按自己的配置编译。若 source 级别或外部配置需要更新的 JDK，可用 `jpm init --java 25` 指定团队构建时使用的 JDK。
 
-多模块构建、没有 Spring Boot parent 或 Maven 插件的项目、低于 17 的 Java 目标，以及已有 jpm 配置的目录，`jpm init` 都会在写入任何文件之前拒绝。
+#### <a id="multi-module-builds"></a>多模块构建
+
+在仓库根目录运行 `jpm init`，保持根与子模块的 POM。`jpm build` 在根目录构建整个项目，在模块目录构建该模块及其依赖。根目录运行 `jpm dev` 会启动唯一的应用；存在多个候选时，到要运行的模块目录执行。依赖模块删除或重命名文件时，jpm 先清理并重建相关构建产物，再重启应用。
+
+使用 `java.modules` 显式管理依赖的项目可用 `jpm add -w <模块>`。见[多模块清单](configuration.zh-CN.md#multi-module-manifest)。
+
+只在 profile 中声明的模块、位于项目目录之外的模块、没有 Spring Boot parent 或 Maven 插件的项目、低于 17 的 Java 目标，以及已有 jpm 配置或位于 jpm 项目之内的目录，`jpm init` 都会在写入任何文件之前拒绝。
+
+和 npm 一样，命令从最近的、带有 `java` 配置的 `package.json` 找到项目，因此在模块目录或源码目录中也能使用。
 
 ## <a id="dependencies-and-pom"></a>依赖与 POM
 

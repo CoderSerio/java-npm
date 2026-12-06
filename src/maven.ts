@@ -150,20 +150,31 @@ async function sourceSnapshot(root: string): Promise<Map<string, string>> {
   return snapshot;
 }
 
-export async function runDev(cwd: string, options: MavenOptions = {}) {
+/** The Spring Boot module of a multi-module build, and the other modules whose sources it watches; paths are relative to the root. */
+export interface DevModule { path: string; others: string[] }
+
+export async function runDev(cwd: string, options: MavenOptions & { module?: DevModule } = {}) {
   const wrapper = await wrapperPath(cwd);
   if (options.signal?.aborted) return 143;
-  const sources = path.join(cwd, 'src', 'main');
+  const { module } = options;
+  const extra = options.args ?? [];
+  const base = module ? path.join(cwd, module.path) : cwd;
+  const select = module ? ['-pl', module.path] : [];
+  // Maven 3 cannot run one module of a build against its siblings' classes, so the
+  // other modules reach the app as installed JARs and are reinstalled when they change.
+  const install = module ? ['install', '-DskipTests', ...extra] : undefined;
+  const libraries = module ? module.others.map(other => path.join(cwd, other, 'src', 'main')) : [];
+  const sources = path.join(base, 'src', 'main');
   try { await access(sources); }
-  catch { throw new Error('Cannot watch this project: src/main is missing.'); }
-  const classes = path.join(cwd, 'target', 'classes');
-  const backup = path.join(cwd, 'target', '.jpm-classes-backup');
+  catch { throw new Error(`Cannot watch this project: ${module ? `${module.path}/` : ''}src/main is missing.`); }
+  const classes = path.join(base, 'target', 'classes');
+  const backup = path.join(base, 'target', '.jpm-classes-backup');
   const trigger = path.join(classes, '.jpm-reload');
-  await mkdir(classes, { recursive: true });
-  await writeFile(trigger, 'jpm dev started\n');
 
   const jobs = new Set<ReturnType<typeof spawnMaven>>();
-  const start = (args: string[]) => {
+  const start = (args: string[]): ReturnType<typeof spawnMaven> => {
+    // A stop can arrive while a rebuild awaits; nothing starts after it.
+    if (stopped) return { done: Promise.resolve(signalCode(stopSignal)), stop() {} };
     const job = spawnMaven(wrapper, cwd, args, {
       ...options, env: { ...(options.env ?? process.env), SPRING_DEVTOOLS_RESTART_TRIGGER_FILE: '.jpm-reload' },
     });
@@ -171,21 +182,59 @@ export async function runDev(cwd: string, options: MavenOptions = {}) {
     job.done.then(() => jobs.delete(job), () => jobs.delete(job));
     return job;
   };
+  const librarySnapshot = async () => new Map((await Promise.all(libraries.map(async (root, index) =>
+    [...await sourceSnapshot(root)].map(([file, value]) => [`${index}/${file}`, value] as const)))).flat());
   let stopped = false;
+  let stopSignal: NodeJS.Signals = 'SIGTERM';
   let dirty = false;
   let clean = false;
+  let rebuild = false;
+  let cleanReactor = false;
+  // The app is stopped for a module rebuild that has not succeeded yet.
+  let down = false;
+  let wake: (() => void) | undefined;
   let timer: NodeJS.Timeout | undefined;
   let compiling: Promise<void> | undefined;
   let fatalError: unknown;
   let poller: NodeJS.Timeout | undefined;
+  let app: ReturnType<typeof spawnMaven> | undefined;
   const stop = (signal: NodeJS.Signals = 'SIGTERM') => {
+    if (!stopped) stopSignal = signal;
     stopped = true;
     clearTimeout(timer);
     clearInterval(poller);
     for (const job of jobs) job.stop(signal);
+    wake?.();
   };
   const compile = async () => {
-    while (dirty && !stopped) {
+    while ((dirty || rebuild) && !stopped) {
+      if (rebuild && install && app) {
+        rebuild = false;
+        dirty = false;
+        down = true;
+        app.stop();
+        await app.done;
+        if (clean) {
+          clean = false;
+          await rm(classes, { recursive: true, force: true });
+        }
+        const needsCleanReactor = cleanReactor;
+        const goals = needsCleanReactor ? ['clean', ...install] : install;
+        cleanReactor = false;
+        const code = await start([...select, '-am', ...goals]).done;
+        if (stopped) break;
+        if (code === 0) {
+          await mkdir(classes, { recursive: true });
+          await writeFile(trigger, `${Date.now()}\n`);
+          app = start([...select, 'spring-boot:run', ...extra]);
+          down = false;
+          wake?.();
+        } else {
+          cleanReactor ||= needsCleanReactor;
+          console.error('jpm: building the modules failed; fix the source and save again to retry.');
+        }
+        continue;
+      }
       dirty = false;
       const needsClean = clean;
       clean = false;
@@ -197,7 +246,7 @@ export async function runDev(cwd: string, options: MavenOptions = {}) {
         await mkdir(classes, { recursive: true });
         await cp(path.join(backup, '.jpm-reload'), trigger, { preserveTimestamps: true });
       }
-      const code = await start(['compile', ...(options.args ?? [])]).done;
+      const code = await start([...select, 'compile', ...extra]).done;
       if (needsClean && code !== 0) {
         clean = true;
         await rm(classes, { recursive: true, force: true });
@@ -212,43 +261,73 @@ export async function runDev(cwd: string, options: MavenOptions = {}) {
       }
     }
   };
-  const schedule = (needsClean: boolean) => {
+  const schedule = (needsClean: boolean, modules = false) => {
     if (stopped) return;
     dirty = true;
     clean ||= needsClean;
+    // While the app is down, any save retries the module build.
+    rebuild ||= modules || down;
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (compiling || stopped) return;
       compiling = compile().catch((error) => { fatalError = error; stop(); }).finally(() => { compiling = undefined; });
     }, 200);
   };
-  let previous = await sourceSnapshot(sources);
-  const app = start(['spring-boot:run', ...(options.args ?? [])]);
-  let polling = false;
-  // Polling is portable and handles atomic editor saves without native watcher limits.
-  poller = setInterval(async () => {
-    if (polling || stopped) return;
-    polling = true;
-    try {
-      const next = await sourceSnapshot(sources);
-      const removed = [...previous.keys()].some((file) => !next.has(file));
-      const added = [...next.keys()].some((file) => !previous.has(file));
-      const changed = [...next].some(([file, value]) => previous.get(file) !== value);
-      if (removed || changed) schedule(removed || added);
-      previous = next;
-    } catch (error) { fatalError = error; stop(); }
-    finally { polling = false; }
-  }, 300);
   const unlisten = listenForStop(stop, options.signal);
   try {
-    const code = await app.done;
-    if (fatalError) throw fatalError;
-    // A web app runs until it is stopped. Maven reports success when the app fails to start, for example on a busy port.
-    if (code === 0 && !stopped) {
-      console.error('jpm: The Spring application stopped on its own. See the error above. If port 8080 is busy, run jpm dev -- -Dspring-boot.run.arguments=--server.port=8081.');
-      return 1;
+    // Snapshot first, so edits saved while the first build runs still trigger a rebuild.
+    let previous = await sourceSnapshot(sources);
+    let previousLibraries = await librarySnapshot();
+    if (install) {
+      const code = await start([...select, '-am', ...install]).done;
+      if (stopped) return code;
+      if (code !== 0) {
+        console.error('jpm: building the modules failed; see the Maven error above.');
+        return code;
+      }
     }
-    return code;
+    await mkdir(classes, { recursive: true });
+    await writeFile(trigger, 'jpm dev started\n');
+    if (stopped) return signalCode(stopSignal);
+    app = start([...select, 'spring-boot:run', ...extra]);
+    let polling = false;
+    // Polling is portable and handles atomic editor saves without native watcher limits.
+    poller = setInterval(async () => {
+      if (polling || stopped) return;
+      polling = true;
+      try {
+        const next = await sourceSnapshot(sources);
+        const removed = [...previous.keys()].some((file) => !next.has(file));
+        const added = [...next.keys()].some((file) => !previous.has(file));
+        const changed = [...next].some(([file, value]) => previous.get(file) !== value);
+        const nextLibraries = await librarySnapshot();
+        const modules = nextLibraries.size !== previousLibraries.size || [...nextLibraries].some(([file, value]) => previousLibraries.get(file) !== value);
+        if (modules && [...previousLibraries.keys()].some(file => !nextLibraries.has(file))) cleanReactor = true;
+        if (removed || changed || modules) schedule(removed || added, modules);
+        previous = next;
+        previousLibraries = nextLibraries;
+      } catch (error) { fatalError = error; stop(); }
+      finally { polling = false; }
+    }, 300);
+    for (;;) {
+      const current: ReturnType<typeof spawnMaven> = app;
+      const code = await current.done;
+      await compiling;
+      if (fatalError) throw fatalError;
+      if (stopped) return down || app !== current ? signalCode(stopSignal) : code;
+      if (app !== current) continue;
+      if (down) {
+        await new Promise<void>(resolve => { wake = resolve; });
+        if (stopped) return signalCode(stopSignal);
+        continue;
+      }
+      // A web app runs until it is stopped. Maven reports success when the app fails to start, for example on a busy port.
+      if (code === 0) {
+        console.error('jpm: The Spring application stopped on its own. See the error above. If port 8080 is busy, run jpm dev -- -Dspring-boot.run.arguments=--server.port=8081.');
+        return 1;
+      }
+      return code;
+    }
   } finally {
     stop();
     unlisten();

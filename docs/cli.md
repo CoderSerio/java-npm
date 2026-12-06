@@ -12,7 +12,7 @@ Run dependency, development and build commands from the project directory contai
 | `jpm help`, `jpm --help`, `jpm -h` | Show CLI help. |
 | `jpm --version`, `jpm -v` | Print the installed jpm version. |
 | `jpm create [name]` | Create a Spring MVC project. Use `jpm create hello-jpm --java 21 -y` to skip the wizard. |
-| `jpm init [--java <major>]` | Use jpm in an existing single-module Spring Boot Maven project. |
+| `jpm init [--java <major>]` | Use jpm in an existing Spring Boot Maven project. |
 | `jpm install` | Sync the POM and ask Maven to fetch project dependencies and plugins. |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Declare a Maven dependency, sync the POM and resolve dependencies. |
 | `jpm remove <group:artifact>` | Remove a direct dependency from the manifest and POM. |
@@ -84,7 +84,15 @@ Run `jpm init` in an existing Spring Boot project to use its Maven Wrapper with 
 
 jpm uses the highest Java version declared in the project properties or compiler plugin settings, including executions, to select a build JDK. It reads `release`, `target`, `testRelease` and `testTarget`, and the `java.version` and `maven.compiler.*` properties for them, but not `source` settings. Maven applies its own compilation targets. When a source level or external configuration needs a newer JDK, pass the JDK used by your team, for example `jpm init --java 25`.
 
-`jpm init` refuses multi-module builds, projects without the Spring Boot parent or Maven plugin, Java targets below 17, and directories that already have a jpm configuration, before writing anything.
+#### Multi-module builds
+
+Run `jpm init` at the repository root to keep the root and module POMs. From the root, `jpm build` builds the reactor and `jpm dev` starts the sole application. If several modules qualify, run `jpm dev` in the chosen module. A build inside a module includes the modules it needs. When a library file is deleted or renamed, jpm cleans and rebuilds before restarting the app.
+
+Projects explicitly managed with `java.modules` can use `jpm add -w <module>`. See the [multi-module manifest](configuration.md#multi-module-manifest).
+
+`jpm init` refuses modules declared only in profiles or outside the project directory, projects without the Spring Boot parent or Maven plugin, Java targets below 17, and directories that already have, or are inside, a jpm project, before writing anything.
+
+Commands find the project like npm does: from the nearest `package.json` with a `java` configuration, so they also work from a module or source directory.
 
 ## Dependencies and POM
 

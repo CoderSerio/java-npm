@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `jpm init` adds a build JDK selection for existing Spring Boot Maven projects. Dependencies, plugins and compilation targets stay in their original POMs.
+- Run Maven builds and development commands in individual modules. Existing reactors retain their POMs. JSON-managed reactors can declare modules and shared dependency versions in `package.json`.
+- Commands find the project from the nearest `package.json` with a `java` configuration, so they also work from subdirectories.
 - Generated POMs list dependencies in `package.json` order instead of alphabetically, because Maven uses declaration order for the classpath. The next jpm command regenerates existing POMs.
 
 ## 0.1.0-alpha.3
