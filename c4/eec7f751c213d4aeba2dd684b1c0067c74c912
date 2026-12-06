@@ -1,0 +1,25 @@
+docs/cli.md
+  s_37b9d008a9f9ee::t_5b2d47a2add798 85
+docs/cli.zh-CN.md
+  s_37b9d008a9f9ee::t_b7253e03f61f2b 85
+src/init.ts
+  s_37b9d008a9f9ee::t_13dc7f2c883d96 16-17,42,51-53
+test/cli.test.js
+  s_37b9d008a9f9ee::t_a659576374ee3e 523,540-549,569-571
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "c4eec7f751c213d4aeba2dd684b1c0067c74c912",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
