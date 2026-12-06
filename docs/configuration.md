@@ -2,7 +2,7 @@
 
 ## Project manifest
 
-jpm reads the nearest `package.json` with a `java` configuration, from the current directory up to the repository root. Java settings live under `java`; top-level npm dependency fields, if present, are not handled by `jpm install`.
+jpm reads the nearest `package.json` with a `java` configuration, from the current directory up to the repository root (0.1.0-alpha.3 and earlier read only the current directory). Java settings live under `java`; top-level npm dependency fields, if present, are not handled by `jpm install`.
 
 A complete example for Spring Boot 4:
 
@@ -56,6 +56,8 @@ For projects created with `jpm create`, `package.json` is the source of truth. j
 The supported model uses the Spring Boot parent: a single module with the Spring Boot Maven plugin, or a root POM with modules. Custom BOMs, extra plugins/repositories and profiles are not represented.
 
 ### Multi-module manifest
+
+> Not released yet: `java.modules` and `java.versions` are on `main` but not in 0.1.0-alpha.3 or earlier packages.
 
 ```json
 {

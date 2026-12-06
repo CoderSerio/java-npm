@@ -75,6 +75,8 @@ jpm create my-app --java 21 -y
 
 ### `jpm init`
 
+> 尚未发布。`jpm init`、多模块构建和在子目录中运行命令已在 `main` 分支上，但不在 0.1.0-alpha.3 及更早的发布包中，这些版本会报 `Unknown command: init`。
+
 ```sh
 cd existing-spring-app
 jpm init

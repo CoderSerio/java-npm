@@ -75,6 +75,8 @@ Creation fetches a Maven template from the configured Spring Initializr endpoint
 
 ### `jpm init`
 
+> Not released yet. `jpm init`, multi-module builds and running commands from subdirectories are on `main` but not in 0.1.0-alpha.3 or earlier packages, which report `Unknown command: init`.
+
 ```sh
 cd existing-spring-app
 jpm init
