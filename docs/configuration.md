@@ -2,7 +2,7 @@
 
 ## Project manifest
 
-jpm reads `package.json` in the current project directory. Java settings live under `java`; top-level npm dependency fields, if present, are not handled by `jpm install`.
+jpm reads the nearest `package.json` with a `java` configuration, from the current directory up to the repository root. Java settings live under `java`; top-level npm dependency fields, if present, are not handled by `jpm install`.
 
 A complete example for Spring Boot 4:
 
@@ -40,7 +40,9 @@ A complete example for Spring Boot 4:
 | `java.groupId` | Dotted Java identifiers |
 | `java.artifactId` | Lowercase kebab-case artifact name |
 | `java.packageName` | Optional Java package name |
-| `java.dependencies` | Map of Maven `group:artifact` coordinates |
+| `java.dependencies` | Map of Maven `group:artifact` coordinates; with `java.modules`, the dependencies every module inherits |
+| `java.modules` | Multi-module builds: module directory → `{ "dependencies": {…}, "application": true, "artifactId": "…" }`. `application` adds the Spring Boot Maven plugin; `artifactId` defaults to the directory name |
+| `java.versions` | Multi-module builds: coordinate → version, shared by every module through the root POM's `dependencyManagement` |
 | `version` | Optional project/Maven version, default `0.0.1-SNAPSHOT` |
 | `name`, `description` | Optional text used in the generated POM |
 | `java.pom` | `"manual"` when `jpm init` left a hand-maintained `pom.xml`; then `java.version` is the only other Java field (for a multi-module build, its highest target) |
@@ -51,7 +53,36 @@ A dependency value can be an exact version string or an object with `version`, `
 
 `package.json` is the source of truth. jpm writes a standard `pom.xml` with a content digest and refuses to overwrite an unmanaged or manually modified POM. To regenerate intentionally, back up and review the existing POM, remove it, and run `jpm sync`. Dependencies appear in the POM in `package.json` order, which is the order Maven puts them on the classpath. A project adopted with `jpm init` whose POM `package.json` cannot describe keeps `"pom": "manual"`, and jpm never writes its `pom.xml`.
 
-The supported model is a single module with the Spring Boot parent and Maven plugin. Custom BOMs, extra plugins/repositories, profiles, and multi-module configuration are not represented; multi-module builds adopted with `jpm init` keep `"pom": "manual"`. Maven still uses its normal settings for repository access; the JSON format is not a complete Maven model.
+The supported model uses the Spring Boot parent: a single module with the Spring Boot Maven plugin, or a root POM with modules. Custom BOMs, extra plugins/repositories and profiles are not represented.
+
+### Multi-module manifest
+
+```json
+{
+  "name": "shop",
+  "version": "0.0.1-SNAPSHOT",
+  "java": {
+    "version": "21",
+    "springBoot": "4.2.0",
+    "groupId": "com.example",
+    "artifactId": "shop",
+    "dependencies": {},
+    "versions": { "com.google.guava:guava": "33.8.0-jre" },
+    "modules": {
+      "common": { "dependencies": { "com.google.guava:guava": {} } },
+      "app": {
+        "application": true,
+        "dependencies": {
+          "com.example:common": {},
+          "org.springframework.boot:spring-boot-starter-webmvc": {}
+        }
+      }
+    }
+  }
+}
+```
+
+jpm generates the root `pom.xml` (packaging `pom`, the modules, `java.versions` as `dependencyManagement`) and one `pom.xml` per module, each protected by its own digest. Like a pnpm catalog, versions live in `java.versions`, and module dependencies normally omit them; `jpm add` puts versions there. A dependency on another module of the build, such as `com.example:common`, uses the build's version. There are no `package.json` files in the modules. Maven still uses its normal settings for repository access; the JSON format is not a complete Maven model.
 
 Maven resolves transitive dependencies and managed versions. An npm lockfile does not lock Java dependencies, and jpm currently has no separate Java lockfile.
 

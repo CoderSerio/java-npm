@@ -131,3 +131,37 @@ test('init never removes a backup it did not create', async t => {
   await assert.rejects(initProject(cwd), /too many open files/);
   assert.equal(await fs.readFile(path.join(cwd, 'pom.xml.bak'), 'utf8'), 'mine');
 });
+
+test('init undoes a partial multi-module takeover, restoring the POMs it already replaced', async t => {
+  const { initProject } = await import('../dist/init.js');
+  const cwd = await project(t);
+  const root = pom.replace('<properties>', '<packaging>pom</packaging>\n\t<modules><module>app</module></modules>\n\t<properties>').replace(/\t<dependencies>[\s\S]*<\/build>\n/, '');
+  const app = `<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+\t<modelVersion>4.0.0</modelVersion>
+\t<!-- the application -->
+\t<parent><groupId>com.example</groupId><artifactId>demo</artifactId><version>0.0.1-SNAPSHOT</version></parent>
+\t<artifactId>app</artifactId>
+\t<build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
+</project>
+`;
+  await fs.writeFile(path.join(cwd, 'pom.xml'), root);
+  await fs.mkdir(path.join(cwd, 'app'));
+  await fs.writeFile(path.join(cwd, 'app/pom.xml'), app);
+  const rename = fs.rename;
+  mock.method(fs, 'rename', async (from, to) => {
+    if (to === path.join(cwd, 'app', 'pom.xml')) throw new Error('cannot write app/pom.xml');
+    return rename(from, to);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.restoreAll(); syncBuiltinESMExports(); });
+  await assert.rejects(initProject(cwd), /^Error: cannot write app\/pom\.xml$/);
+  assert.equal(await fs.readFile(path.join(cwd, 'pom.xml'), 'utf8'), root);
+  assert.equal(await fs.readFile(path.join(cwd, 'app/pom.xml'), 'utf8'), app);
+  for (const file of ['package.json', 'pom.xml.bak', 'app/pom.xml.bak']) assert.equal(await exists(path.join(cwd, file)), false, file);
+  mock.restoreAll();
+  syncBuiltinESMExports();
+  const result = await initProject(cwd);
+  assert.equal(result.mode, 'managed');
+  assert.equal(result.backup, 'pom.xml.bak, app/pom.xml.bak');
+});

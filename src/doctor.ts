@@ -137,9 +137,10 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   } else if (manifest) {
     try {
       const pom = await inspectPom(cwd, manifest);
-      if (pom.status === 'current') add('POM', 'ok', 'pom.xml matches package.json.');
-      else if (pom.status === 'missing' || pom.status === 'stale') add('POM', 'error', pom.status === 'missing' ? 'pom.xml is missing.' : 'pom.xml is out of date with package.json.', 'Run jpm sync.');
-      else add('POM', 'error', pom.detail ?? 'pom.xml contains manual or unmanaged changes.', 'Back up and review pom.xml before removing it and running jpm sync.');
+      const modules = Object.keys(manifest.java.modules ?? {}).length;
+      if (pom.status === 'current') add('POM', 'ok', modules ? `pom.xml and ${modules} module POM${modules === 1 ? '' : 's'} match package.json.` : 'pom.xml matches package.json.');
+      else if (pom.status === 'missing' || pom.status === 'stale') add('POM', 'error', pom.status === 'missing' ? `${pom.file} is missing.` : `${pom.file} is out of date with package.json.`, 'Run jpm sync.');
+      else add('POM', 'error', pom.detail ?? `${pom.file} contains manual or unmanaged changes.`, `Back up and review ${pom.file} before removing it and running jpm sync.`);
     } catch (error) {
       add('POM', 'error', errorMessage(error), 'Check access to pom.xml and review the project configuration.');
     }

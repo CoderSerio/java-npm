@@ -87,15 +87,24 @@ jpm init
 
 #### <a id="multi-module-builds"></a>多模块构建
 
-在根 `pom.xml` 所在目录运行 `jpm init`。jpm 读取 `<modules>` 中列出的模块以及每个模块自己的 Java 目标；`package.json` 记录其中最高的一个，因为 JDK 需要能构建所有模块。多模块项目的 POM 始终由你维护（`"pom": "manual"`）。
+在根 `pom.xml` 所在目录运行 `jpm init`。jpm 读取 `<modules>` 中列出的模块以及每个模块自己的 Java 目标。
 
-和 npm workspaces 一样，命令作用于运行时所在的模块：
+- 如果 `package.json` 能描述根 POM 和每个模块的 POM，jpm 会全部接管：`java.modules` 列出各个模块及其依赖，`java.versions` 保存根 POM `dependencyManagement` 中共用的版本（见[多模块清单](configuration.zh-CN.md#multi-module-manifest)）。
+- 否则所有 POM 都由你维护（`"pom": "manual"`），`package.json` 记录其中最高的 Java 目标，因为 JDK 需要能构建所有模块。
+
+和 npm workspaces 一样，命令作用于运行时所在的模块，也可以用 `-w <module>` 指定：
 
 ```sh
-jpm test                 # 整个构建
-cd order && jpm test     # order 及其依赖的模块（-pl order -am）
-cd app && jpm dev        # 运行 app 中的 Spring Boot 应用
+jpm test                          # 整个构建
+cd order && jpm test              # order 及其依赖的模块（-pl order -am）
+cd order && jpm add com.google.guava:guava   # 加到 order，版本写入 java.versions
+jpm add org.assertj:assertj-core --scope test -w order
+jpm add com.example:common -w order          # 依赖另一个模块，使用构建自己的版本
+jpm list                          # 列出所有模块的依赖
+cd app && jpm dev                 # 运行 app 中的 Spring Boot 应用
 ```
+
+在根目录运行 `add` 和 `remove` 时，修改的是所有模块共同继承的 `java.dependencies`。
 
 在根目录运行 `jpm dev` 时，会启动唯一声明了 `spring-boot-maven-plugin` 的模块；有多个时，到其中一个模块里运行。Maven 3 无法让一个模块直接使用兄弟模块的 class 运行，所以 `jpm dev` 会先把应用模块及其依赖的模块安装到本地 Maven 仓库（`install -DskipTests`）。修改应用模块会经由 DevTools 重新编译并重启；修改其他模块会重新安装它们并重启应用。
 

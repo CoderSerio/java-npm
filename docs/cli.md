@@ -87,15 +87,24 @@ jpm init
 
 #### Multi-module builds
 
-Run `jpm init` in the directory of the root `pom.xml`. jpm reads the modules listed under `<modules>`, and each module's own Java target; `package.json` records the highest one, because the JDK must build every module. The POMs always stay yours (`"pom": "manual"`).
+Run `jpm init` in the directory of the root `pom.xml`. jpm reads the modules listed under `<modules>` and each module's own Java target.
 
-Like npm workspaces, a command applies to the module it is run in:
+- If `package.json` can describe the root POM and every module POM, jpm takes them all over: `java.modules` lists the modules and their dependencies, and `java.versions` holds the shared versions from the root's `dependencyManagement` (see [multi-module manifest](configuration.md#multi-module-manifest)).
+- Otherwise every POM stays yours (`"pom": "manual"`), and `package.json` records the highest Java target, because the JDK must build every module.
+
+Like npm workspaces, a command applies to the module it is run in, and `-w <module>` names one:
 
 ```sh
-jpm test                 # the whole build
-cd order && jpm test     # order and the modules it depends on (-pl order -am)
-cd app && jpm dev        # run the Spring Boot application in app
+jpm test                          # the whole build
+cd order && jpm test              # order and the modules it depends on (-pl order -am)
+cd order && jpm add com.google.guava:guava   # order depends on it; its version goes to java.versions
+jpm add org.assertj:assertj-core --scope test -w order
+jpm add com.example:common -w order          # another module, at the build's version
+jpm list                          # every module's dependencies
+cd app && jpm dev                 # run the Spring Boot application in app
 ```
+
+At the root, `add` and `remove` change `java.dependencies`, which every module inherits.
 
 `jpm dev` at the root starts the only module that declares `spring-boot-maven-plugin`; with several, run it in one of them. Maven 3 cannot run one module against its siblings' classes, so `jpm dev` first installs the application module and the modules it depends on into the local Maven repository (`install -DskipTests`). Edits in the application module recompile and restart through DevTools; edits in other modules reinstall them and restart the application.
 

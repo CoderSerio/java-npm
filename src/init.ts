@@ -5,7 +5,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { wrapperPath } from './maven.js';
-import { atomicWrite, findProject, renderPom, validateManifest, type AnyManifest, type JavaDependency, type ProjectManifest } from './project.js';
+import { atomicWrite, findProject, renderPoms, validateManifest, type AnyManifest, type JavaDependency, type ProjectManifest } from './project.js';
 
 export interface InitResult {
   mode: 'managed' | 'manual';
@@ -59,6 +59,8 @@ export interface MavenModule {
   path: string;
   /** Builds a Spring Boot application (declares spring-boot-maven-plugin). */
   boot: boolean;
+  /** Absolute path of its POM. */
+  file: string;
   xml: string;
   project: Record<string, unknown>;
   /** Properties inherited from the aggregating POMs, overridden by its own. */
@@ -85,7 +87,7 @@ export async function readModules(root: string, project?: Record<string, unknown
       }
       const module = parsePom(xml, `${relative}/${path.basename(file)}`);
       const merged = { ...properties, ...(isRecord(module.properties) ? module.properties : {}) };
-      found.push({ path: relative, boot: plugins(module).some(plugin => plugin.artifactId === 'spring-boot-maven-plugin'), xml, project: module, properties: merged });
+      found.push({ path: relative, file, boot: plugins(module).some(plugin => plugin.artifactId === 'spring-boot-maven-plugin'), xml, project: module, properties: merged });
       await visit(path.dirname(file), module, merged, depth + 1);
     }
   };
@@ -120,40 +122,137 @@ function javaTargets(project: Record<string, unknown>, properties: Record<string
 
 const major = (version: string) => Number(version.replace(/^1\./, ''));
 
-/** The manifest that regenerates the same Maven model, or why there is none. */
-function adopt(project: Record<string, unknown>, version: string, existing?: Record<string, unknown>): ProjectManifest | string {
-  if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent') return 'it does not use spring-boot-starter-parent as its parent';
+function dependenciesOf(project: Record<string, unknown>, internal = new Set<string>()) {
   const dependencies: Record<string, JavaDependency> = {};
   for (const dependency of records(field(project.dependencies, 'dependency'))) {
+    const coordinate = `${dependency.groupId}:${dependency.artifactId}`;
     const value: Record<string, unknown> = {};
-    for (const key of ['version', 'scope']) if (dependency[key] !== undefined) value[key] = dependency[key];
+    // Modules of the build depend on each other at the build's own version.
+    if (dependency.version !== undefined && !(internal.has(coordinate) && dependency.version === '${project.version}')) value.version = dependency.version;
+    if (dependency.scope !== undefined) value.scope = dependency.scope;
     if (dependency.optional !== undefined) value.optional = dependency.optional === 'true' ? true : dependency.optional === 'false' ? false : dependency.optional;
-    dependencies[`${dependency.groupId}:${dependency.artifactId}`] = value as JavaDependency;
+    dependencies[coordinate] = value as JavaDependency;
   }
-  const base = existing ?? {
-    name: project.artifactId, version: project.version, description: project.description, private: true,
-    scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' },
-  };
+  return dependencies;
+}
+
+/** The elements of a Maven model that differ from the one package.json generates. */
+function differences(original: unknown, xml: string) {
+  const model = normalize(original);
+  const rendered = normalize(field(parser.parse(xml), 'project'));
+  const keys = [...new Set([model, rendered].flatMap(item => isRecord(item) ? Object.keys(item) : []))];
+  return keys.filter(key => !isDeepStrictEqual(field(model, key), field(rendered, key)));
+}
+
+/** The manifest that regenerates the same Maven models, or why there is none. */
+function adopt(project: Record<string, unknown>, version: string, existing?: Record<string, unknown>, modules: MavenModule[] = []): ProjectManifest | string {
+  if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent') return 'it does not use spring-boot-starter-parent as its parent';
+  const renamed = modules.find(module => path.basename(module.file) !== 'pom.xml');
+  if (renamed) return `module ${renamed.path} uses ${path.basename(renamed.file)}, and jpm generates pom.xml`;
+  const internal = new Set(modules.map(module => `${project.groupId}:${module.project.artifactId}`));
+  const versions = Object.fromEntries(records(field(field(project.dependencyManagement, 'dependencies'), 'dependency')).map(dependency => [`${dependency.groupId}:${dependency.artifactId}`, dependency.version]));
+  const scripts = { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' };
+  const base = existing ?? (modules.length
+    ? { name: project.name, version: project.version, description: project.description, private: true, scripts }
+    : { name: project.artifactId, version: project.version, description: project.description, private: true, scripts });
   const manifest = { ...base, java: {
-    version, springBoot: field(project.parent, 'version'), groupId: project.groupId, artifactId: project.artifactId, dependencies,
+    version, springBoot: field(project.parent, 'version'), groupId: project.groupId, artifactId: project.artifactId, dependencies: dependenciesOf(project),
+    ...(modules.length ? {
+      modules: Object.fromEntries(modules.map(module => [module.path, {
+        ...(module.project.artifactId !== module.path.split('/').at(-1) ? { artifactId: module.project.artifactId } : {}),
+        ...(module.boot ? { application: true } : {}),
+        dependencies: dependenciesOf(module.project, internal),
+      }])),
+      ...(Object.keys(versions).length ? { versions } : {}),
+    } : {}),
   } } as ProjectManifest;
   let rendered;
   try {
     validateManifest(manifest);
-    rendered = normalize(field(parser.parse(renderPom(manifest)), 'project'));
+    rendered = new Map(renderPoms(manifest));
   } catch (error) {
     return `package.json cannot describe it: ${errorMessage(error)}`;
   }
-  const original = normalize(project);
-  if (isDeepStrictEqual(original, rendered)) return manifest;
-  const keys = [...new Set([original, rendered].flatMap(model => isRecord(model) ? Object.keys(model) : []))];
-  const differences = keys.filter(key => !isDeepStrictEqual(field(original, key), field(rendered, key)));
-  const identity = existing ? differences.filter(key => ['name', 'version', 'description'].includes(key)) : [];
-  const settings = differences.filter(key => !identity.includes(key)).map(key => `<${key}>`);
+  const root = differences(project, rendered.get('pom.xml') as string);
+  const identity = existing ? root.filter(key => ['name', 'version', 'description'].includes(key)) : [];
+  const settings = root.filter(key => !identity.includes(key)).map(key => `<${key}>`);
+  const moduleSettings = modules.flatMap(module => {
+    const keys = differences(module.project, rendered.get(`${module.path}/pom.xml`) as string);
+    return keys.length ? [`${keys.map(key => `<${key}>`).join(', ')} in ${module.path}/pom.xml`] : [];
+  });
+  if (!settings.length && !identity.length && !moduleSettings.length) return manifest;
   return [
     ...(settings.length ? [`package.json cannot describe its ${settings.join(', ')}`] : []),
+    ...(moduleSettings.length ? [`package.json cannot describe ${moduleSettings.join('; ')}`] : []),
     ...(identity.length ? [`the ${identity.join(', ')} in pom.xml differ from package.json`] : []),
   ].join(' and ');
+}
+
+const lookupComment = '<!-- lookup parent from repository -->';
+
+/**
+ * Write package.json and the generated POMs. POMs with comments are first copied to .bak files,
+ * because generated POMs do not keep them. Any failure undoes every step, so init can be retried.
+ */
+async function writeAdoption(cwd: string, packageText: string, originalText: string | undefined, poms: Array<{ file: string; xml: string; contents: string }>) {
+  const packageFile = path.join(cwd, 'package.json');
+  const backups: string[] = [];
+  try {
+    for (const pom of poms) {
+      if (!pom.xml.replaceAll(lookupComment, '').includes('<!--')) continue;
+      const name = `${pom.file}.bak`;
+      const handle = await open(path.join(cwd, name), 'wx').catch(error => {
+        if (errorCode(error) === 'EEXIST') throw new Error(`${name} already exists. Move it aside, then run jpm init again.`);
+        throw error;
+      });
+      // The exclusive open succeeded, so a partial copy is this attempt's to remove.
+      backups.push(name);
+      try {
+        await handle.writeFile(pom.xml);
+        await handle.close();
+      } catch (error) {
+        await handle.close().catch(() => {});
+        throw error;
+      }
+    }
+  } catch (error) {
+    const left = [];
+    for (const name of backups) if (await rm(path.join(cwd, name), { force: true }).then(() => false, () => true)) left.push(name);
+    if (left.length) throw new Error(`${errorMessage(error)} Delete ${left.join(' and ')} before running jpm init again.`);
+    throw error;
+  }
+  let savedManifest = false;
+  const written: typeof poms = [];
+  try {
+    await atomicWrite(packageFile, packageText);
+    savedManifest = true;
+    for (const pom of poms) {
+      await atomicWrite(path.join(cwd, pom.file), pom.contents);
+      written.push(pom);
+    }
+  } catch (error) {
+    // Undo every step so jpm init can be retried, and say what could not be undone.
+    const leftovers = [];
+    const kept = new Set<string>();
+    for (const pom of written.reverse()) {
+      await atomicWrite(path.join(cwd, pom.file), pom.xml).catch(() => {
+        kept.add(`${pom.file}.bak`);
+        leftovers.push(`restore ${pom.file}${backups.includes(`${pom.file}.bak`) ? ` from ${pom.file}.bak` : ' from version control'}`);
+      });
+    }
+    if (savedManifest) {
+      try {
+        if (originalText === undefined) await rm(packageFile, { force: true });
+        else await atomicWrite(packageFile, originalText);
+      } catch { leftovers.push('remove the java configuration from package.json'); }
+    }
+    for (const name of backups) {
+      if (!kept.has(name)) await rm(path.join(cwd, name), { force: true }).catch(() => leftovers.push(`delete ${name}`));
+    }
+    if (leftovers.length) throw new Error(`${errorMessage(error)} Before running jpm init again, ${leftovers.join(' and ')}.`);
+    throw error;
+  }
+  return backups;
 }
 
 /** Adopt the Spring Boot Maven project in cwd by adding a java configuration to package.json. */
@@ -214,49 +313,16 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
     throw new Error('Could not read the Java version from pom.xml. Pass it explicitly, for example jpm init --java 21.');
   }
 
-  // jpm can only take over a POM it is able to replace.
-  const writable = !(await lstat(pomFile)).isSymbolicLink() && await access(pomFile, constants.W_OK).then(() => true, () => false);
-  const adopted = modules.length ? `it builds ${modules.length} modules (${modules.map(module => module.path).join(', ')}) and jpm generates single-module POMs only`
-    : writable ? adopt(project, String(version), existing) : 'pom.xml is a symlink or not writable';
+  // jpm can only take over POMs it is able to replace.
+  const replaceable = async (file: string) => !(await lstat(file)).isSymbolicLink() && await access(file, constants.W_OK).then(() => true, () => false);
+  let writable = await replaceable(pomFile);
+  for (const module of modules) writable &&= await replaceable(module.file);
+  const adopted = writable ? adopt(project, String(version), existing, modules) : `${modules.length ? 'a POM' : 'pom.xml'} is a symlink or not writable`;
   if (typeof adopted !== 'string') {
-    // The generated POM has the same Maven model; only comments would be lost, so keep a copy when there are some.
-    let backup: string | undefined;
-    if (xml.replaceAll('<!-- lookup parent from repository -->', '').includes('<!--')) {
-      const backupFile = path.join(cwd, 'pom.xml.bak');
-      const handle = await open(backupFile, 'wx').catch(error => {
-        if (errorCode(error) === 'EEXIST') throw new Error('pom.xml.bak already exists. Move it aside, then run jpm init again.');
-        throw error;
-      });
-      // The exclusive open succeeded, so a partial copy is this attempt's to remove.
-      try {
-        await handle.writeFile(xml);
-        await handle.close();
-      } catch (error) {
-        await handle.close().catch(() => {});
-        if (await rm(backupFile, { force: true }).then(() => false, () => true)) throw new Error(`${errorMessage(error)} Delete pom.xml.bak before running jpm init again.`);
-        throw error;
-      }
-      backup = 'pom.xml.bak';
-    }
-    let savedManifest = false;
-    try {
-      await atomicWrite(packageFile, `${JSON.stringify(adopted, null, indent)}\n`);
-      savedManifest = true;
-      await atomicWrite(pomFile, renderPom(adopted));
-    } catch (error) {
-      // Undo every step so jpm init can be retried, and say what could not be undone.
-      const leftovers = [];
-      if (savedManifest) {
-        try {
-          if (originalText === undefined) await rm(packageFile, { force: true });
-          else await atomicWrite(packageFile, originalText);
-        } catch { leftovers.push('remove the java configuration from package.json'); }
-      }
-      if (backup) await rm(path.join(cwd, backup), { force: true }).catch(() => leftovers.push(`delete ${backup}`));
-      if (leftovers.length) throw new Error(`${errorMessage(error)} Before running jpm init again, ${leftovers.join(' and ')}.`);
-      throw error;
-    }
-    return { mode: 'managed', manifest: adopted, backup };
+    const originals = new Map([['pom.xml', xml], ...modules.map(module => [`${module.path}/pom.xml`, module.xml] as const)]);
+    const backups = await writeAdoption(cwd, `${JSON.stringify(adopted, null, indent)}\n`, originalText,
+      renderPoms(adopted).map(([file, contents]) => ({ file, contents, xml: originals.get(file) as string })));
+    return { mode: 'managed', manifest: adopted, ...(backups.length ? { backup: backups.join(', ') } : {}), ...(modules.length ? { modules: modules.map(module => module.path) } : {}) };
   }
   const manifest = { ...(existing ?? { name: path.basename(path.resolve(cwd)), private: true, scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' } }), java: { version: String(version), pom: 'manual' as const } };
   await atomicWrite(packageFile, `${JSON.stringify(manifest, null, indent)}\n`);

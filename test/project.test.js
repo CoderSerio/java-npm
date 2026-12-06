@@ -45,12 +45,12 @@ test('sync is stable and refuses to destroy a manually edited or unmanaged POM',
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const manifest = project();
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
-  assert.deepEqual(await inspectPom(cwd), { status: 'missing' });
+  assert.deepEqual(await inspectPom(cwd), { status: 'missing', file: 'pom.xml' });
   const rendered = await syncPom(cwd);
   assert.equal(await syncPom(cwd), rendered);
   assert.deepEqual(await inspectPom(cwd), { status: 'current' });
   manifest.java.dependencies['org.example:utility'] = '2.0.0';
-  assert.deepEqual(await inspectPom(cwd, manifest), { status: 'stale' });
+  assert.deepEqual(await inspectPom(cwd, manifest), { status: 'stale', file: 'pom.xml' });
   assert.equal(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), rendered);
   await saveProject(cwd, manifest);
   assert.equal((await readProject(cwd)).java.dependencies['org.example:utility'], '2.0.0');

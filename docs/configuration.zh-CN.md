@@ -2,7 +2,7 @@
 
 ## <a id="project-manifest"></a>项目清单
 
-jpm 读取当前项目目录下的 `package.json`，Java 相关设置都放在 `java` 字段中。即使存在顶层的 npm 依赖字段，`jpm install` 也不会处理它们。
+jpm 从当前目录向上（直到仓库根目录）读取最近的、带有 `java` 配置的 `package.json`，Java 相关设置都放在 `java` 字段中。即使存在顶层的 npm 依赖字段，`jpm install` 也不会处理它们。
 
 Spring Boot 4 项目的完整示例：
 
@@ -40,7 +40,9 @@ Spring Boot 4 项目的完整示例：
 | `java.groupId` | 以点分隔的 Java 标识符 |
 | `java.artifactId` | 小写 kebab-case 的构件名 |
 | `java.packageName` | 可选的 Java 包名 |
-| `java.dependencies` | 以 Maven `group:artifact` 坐标为键的映射 |
+| `java.dependencies` | 以 Maven `group:artifact` 坐标为键的映射；有 `java.modules` 时，是所有模块共同继承的依赖 |
+| `java.modules` | 多模块构建：模块目录 → `{ "dependencies": {…}, "application": true, "artifactId": "…" }`。`application` 会加上 Spring Boot Maven 插件；`artifactId` 默认是目录名 |
+| `java.versions` | 多模块构建：坐标 → 版本，通过根 POM 的 `dependencyManagement` 供所有模块共用 |
 | `version` | 可选的项目/Maven 版本，默认 `0.0.1-SNAPSHOT` |
 | `name`, `description` | 可选文本，写入生成的 POM |
 | `java.pom` | `jpm init` 保留手动维护的 `pom.xml` 时为 `"manual"`；此时 `java` 中只允许再有 `java.version`（多模块构建取其中最高的编译目标） |
@@ -51,7 +53,36 @@ Spring Boot 4 项目的完整示例：
 
 `package.json` 是唯一的配置来源。jpm 写出标准的 `pom.xml` 并附带内容摘要；遇到不由 jpm 管理或被手动修改过的 POM 时拒绝覆盖。确实需要重新生成时，先备份并检查现有 POM，删除后再运行 `jpm sync`。POM 中依赖的顺序与 `package.json` 一致，这也是 Maven 排列 classpath 的顺序。用 `jpm init` 接手、但 `package.json` 无法描述其 POM 的项目会记录 `"pom": "manual"`，jpm 不会写入它的 `pom.xml`。
 
-支持的模型是使用 Spring Boot parent 和 Maven 插件的单模块项目。自定义 BOM、额外的插件或仓库、profile 以及多模块配置都无法表达。Maven 访问仓库时仍使用它自己的 settings；这份 JSON 并不是完整的 Maven 模型。
+支持的模型以 Spring Boot parent 为父 POM：带 Spring Boot Maven 插件的单模块项目，或带有多个模块的根 POM。自定义 BOM、额外的插件或仓库以及 profile 都无法表达。
+
+### <a id="multi-module-manifest"></a>多模块清单
+
+```json
+{
+  "name": "shop",
+  "version": "0.0.1-SNAPSHOT",
+  "java": {
+    "version": "21",
+    "springBoot": "4.2.0",
+    "groupId": "com.example",
+    "artifactId": "shop",
+    "dependencies": {},
+    "versions": { "com.google.guava:guava": "33.8.0-jre" },
+    "modules": {
+      "common": { "dependencies": { "com.google.guava:guava": {} } },
+      "app": {
+        "application": true,
+        "dependencies": {
+          "com.example:common": {},
+          "org.springframework.boot:spring-boot-starter-webmvc": {}
+        }
+      }
+    }
+  }
+}
+```
+
+jpm 生成根 `pom.xml`（packaging 为 `pom`，列出模块，并把 `java.versions` 写成 `dependencyManagement`），以及每个模块各自的 `pom.xml`，每个文件都有自己的内容摘要保护。和 pnpm catalog 一样，版本统一放在 `java.versions`，模块中的依赖通常不写版本；`jpm add` 会把版本写到这里。依赖同一构建中的其他模块（比如 `com.example:common`）时，使用构建自己的版本。模块目录中不需要 `package.json`。Maven 访问仓库时仍使用它自己的 settings；这份 JSON 并不是完整的 Maven 模型。
 
 传递依赖和受管版本由 Maven 解析。npm 的 lockfile 不会锁定 Java 依赖，jpm 目前也没有单独的 Java lockfile。
 

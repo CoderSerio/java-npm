@@ -3,7 +3,7 @@
 ## Unreleased
 
 - `jpm init` adopts an existing single-module Spring Boot Maven project. jpm takes over the POM when `package.json` can describe it, and otherwise leaves `pom.xml` to you while dev, test, build and JDK commands still work.
-- `jpm init` also adopts multi-module builds with hand-maintained POMs. Like npm workspaces, commands apply to the module they run in, and `jpm dev` runs the application module, reinstalling and restarting when other modules change.
+- `jpm init` also adopts multi-module builds. When `package.json` can describe every POM, jpm generates the root and module POMs from `java.modules`, with shared versions in `java.versions`; otherwise the POMs stay hand-maintained. Like npm workspaces, commands apply to the module they run in (`-w <module>` names one), and `jpm dev` runs the application module, reinstalling and restarting it when other modules change.
 - Commands find the project from the nearest `package.json` with a `java` configuration, so they also work from subdirectories.
 - Generated POMs list dependencies in `package.json` order instead of alphabetically, because Maven uses declaration order for the classpath. The next jpm command regenerates existing POMs.
 

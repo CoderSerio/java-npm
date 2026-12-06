@@ -23,7 +23,9 @@ export async function managedCoordinates(cwd: string, env: NodeJS.ProcessEnv, ma
   const model = path.join(directory, 'pom.xml');
   try {
     // The manifest may be newer than pom.xml. Resolve its parent without adding the unresolved dependency.
-    await writeFile(model, renderPom({ ...manifest, java: { ...manifest.java, dependencies: {} } }));
+    // Only the parent matters here, so a multi-module root is rendered as a plain project.
+    const { modules: _modules, versions: _versions, ...java } = manifest.java;
+    await writeFile(model, renderPom({ ...manifest, java: { ...java, dependencies: {} } }));
     const code = await runMaven(cwd, ['-q', '-f', path.relative(cwd, model), 'help:effective-pom', '-Doutput=effective.xml'], { env, stdio: 'ignore' });
     if (code !== 0) throw new Error('unreadable');
     const project = parseXml(await readFile(path.join(directory, 'effective.xml'), 'utf8'), 'The effective POM');
