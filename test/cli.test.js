@@ -117,10 +117,10 @@ async function switchingFixture(t) {
   // This HOME belongs only to child processes, so --global cannot touch the real user config.
   const env = { ...process.env, HOME: userDirectory, JAVA_HOME: path.join(jdks, '17'), SDKMAN_CANDIDATES_DIR: path.dirname(jdks), PATH: '/usr/bin:/bin' };
   const run = (args, location = cwd) => execute(process.execPath, [binary, ...args], { cwd: location, env });
-  const runWithFetch = async (args, source) => {
+  const runWithFetch = async (args, source, location = cwd) => {
     const preload = path.join(directory, 'fetch.mjs');
     await writeFile(preload, source);
-    return execute(process.execPath, ['--import', preload, binary, ...args], { cwd, env, timeout: 15_000 });
+    return execute(process.execPath, ['--import', preload, binary, ...args], { cwd: location, env, timeout: 15_000 });
   };
   return { cwd, userDirectory, standalone, jdks, manifest, env, run, runWithFetch };
 }
@@ -439,7 +439,7 @@ test('outdated lists pinned versions behind their latest release, and update mov
     const [release, versions] = entry[1];
     return new Response('<metadata><versioning><release>' + release + '</release><versions>' + versions.map(version => '<version>' + version + '</version>').join('') + '</versions></versioning></metadata>');
   };`;
-  const result = args => runWithFetch(args, metadata).then(output => ({ code: 0, ...output }), error => error);
+  const result = (args, location = cwd) => runWithFetch(args, metadata, location).then(output => ({ code: 0, ...output }), error => error);
   const saved = async () => JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java;
 
   // Like npm outdated: wanted stays in the major version, latest does not, and something behind exits with 1.
@@ -453,7 +453,8 @@ test('outdated lists pinned versions behind their latest release, and update mov
   assert.match(outdated.stderr, /could not check org\.example:private: .*was not found/);
 
   const updated = await result(['update']);
-  assert.equal(updated.code, 0, updated.stderr);
+  assert.equal(updated.code, 1, updated.stderr);
+  assert.match(JSON.parse(outdated.stdout).errors['org.example:private'], /not found/);
   assert.match(updated.stdout, /org\.example:library 1\.2\.0 → 1\.3\.1 \(java\.dependencies\)/);
   assert.match(updated.stdout, /3 pinned versions have a newer major release; jpm update --latest moves to it\./);
   let java = await saved();
@@ -494,6 +495,19 @@ test('outdated lists pinned versions behind their latest release, and update mov
     ['org.example:library', 'java.versions'],
     ['org.example:current', 'java.modules.app.dependencies'],
   ]);
+
+  await mkdir(path.join(cwd, 'app'), { recursive: true });
+  await writeFile(path.join(cwd, 'mvnw'), '#!/bin/sh\nprintf "%s\\n" "$@" > args.txt\n', { mode: 0o755 });
+  const scoped = await result(['up', '-w', 'app', '--latest']);
+  assert.equal(scoped.code, 0, scoped.stderr);
+  assert.deepEqual((await saved()).versions, { 'org.example:library': '1.2.0' });
+  assert.deepEqual((await readFile(path.join(cwd, 'args.txt'), 'utf8')).trim().split('\n').slice(0, 3), ['-pl', 'app', '-am']);
+  for (const current of ['2.0.0-RC1', '1.0.0.RELEASE']) {
+    manifest.java.modules.app.dependencies['org.example:current'] = current;
+    await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+    const report = await result(['outdated', '--json'], path.join(cwd, 'app'));
+    assert.deepEqual(JSON.parse(report.stdout).dependencies.map(row => row.latest), ['2.0.0']);
+  }
 
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ java: { version: '17', pom: 'manual' } }));
   assert.match((await result(['outdated'])).stderr, /keeps them in pom\.xml.*versions:display-dependency-updates/);

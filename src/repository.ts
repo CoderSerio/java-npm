@@ -80,12 +80,16 @@ export async function latestRelease(coordinate: string, request: typeof fetch = 
   return version;
 }
 
+export function releaseBase(version: string) {
+  return version.replace(preRelease, '.').replace(/[.-](?:final|ga|release)(?=[.-]|$)/ig, '').replace(/[.-]$/, '');
+}
+
 /**
  * Order release versions: numeric parts numerically, a number above a qualifier, and qualifiers as text.
  * A qualifier against a missing part counts as equal, so 33.0.0-jre and 33.0.0 tie.
  */
 export function compareVersions(a: string, b: string) {
-  const [left, right] = [a.split(/[.-]/), b.split(/[.-]/)];
+  const [left, right] = [releaseBase(a).split(/[.-]/), releaseBase(b).split(/[.-]/)];
   for (let index = 0; index < Math.max(left.length, right.length); index++) {
     const [x, y] = [left[index], right[index]];
     const [xNumber, yNumber] = [/^\d+$/.test(x ?? '0'), /^\d+$/.test(y ?? '0')];
@@ -96,5 +100,5 @@ export function compareVersions(a: string, b: string) {
     else if (xNumber !== yNumber) return xNumber ? 1 : -1;
     else if (x !== y) return x < y ? -1 : 1;
   }
-  return 0;
+  return Number(preRelease.test(b)) - Number(preRelease.test(a));
 }

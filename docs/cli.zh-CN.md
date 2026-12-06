@@ -17,8 +17,8 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 声明 Maven 依赖、同步 POM 并解析依赖。 |
 | `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
 | `jpm list [--json]` | 列出 `package.json` 声明的直接依赖。 |
-| `jpm outdated [--json]` | 列出有新版本的固定版本，包括 Spring Boot。 |
-| `jpm update [group:artifact...] [--latest]` | 在主版本内更新固定版本，或更新到最新版本。 |
+| `jpm outdated [--json] [-w <module>]` | 列出有新版本的固定版本，包括 Spring Boot。 |
+| `jpm update [group:artifact...] [--latest] [-w <module>]` | 在主版本内更新固定版本，或更新到最新版本。 |
 | `jpm tree` | 查看 Maven 解析的依赖树，包含传递依赖。 |
 | `jpm sync` | 根据 `package.json` 重新生成 `pom.xml`。 |
 | `jpm dev` | 启动 Spring Boot，保存代码并编译成功后重启应用。 |
@@ -119,9 +119,11 @@ jpm add org.apache.commons:commons-lang3@3.20.0
 
 ### `jpm outdated`
 
-> 尚未发布：`jpm outdated` 和 `jpm update` 已在 `main` 分支上，但不在 0.1.0-alpha.3 及更早的发布包中。
+> 开发版命令。先运行 `jpm --version` 和 `jpm --help` 确认已安装版本提供这两个命令。
 
 和 `npm outdated` 一样，`jpm outdated` 列出 `package.json` 中固定的、在 Maven 仓库（`JPM_MAVEN_REPOSITORY`）上有更新稳定版的版本：Spring Boot（即 `org.springframework.boot:spring-boot-starter-parent`）、依赖版本和 `java.versions`。输出当前版本、wanted 版本（同一主版本内最新）和 latest 版本；有落后的版本时以 1 退出。由 Spring Boot 管理的版本跟随 Spring Boot。RC 和里程碑版本不会推荐，Guava 的 `-jre` 这类变体会保持不变。
+
+在根目录查询所有固定版本。在模块目录或指定 `-w <module>` 时仅查询该模块自己声明的版本。Spring Boot 和共享版本在根目录管理。程序可读取 `--json` 的 `dependencies` 数组和按坐标列出的 `errors`。有更新或查询失败时退出码为 1，两者均无时为 0。
 
 ### `jpm update`
 
@@ -131,6 +133,8 @@ jpm update com.google.guava:guava --latest    # 单个依赖，可跨主版本
 ```
 
 和 `pnpm update` 一样，`jpm update` 把固定版本更新到 wanted 版本，`--latest` 更新到 latest 版本，随后像 `jpm install` 一样同步 POM 并解析依赖。由 Spring Boot 管理版本的依赖随 Spring Boot 更新：`jpm update org.springframework.boot:spring-boot-starter-parent`。要指定具体版本，用 `jpm add group:artifact@version`。手工维护 `pom.xml` 的项目可用 Maven 查看新版本：`./mvnw versions:display-dependency-updates`。
+
+更新采用同样的模块范围。批量更新可保存已查到的版本；任何查询失败都会以非零状态退出。
 
 ### `jpm remove`
 

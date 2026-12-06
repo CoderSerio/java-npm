@@ -1,4 +1,4 @@
-import { compareVersions, stableReleases } from './repository.js';
+import { compareVersions, releaseBase, stableReleases } from './repository.js';
 import type { JavaDependency, ProjectManifest } from './project.js';
 
 /** The Spring Boot version is looked up and updated like the parent POM it renders. */
@@ -34,7 +34,7 @@ export function pinnedVersions(manifest: ProjectManifest): Pin[] {
 
 const major = (version: string) => version.split(/[.-]/)[0];
 // Some libraries publish flavors side by side, such as Guava's 33.0.0-jre and 33.0.0-android; an update keeps the flavor.
-const flavor = (version: string) => version.split(/[.-]/).filter(part => !/^\d+$/.test(part)).join('.');
+const flavor = (version: string) => releaseBase(version).split(/[.-]/).filter(part => !/^\d+$/.test(part)).join('.');
 const newest = (versions: string[]) => versions.reduce((best, version) => compareVersions(version, best) > 0 ? version : best);
 
 /**
