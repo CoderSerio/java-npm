@@ -2,7 +2,7 @@
 
 ## <a id="project-manifest"></a>项目清单
 
-jpm 从当前目录向上（直到仓库根目录）读取最近的、带有 `java` 配置的 `package.json`（0.1.0-alpha.3 及更早版本只读取当前目录），Java 相关设置都放在 `java` 字段中。即使存在顶层的 npm 依赖字段，`jpm install` 也不会处理它们。
+jpm 从当前目录向上（直到仓库根目录）读取最近的、带有 `java` 配置的 `package.json`（alpha.3 的 `build` 等项目命令须从根目录运行；JDK 命令已能向上查找配置），Java 相关设置都放在 `java` 字段中。即使存在顶层的 npm 依赖字段，`jpm install` 也不会处理它们。
 
 Spring Boot 4 项目的完整示例：
 

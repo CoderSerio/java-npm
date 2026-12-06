@@ -2,7 +2,7 @@
 
 ## Project manifest
 
-jpm reads the nearest `package.json` with a `java` configuration, from the current directory up to the repository root (0.1.0-alpha.3 and earlier read only the current directory). Java settings live under `java`; top-level npm dependency fields, if present, are not handled by `jpm install`.
+jpm reads the nearest `package.json` with a `java` configuration, from the current directory up to the repository root (in alpha.3, run project commands such as `build` at the root; JDK commands can already discover parent settings). Java settings live under `java`; top-level npm dependency fields, if present, are not handled by `jpm install`.
 
 A complete example for Spring Boot 4:
 

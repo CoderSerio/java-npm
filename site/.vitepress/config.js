@@ -148,7 +148,7 @@ export default defineConfig({
     const index = [
       "# jpm",
       "",
-      "> An npm-style CLI for Spring Boot Maven projects: create one, or adopt an existing single- or multi-module Maven project with jpm init. Install java-npm-cli with Node.js 22+ on Windows, macOS or Linux. Maven resolves Java dependencies and builds the executable JAR.",
+      "> An npm-style CLI for Spring Boot Maven projects: create a Spring Boot app with jpm create. The npm release 0.1.0-alpha.3 supports new single-module apps. Existing projects and multi-module builds with jpm init are available on main only. Check jpm --version and jpm --help before choosing commands.",
     ];
     for (const zh of [false, true]) {
       const prefix = zh ? "zh/" : "";

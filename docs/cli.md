@@ -12,7 +12,7 @@ Run dependency, development and build commands from the project directory contai
 | `jpm help`, `jpm --help`, `jpm -h` | Show CLI help. |
 | `jpm --version`, `jpm -v` | Print the installed jpm version. |
 | `jpm create [name]` | Create a Spring MVC project. Use `jpm create hello-jpm --java 21 -y` to skip the wizard. |
-| `jpm init [--java <major>]` | Use jpm in an existing Spring Boot Maven project. |
+| `jpm init [--java <major>]` | Adopt an existing Spring Boot Maven project (unreleased on main). |
 | `jpm install` | Sync the POM and ask Maven to fetch project dependencies and plugins. |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Declare a Maven dependency, sync the POM and resolve dependencies. |
 | `jpm remove <group:artifact>` | Remove a direct dependency from the manifest and POM. |
@@ -75,7 +75,7 @@ Creation fetches a Maven template from the configured Spring Initializr endpoint
 
 ### `jpm init`
 
-> Not released yet. `jpm init`, multi-module builds and running commands from subdirectories are on `main` but not in 0.1.0-alpha.3 or earlier packages, which report `Unknown command: init`.
+> Not released yet. `jpm init`, multi-module builds and running project commands such as `build` from subdirectories are on `main` but not in 0.1.0-alpha.3 or earlier packages, which report `Unknown command: init`.
 
 ```sh
 cd existing-spring-app
