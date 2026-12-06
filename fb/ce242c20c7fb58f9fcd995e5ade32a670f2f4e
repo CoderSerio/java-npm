@@ -1,0 +1,52 @@
+test/init.test.js
+  s_37b9d008a9f9ee::t_125264962fbb9a 134-167
+src/cli.ts
+  s_37b9d008a9f9ee::t_1cb35965794825 10,330-334,337-345,347-373,375-395,397-403,405-425,430-431,433-449,451-460,465
+  s_37b9d008a9f9ee::t_4310d8a816c199 23,25-26,40
+  s_37b9d008a9f9ee::t_4213eb1335f80e 271-272
+src/project.ts
+  s_37b9d008a9f9ee::t_346431b5c4c434 3,12-18,25,27-30,53-73,101,103-126,139-153,156-158,160-180,182-198,215-237,240-246,283-284,286,289,303-312,314,330,332-340,344-345,350
+  s_37b9d008a9f9ee::t_4213eb1335f80e 181
+docs/configuration.md
+  s_37b9d008a9f9ee::t_600dde255f2e22 58
+  s_37b9d008a9f9ee::t_6469366d7dea47 5,43-45,56-57,59-85
+test/project.test.js
+  s_37b9d008a9f9ee::t_55d55c5442a26f 48,53
+test/cli.test.js
+  s_37b9d008a9f9ee::t_a2d3e903a2c389 612,661-725
+  s_37b9d008a9f9ee::t_f57f5ca2748f16 590-591
+  s_37b9d008a9f9ee::t_d2fd85d40912cc 726
+src/repository.ts
+  s_37b9d008a9f9ee::t_b423df22214879 26-28
+src/doctor.ts
+  s_37b9d008a9f9ee::t_b423df22214879 140-143
+src/init.ts
+  s_37b9d008a9f9ee::t_1f43bf85f68412 8,62-63,90,125,128,130-132,134,136-157,159-167,172,176-183,186,191-257,316-320,322-325
+docs/configuration.zh-CN.md
+  s_37b9d008a9f9ee::t_6469366d7dea47 5,43-45,56-57,59-85
+  s_37b9d008a9f9ee::t_600dde255f2e22 58
+CHANGELOG.md
+  s_37b9d008a9f9ee::t_d93cfbd632e3c5 6
+docs/cli.md
+  s_37b9d008a9f9ee::t_df3eb3756cc3a7 90,92-95,98-104,107-108
+docs/cli.zh-CN.md
+  s_37b9d008a9f9ee::t_1f61431ddca8fe 90,92-95,98-104,107-108
+docs/roadmap.md
+  s_37b9d008a9f9ee::t_8167e94b5bff98 16,31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "fbce242c20c7fb58f9fcd995e5ade32a670f2f4e",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
