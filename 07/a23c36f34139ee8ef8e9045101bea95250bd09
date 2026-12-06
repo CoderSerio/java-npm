@@ -1,0 +1,29 @@
+src/init.ts
+  s_37b9d008a9f9ee::t_78996d721694d2 80,86-87,95-96
+test/project.test.js
+  s_37b9d008a9f9ee::t_cce8d555757c09 135-138
+  s_37b9d008a9f9ee::t_78996d721694d2 147
+src/cli.ts
+  s_37b9d008a9f9ee::t_78996d721694d2 349
+test/cli.test.js
+  s_37b9d008a9f9ee::t_aac94f14b33293 645,647
+  s_37b9d008a9f9ee::t_78996d721694d2 762
+src/project.ts
+  s_37b9d008a9f9ee::t_78996d721694d2 269,272-274,276-277,279-280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "07a23c36f34139ee8ef8e9045101bea95250bd09",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
