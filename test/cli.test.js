@@ -642,9 +642,9 @@ test('init checks the Java targets of every module', async t => {
   await assert.rejects(run(['init', '--java', '17']), error => error.code === 1 && /targets Java 21, so --java 17/.test(error.stderr));
   await assert.rejects(readFile(path.join(cwd, 'package.json')), error => error.code === 'ENOENT');
 
-  // A module with another parent does not inherit the properties of the POM that lists it.
+  // A module whose parent is another release of the root POM does not inherit the properties of the POM that lists it.
   await writeFile(path.join(cwd, 'common/pom.xml'), poms['common/pom.xml']
-    .replace(/<parent>.*<\/parent>/, '<parent><groupId>org.other</groupId><artifactId>base</artifactId><version>1</version></parent>')
+    .replace(/<parent>.*<\/parent>/, '<parent><groupId>com.example</groupId><artifactId>demo</artifactId><version>0.0.0</version><relativePath/></parent>')
     .replace(/<properties>.*<\/properties>/, '<properties><maven.compiler.release>17</maven.compiler.release></properties>'));
   await run(['init']);
   assert.deepEqual(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java, { version: '21', pom: 'manual' });
@@ -759,6 +759,7 @@ test('init takes over a multi-module build that package.json can describe, and d
   manifest.java.modules.worker.artifactId = 'jobs';
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
   assert.deepEqual(JSON.parse((await run(['list', '--json', '-w', 'worker'])).stdout).dependencies.map(entry => entry.module), ['worker']);
+  await assert.rejects(run(['list', '-w', 'constructor']), error => error.code === 1 && /constructor is not a module/.test(error.stderr));
   // Edited module POMs are protected like the root POM.
   await writeFile(path.join(cwd, 'app/pom.xml'), app);
   await assert.rejects(run(['sync']), error => error.code === 1 && /app\/pom\.xml contains unmanaged or manual changes/.test(error.stderr));

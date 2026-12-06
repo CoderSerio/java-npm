@@ -266,18 +266,19 @@ export function within(directory: string, target: string) {
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
-/** Refuse a POM path whose existing part resolves outside the project, for example through a symlinked module directory. */
+/** Refuse a module POM reached through a symlinked directory, which could lead outside the project or to another module's POM. */
 async function containPom(cwd: string, name: string) {
   const root = await realpath(cwd);
-  let existing = path.dirname(path.join(cwd, name));
-  for (;;) {
-    try { existing = await realpath(existing); break; }
+  for (let directory = path.dirname(name); directory !== '.'; directory = path.dirname(directory)) {
+    let resolved;
+    try { resolved = await realpath(path.join(cwd, directory)); }
     catch (error) {
-      if (errorCode(error) !== 'ENOENT') throw error;
-      existing = path.dirname(existing);
+      if (errorCode(error) === 'ENOENT') continue;
+      throw error;
     }
+    if (resolved !== path.join(root, directory)) throw Object.assign(new Error(`Refusing to write ${name}: ${directory} is a symlink.`), { code: 'JPM_POM_MODIFIED' });
+    return;
   }
-  if (!within(root, existing)) throw Object.assign(new Error(`Refusing to write ${name}: its directory resolves outside the project.`), { code: 'JPM_POM_MODIFIED' });
 }
 
 /**

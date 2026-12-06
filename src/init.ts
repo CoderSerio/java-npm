@@ -77,14 +77,14 @@ export async function readModules(root: string, project?: Record<string, unknown
       if (typeof name !== 'string' || !name.trim()) continue;
       const file = path.resolve(directory, name.trim().endsWith('.xml') ? name.trim() : path.join(name.trim(), 'pom.xml'));
       const relative = path.relative(root, path.dirname(file)).split(path.sep).join('/');
-      const outside = new Error(`Module ${name.trim()} is outside the project directory, which jpm does not support.`);
+      const outside = new Error(`Module ${name.trim()} is outside the project directory or reached through a symlink, which jpm does not support.`);
       if (!relative || !within(root, path.dirname(file))) throw outside;
       if (found.some(module => module.path === relative)) continue;
       if (depth > 8) throw new Error(`Modules are nested too deeply at ${relative}.`);
       let xml;
       try {
-        // A symlinked module directory could otherwise lead jpm init to replace a POM elsewhere.
-        if (!within(real, await realpath(path.dirname(file)))) throw outside;
+        // A symlinked module directory could lead jpm init to replace a POM elsewhere, or one POM twice.
+        if (await realpath(path.dirname(file)) !== path.join(real, relative)) throw outside;
         xml = await readFile(file, 'utf8');
       } catch (error) {
         if (errorCode(error) === 'ENOENT') throw new Error(`Module ${relative} has no ${path.basename(file)}.`);
@@ -92,7 +92,8 @@ export async function readModules(root: string, project?: Record<string, unknown
       }
       const module = parsePom(xml, `${relative}/${path.basename(file)}`);
       // Listing a module does not make it a child: only a module whose parent is this POM inherits its properties.
-      const child = field(module.parent, 'artifactId') === parent.artifactId && [undefined, parent.groupId ?? field(parent.parent, 'groupId')].includes(field(module.parent, 'groupId'));
+      const coordinates = (model: Record<string, unknown>) => [model.groupId ?? field(model.parent, 'groupId'), model.artifactId, model.version ?? field(model.parent, 'version')];
+      const child = isDeepStrictEqual(isRecord(module.parent) ? [module.parent.groupId, module.parent.artifactId, module.parent.version] : [], coordinates(parent));
       const merged = { ...(child ? properties : {}), ...(isRecord(module.properties) ? module.properties : {}) };
       found.push({ path: relative, file, boot: plugins(module).some(plugin => plugin.artifactId === 'spring-boot-maven-plugin'), xml, project: module, properties: merged });
       await visit(path.dirname(file), module, merged, depth + 1);

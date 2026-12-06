@@ -132,6 +132,10 @@ test('multi-module POMs stay inside the project, and a hand-edited one is report
   // Every module inherits the root dependencies, so a module cannot be one of them.
   assert.throws(() => validateManifest({ ...manifest, java: { ...manifest.java, dependencies: { 'com.example:common': {} } } }), /java\.dependencies cannot include com\.example:common/);
   await syncPom(cwd, manifest);
+  // Nor is one that leads to another module, which would write that POM twice.
+  await symlink(path.join(cwd, 'common'), path.join(cwd, 'alias'));
+  await assert.rejects(syncPom(cwd, { ...manifest, java: { ...manifest.java, modules: { ...manifest.java.modules, alias: { dependencies: {} } } } }), /Refusing to write alias\/pom\.xml: alias is a symlink/);
+  await rm(path.join(cwd, 'alias'));
   await writeFile(path.join(cwd, 'app/pom.xml'), 'edited');
   manifest.java.versions = { 'com.google.guava:guava': '33.0.0-jre' };
   assert.deepEqual((({ status, file }) => ({ status, file }))(await inspectPom(cwd, manifest)), { status: 'modified', file: 'app/pom.xml' });
@@ -140,6 +144,6 @@ test('multi-module POMs stay inside the project, and a hand-edited one is report
   delete manifest.java.versions;
   await rm(path.join(cwd, 'app'), { recursive: true });
   await symlink(outside, path.join(cwd, 'app'));
-  await assert.rejects(syncPom(cwd, manifest), /Refusing to write app\/pom\.xml: its directory resolves outside the project/);
+  await assert.rejects(syncPom(cwd, manifest), /Refusing to write app\/pom\.xml: app is a symlink/);
   await assert.rejects(lstat(path.join(outside, 'pom.xml')), error => error.code === 'ENOENT');
 });

@@ -346,7 +346,7 @@ export async function main(args = process.argv.slice(2)) {
       }
       const name = workspace === undefined
         ? Object.keys(modules).filter(inside).sort((a, b) => b.length - a.length)[0]
-        : modules[workspace.replace(/\/+$/, '')] ? workspace.replace(/\/+$/, '') : Object.keys(modules).find(directory => moduleArtifact(directory, modules[directory]) === workspace);
+        : Object.hasOwn(modules, workspace.replace(/\/+$/, '')) ? workspace.replace(/\/+$/, '') : Object.keys(modules).find(directory => moduleArtifact(directory, modules[directory]) === workspace);
       if (workspace !== undefined && !name) throw new Error(`${workspace} is not a module of this project. Modules: ${Object.keys(modules).join(', ')}.`);
       return { name, dependencies: name ? modules[name].dependencies : manifest.java.dependencies };
     };
