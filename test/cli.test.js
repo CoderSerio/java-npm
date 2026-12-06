@@ -440,3 +440,141 @@ test('JDK use explains a version Adoptium does not publish instead of reporting 
     return error.code === 1;
   });
 });
+
+const initializrPom = (extra = '') => `<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+\t<modelVersion>4.0.0</modelVersion>
+\t<parent>
+\t\t<groupId>org.springframework.boot</groupId>
+\t\t<artifactId>spring-boot-starter-parent</artifactId>
+\t\t<version>4.1.2</version>
+\t\t<relativePath/> <!-- lookup parent from repository -->
+\t</parent>
+\t<groupId>com.example</groupId>
+\t<artifactId>demo</artifactId>
+\t<version>0.0.1-SNAPSHOT</version>
+\t<name>demo</name>
+\t<description>Demo project for Spring Boot</description>
+\t<url/>
+\t<scm><connection/><tag/></scm>
+\t<properties>
+\t\t<java.version>21</java.version>${extra}
+\t</properties>
+\t<dependencies>
+\t\t<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
+\t\t<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-devtools</artifactId><scope>runtime</scope><optional>true</optional></dependency>
+\t\t<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
+\t</dependencies>
+\t<build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build>
+</project>
+`;
+
+test('init preserves an Initializr POM, including empty resource-filtering properties', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  await rm(path.join(cwd, 'package.json'));
+  const pom = initializrPom('<banner.suffix/>');
+  await writeFile(path.join(cwd, 'pom.xml'), pom);
+  await run(['init']);
+  const saved = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  assert.deepEqual(saved.java, { version: '21', pom: 'manual' });
+  assert.equal(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), pom);
+  await assert.rejects(readFile(path.join(cwd, 'pom.xml.bak')), { code: 'ENOENT' });
+  await assert.rejects(run(['init']), error => error.code === 1 && /already a jpm project/.test(error.stderr));
+});
+
+test('init keeps a POM it cannot describe and runs Maven without rewriting it', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  const pom = initializrPom('\n\t\t<mapstruct.version>1.6.3</mapstruct.version>');
+  await writeFile(path.join(cwd, 'pom.xml'), pom);
+  await writeFile(path.join(cwd, 'package.json'), '{\n    "name": "web-ui",\n    "version": "1.4.0"\n}\n');
+  await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}\nrequire('node:fs').writeFileSync('maven-args.json', JSON.stringify(process.argv.slice(2)));\n`, { mode: 0o755 });
+  assert.match((await run(['init'])).stdout, /Manage dependencies in pom\.xml/);
+  assert.equal(await readFile(path.join(cwd, 'package.json'), 'utf8'), '{\n    "name": "web-ui",\n    "version": "1.4.0",\n    "java": {\n        "version": "21",\n        "pom": "manual"\n    }\n}\n');
+  await run(['test', '--', '-Dtest=DemoTests']);
+  assert.deepEqual(JSON.parse(await readFile(path.join(cwd, 'maven-args.json'), 'utf8')), ['test', '-Dtest=DemoTests']);
+  for (const args of [['add', 'com.google.guava:guava'], ['remove', 'com.example:x'], ['list'], ['sync']]) {
+    await assert.rejects(run(args), error => error.code === 1 && /keeps them in pom\.xml/.test(error.stderr));
+  }
+  assert.equal(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), pom);
+  // The fixture has no maven-wrapper.properties, so doctor may fail for that alone.
+  const doctor = JSON.parse(await run(['doctor', '--json']).then(result => result.stdout, error => error.stdout));
+  assert.equal(doctor.checks.find(check => check.name === 'POM').status, 'ok');
+});
+
+test('init refuses projects it cannot run before writing anything', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  await rm(path.join(cwd, 'package.json'));
+  const fails = async (pattern) => {
+    await assert.rejects(run(['init']), error => error.code === 1 && pattern.test(error.stderr));
+    await assert.rejects(readFile(path.join(cwd, 'package.json')), error => error.code === 'ENOENT');
+  };
+  await fails(/No pom\.xml here/);
+  await writeFile(path.join(cwd, 'pom.xml'), initializrPom().replace('<java.version>21</java.version>', '<java.version>11</java.version>'));
+  await fails(/targets Java 11; jpm supports Java 17 or newer/);
+  await writeFile(path.join(cwd, 'pom.xml'), initializrPom().replace('<properties>', '<modules><module>api</module></modules>\n\t<properties>'));
+  await fails(/Multi-module/);
+  await writeFile(path.join(cwd, 'pom.xml'), initializrPom());
+  await rm(path.join(cwd, 'mvnw'));
+  await fails(/Maven Wrapper.*mvn wrapper:wrapper/);
+});
+
+test('init selects a build JDK for execution-specific targets and preserves compiler settings', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  if (process.platform === 'win32') await writeFile(path.join(cwd, 'mvnw.cmd'), '', { mode: 0o755 });
+  const manifest = path.join(cwd, 'package.json');
+  const file = path.join(cwd, 'pom.xml');
+  await rm(manifest);
+  const plugin = '<plugin><artifactId>maven-compiler-plugin</artifactId><executions><execution><id>default-compile</id><configuration><release>${compiler.level}</release></configuration></execution></executions></plugin>';
+  const pom = initializrPom('<compiler.level>25</compiler.level>').replace('<build><plugins>', '<build><plugins>' + plugin);
+  await writeFile(file, pom);
+  await assert.rejects(run(['init', '--java', '21']), /too old/);
+  await assert.rejects(readFile(manifest), { code: 'ENOENT' });
+  assert.match((await run(['init'])).stdout, /jpm jdk use 25/);
+  assert.equal(await readFile(file, 'utf8'), pom);
+  await rm(manifest);
+  await writeFile(file, pom.replace('<compiler.level>25</compiler.level>', ''));
+  await assert.rejects(run(['init']), /Cannot resolve.*compiler.level/);
+  await assert.rejects(readFile(manifest), { code: 'ENOENT' });
+  await run(['init', '--java', '25']);
+  assert.equal(JSON.parse(await readFile(manifest, 'utf8')).java.version, '25');
+
+  // A newer test target selects the JDK, but the main target must still be supported.
+  const targets = main => initializrPom().replace('<java.version>21</java.version>', `<maven.compiler.release>${main}</maven.compiler.release><maven.compiler.testRelease>21</maven.compiler.testRelease>`);
+  await rm(manifest);
+  await writeFile(file, targets(11));
+  await assert.rejects(run(['init']), /targets Java 11; jpm supports Java 17 or newer/);
+  await assert.rejects(readFile(manifest), { code: 'ENOENT' });
+  await writeFile(file, targets(17));
+  await run(['init']);
+  assert.equal(JSON.parse(await readFile(manifest, 'utf8')).java.version, '21');
+});
+
+test('init refuses profile-defined modules before writing files', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  await rm(path.join(cwd, 'package.json'));
+  await writeFile(path.join(cwd, 'pom.xml'), initializrPom().replace('<properties>', '<profiles><profile><id>all</id><modules><module>api</module></modules></profile></profiles><properties>'));
+  await assert.rejects(run(['init']), /[Mm]ulti-module|modules in a profile/);
+  await assert.rejects(readFile(path.join(cwd, 'package.json')), { code: 'ENOENT' });
+});
+
+test('manual dev warns unless the POM itself declares devtools', async t => {
+  const { cwd, run } = await switchingFixture(t);
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ java: { version: '21', pom: 'manual' } }));
+  await mkdir(path.join(cwd, 'src', 'main'), { recursive: true });
+  await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}\n`, { mode: 0o755 });
+  if (process.platform === 'win32') await writeFile(path.join(cwd, 'mvnw.cmd'), '@echo off\r\nexit /b 0\r\n');
+  const warning = /does not declare spring-boot-devtools/;
+  const devtools = '<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-devtools</artifactId></dependency>';
+  const managedOnly = initializrPom().replace(`\t\t${devtools.replace('</artifactId>', '</artifactId><scope>runtime</scope><optional>true</optional>')}\n`, '')
+    .replace('<dependencies>', `<dependencyManagement><dependencies>${devtools}</dependencies></dependencyManagement>\n\t<dependencies>`);
+  // spring-boot:run does not put test-scoped devtools on the classpath.
+  const testScoped = initializrPom().replace('<scope>runtime</scope><optional>true</optional>', '<scope>test</scope>');
+  for (const [pom, warns] of [[initializrPom(), false], [managedOnly, true], [testScoped, true], [initializrPom().replace('<dependencies>', '<!-- ' + devtools + ' -->\n\t<dependencies>').replace(/\t\t<dependency><groupId>org\.springframework\.boot<\/groupId><artifactId>spring-boot-devtools<\/artifactId>.*\n/, ''), true]]) {
+    await writeFile(path.join(cwd, 'pom.xml'), pom);
+    // The stand-in Maven exits at once, which dev reports as the app stopping.
+    const stderr = await run(['dev']).then(result => result.stderr, error => error.stderr);
+    // Maven ran, so the failure is the app stopping, not a missing wrapper.
+    assert.match(stderr, /stopped on its own/);
+    assert.equal(warning.test(stderr), warns);
+  }
+});

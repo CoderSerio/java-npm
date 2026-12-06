@@ -12,6 +12,7 @@ Run dependency, development and build commands from the project directory contai
 | `jpm help`, `jpm --help`, `jpm -h` | Show CLI help. |
 | `jpm --version`, `jpm -v` | Print the installed jpm version. |
 | `jpm create [name]` | Create a Spring MVC project. Use `jpm create hello-jpm --java 21 -y` to skip the wizard. |
+| `jpm init [--java <major>]` | Use jpm in an existing single-module Spring Boot Maven project. |
 | `jpm install` | Sync the POM and ask Maven to fetch project dependencies and plugins. |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Declare a Maven dependency, sync the POM and resolve dependencies. |
 | `jpm remove <group:artifact>` | Remove a direct dependency from the manifest and POM. |
@@ -71,6 +72,19 @@ jpm create my-app --java 21 -y
 In an interactive terminal, missing name/Java choices are prompted. The Java selector offers the configured default, detected installed versions, and entry of another major version. Selecting a version does not install it; Spring Initializr still validates the requested Java target. Use `-y` and a project name to skip the wizard, including in a terminal.
 
 Creation fetches a Maven template from the configured Spring Initializr endpoint and adds a JSON manifest, `.jpmrc`, hello endpoint, and HTTP test. It refuses an existing destination. It does not install dependencies, install a JDK, or start a server. Completion output lists the next commands only after the project is created.
+
+### `jpm init`
+
+```sh
+cd existing-spring-app
+jpm init
+```
+
+Run `jpm init` in an existing Spring Boot project to use its Maven Wrapper with `jpm dev`, `test`, `build`, `install` and `tree`. It adds `java.pom: "manual"` and the build JDK version to `package.json`. Keep dependencies, plugins and compiler settings in the original POM. Use `jpm tree` to inspect resolved dependencies.
+
+jpm uses the highest Java version declared in the project properties or compiler plugin settings, including executions, to select a build JDK. It reads `release`, `target`, `testRelease` and `testTarget`, and the `java.version` and `maven.compiler.*` properties for them, but not `source` settings. Maven applies its own compilation targets. When a source level or external configuration needs a newer JDK, pass the JDK used by your team, for example `jpm init --java 25`.
+
+`jpm init` refuses multi-module builds, projects without the Spring Boot parent or Maven plugin, Java targets below 17, and directories that already have a jpm configuration, before writing anything.
 
 ## Dependencies and POM
 

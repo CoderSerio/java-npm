@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { readJavaConfig } from './config.js';
 import { resolveJdk, shellSwitchCommand } from './jdk.js';
-import { inspectPom, readProject } from './project.js';
+import { inspectPom, isManual, readProject } from './project.js';
 
 interface DoctorOptions {
   env?: NodeJS.ProcessEnv;
@@ -53,7 +53,7 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   if (!inProject) add('Project', 'warn', `No jpm project in ${path.resolve(cwd)}.`, 'Create one with jpm create my-app, or run jpm doctor in a project directory.');
   else try {
     manifest = await readProject(cwd);
-    add('Project', 'ok', `${manifest.java.groupId}:${manifest.java.artifactId} (${path.resolve(cwd)})`);
+    add('Project', 'ok', `${isManual(manifest) ? path.basename(path.resolve(cwd)) : `${manifest.java.groupId}:${manifest.java.artifactId}`} (${path.resolve(cwd)})`);
   } catch (error) {
     add('Project', 'error', errorMessage(error), 'Run jpm doctor from the project root and correct its package.json.');
   }
@@ -70,7 +70,8 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
 
   if (manifest && configuration?.version) {
     const compatible = Number(configuration.version) >= Number(manifest.java.version);
-    add('Compile target', compatible ? 'ok' : 'error', `Java ${manifest.java.version} target, JDK ${configuration.version} selected.`,
+    const requirement = isManual(manifest) ? 'Build JDK' : 'Compile target';
+    add(requirement, compatible ? 'ok' : 'error', isManual(manifest) ? `JDK ${manifest.java.version} or newer, JDK ${configuration.version} selected.` : `Java ${manifest.java.version} target, JDK ${configuration.version} selected.`,
       compatible ? undefined : `Run jpm jdk use ${manifest.java.version} (or a newer JDK).`);
   }
 
@@ -119,7 +120,14 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   add('Maven Wrapper', wrapperProblems.length ? 'error' : 'ok', wrapperProblems.length ? wrapperProblems.join('; ') : `${wrapperName} and its distribution configuration are present.`,
     wrapperProblems.length ? (platform === 'win32' ? 'Restore mvnw.cmd and .mvn/wrapper/maven-wrapper.properties.' : 'Restore the project Maven Wrapper files; if mvnw exists, make it executable with chmod +x mvnw.') : undefined);
 
-  if (manifest) {
+  if (manifest && isManual(manifest)) {
+    try {
+      const present = await stat(path.join(cwd, 'pom.xml')).then(info => info.isFile(), error => { if (errorCode(error) === 'ENOENT') return false; throw error; });
+      add('POM', present ? 'ok' : 'error', present ? 'pom.xml is maintained by hand; jpm does not change it.' : 'pom.xml is missing.', present ? undefined : 'Restore pom.xml from version control.');
+    } catch (error) {
+      add('POM', 'error', errorMessage(error), 'Check access to pom.xml.');
+    }
+  } else if (manifest) {
     try {
       const pom = await inspectPom(cwd, manifest);
       if (pom.status === 'current') add('POM', 'ok', 'pom.xml matches package.json.');

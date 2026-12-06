@@ -69,7 +69,11 @@ setInterval(() => {}, 1000);
   });
   controller.abort();
   assert.equal(await running, 143);
-  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  // The killed child was reparented when the wrapper died; it is gone once init reaps it.
+  await until(() => {
+    try { process.kill(pid, 0); return false; }
+    catch (error) { if (error.code === 'ESRCH') return true; throw error; }
+  });
 });
 
 test('dev recompiles serially, queues edits, and removes stale deleted outputs', async (t) => {

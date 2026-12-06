@@ -12,6 +12,7 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm help`, `jpm --help`, `jpm -h` | 查看命令帮助。 |
 | `jpm --version`, `jpm -v` | 查看已安装的 jpm 版本。 |
 | `jpm create [name]` | 创建 Spring MVC 项目。用 `jpm create hello-jpm --java 21 -y` 跳过向导。 |
+| `jpm init [--java <major>]` | 在已有的单模块 Spring Boot Maven 项目中使用 jpm。 |
 | `jpm install` | 同步 POM，让 Maven 下载项目依赖和插件。 |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 声明 Maven 依赖、同步 POM 并解析依赖。 |
 | `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
@@ -71,6 +72,19 @@ jpm create my-app --java 21 -y
 在交互终端中，缺少的项目名和 Java 版本会通过提示补全。Java 选择器列出已配置的默认版本、检测到的本机版本，也可以输入其他主版本。选择版本不会安装它，Spring Initializr 仍会校验请求的 Java 目标。即使在终端中，也可以用 `-y` 加项目名跳过向导。
 
 创建时从配置的 Spring Initializr 地址获取 Maven 模板，并添加 JSON 清单、`.jpmrc`、hello 接口和 HTTP 测试。目标目录已存在时拒绝创建。创建过程不安装依赖、不安装 JDK，也不启动服务。项目创建成功后才会列出接下来要运行的命令。
+
+### `jpm init`
+
+```sh
+cd existing-spring-app
+jpm init
+```
+
+在已有 Spring Boot 项目中运行 `jpm init`，即可通过项目的 Maven Wrapper 运行 `jpm dev`、`test`、`build`、`install` 和 `tree`。jpm 在 `package.json` 中写入 `java.pom: "manual"` 和构建 JDK 版本。现有依赖、插件和编译设置继续在 `pom.xml` 中维护。查看已解析的依赖请用 `jpm tree`。
+
+jpm 从项目声明的 Java 版本和编译器插件设置（含 execution）选择最高版本作为构建 JDK。它读取 `release`、`target`、`testRelease`、`testTarget`，以及对应的 `java.version` 和 `maven.compiler.*` 属性，不读取 `source` 设置。Maven 仍按自己的配置编译。若 source 级别或外部配置需要更新的 JDK，可用 `jpm init --java 25` 指定团队构建时使用的 JDK。
+
+多模块构建、没有 Spring Boot parent 或 Maven 插件的项目、低于 17 的 Java 目标，以及已有 jpm 配置的目录，`jpm init` 都会在写入任何文件之前拒绝。
 
 ## <a id="dependencies-and-pom"></a>依赖与 POM
 

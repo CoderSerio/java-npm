@@ -23,6 +23,13 @@ export interface ProjectManifest {
   java: JavaConfiguration;
   [key: string]: unknown;
 }
+/** An adopted Maven project whose pom.xml the user keeps editing; jpm only runs it. */
+export interface ManualManifest {
+  java: { version: string | number; pom: 'manual' };
+  [key: string]: unknown;
+}
+export type AnyManifest = ProjectManifest | ManualManifest;
+export const isManual = (manifest: AnyManifest): manifest is ManualManifest => 'pom' in manifest.java;
 
 
 const coordinatePattern = /^[A-Za-z0-9_][A-Za-z0-9_.-]*:[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
@@ -40,10 +47,18 @@ export function parseDependency(value: string): { coordinate: string; dependency
   return { coordinate, dependency: version ? { version } : {} };
 }
 
-export function validateManifest(manifest: unknown): ProjectManifest {
+export function validateManifest(manifest: unknown): AnyManifest {
   if (!isRecord(manifest)) throw new Error('package.json must contain a java configuration.');
   const java = manifest.java;
-  if (!isRecord(java)) throw new Error('package.json must contain a java configuration. Run jpm create <name> first.');
+  if (!isRecord(java)) throw new Error('package.json must contain a java configuration. Run jpm create <name>, or jpm init in an existing Maven project.');
+  if (java.pom !== undefined) {
+    if (java.pom !== 'manual') throw new Error('java.pom must be "manual" when set.');
+    for (const key of Object.keys(java)) {
+      if (key !== 'version' && key !== 'pom') throw new Error(`java.${key} is not used when java.pom is "manual"; set it in pom.xml.`);
+    }
+    if ((typeof java.version !== 'string' && typeof java.version !== 'number') || !isJavaMajor(java.version)) throw new Error('java.version must be a Java major version of 17 or newer.');
+    return manifest as ManualManifest;
+  }
   for (const key of Object.keys(java)) {
     if (!javaFields.has(key)) throw new Error(`Unsupported java setting: ${key}.`);
   }
@@ -75,9 +90,10 @@ const xml = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAl
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 
 export function renderPom(manifest: ProjectManifest) {
-  validateManifest(manifest);
+  if (isManual(validateManifest(manifest))) throw new Error('pom.xml is maintained by hand in this project.');
   const java = manifest.java;
-  const dependencies = Object.entries(java.dependencies).sort(([a], [b]) => a.localeCompare(b)).map(([coordinate, raw]) => {
+  // Declaration order is Maven's classpath order, so the POM keeps package.json's order.
+  const dependencies = Object.entries(java.dependencies).map(([coordinate, raw]) => {
     const [groupId, artifactId] = coordinate.split(':');
     const dep = typeof raw === 'string' ? { version: raw } : raw;
     const fields = { groupId, artifactId, ...dep };
@@ -119,7 +135,7 @@ export async function readProject(cwd: string) {
   try {
     return validateManifest(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')));
   } catch (error) {
-    if (errorCode(error) === 'ENOENT') throw new Error('No package.json here. Run this command from a jpm project directory.');
+    if (errorCode(error) === 'ENOENT') throw new Error('No package.json here. Run this command from a jpm project directory, or adopt a Maven project with jpm init.');
     if (error instanceof SyntaxError) throw new Error(`Invalid package.json: ${errorMessage(error)}`);
     throw error;
   }
@@ -139,8 +155,14 @@ async function readManagedPom(cwd: string) {
   }
 }
 
+async function managedProject(cwd: string) {
+  const manifest = await readProject(cwd);
+  if (isManual(manifest)) throw new Error('pom.xml is maintained by hand in this project (java.pom is "manual").');
+  return manifest;
+}
+
 export async function inspectPom(cwd: string, manifest?: ProjectManifest) {
-  const expected = renderPom(manifest ?? await readProject(cwd));
+  const expected = renderPom(manifest ?? await managedProject(cwd));
   try {
     const current = await readManagedPom(cwd);
     return { status: current === undefined ? 'missing' : current === expected ? 'current' : 'stale' };
@@ -150,7 +172,7 @@ export async function inspectPom(cwd: string, manifest?: ProjectManifest) {
   }
 }
 
-async function atomicWrite(file: string, contents: string) {
+export async function atomicWrite(file: string, contents: string) {
   const info = await lstat(file).catch(error => { if (errorCode(error) !== 'ENOENT') throw error; });
   if (info?.isSymbolicLink()) throw new Error(`Refusing to overwrite a symlinked ${path.basename(file)}.`);
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -164,7 +186,7 @@ async function atomicWrite(file: string, contents: string) {
 }
 
 export async function syncPom(cwd: string, manifest?: ProjectManifest) {
-  const rendered = renderPom(manifest ?? await readProject(cwd));
+  const rendered = renderPom(manifest ?? await managedProject(cwd));
   if (await readManagedPom(cwd) !== rendered) await atomicWrite(path.join(cwd, 'pom.xml'), rendered);
   return rendered;
 }
