@@ -8,7 +8,7 @@ import { runMaven, runDev, wrapperPath } from './maven.js';
 import { latestRelease, managedCoordinates } from './repository.js';
 import { inspectDoctor } from './doctor.js';
 import { findProject, within, moduleArtifact, saveProject, syncPom, parseDependency, isScope, isManual, validateManifest, type JavaDependency } from './project.js';
-import { declaresDependency, initProject, readModules } from './init.js';
+import { applicationModels, declaresDependency, modelDeclaresDependency, initProject, readModules } from './init.js';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { banner, choose, cleanText, color, interactive, PromptCancelled, question, terminalOutput } from './terminal.js';
@@ -38,7 +38,7 @@ const help = `jpm — an npm-style CLI for Spring Boot
 
 Pass Maven arguments after --, for example jpm build -- -DskipTests.
 In a multi-module build, commands apply to the module you run them in; -w names one.
-.jpmrc selects the JDK; package.json java.version remains the compile target.
+.jpmrc selects the JDK. Existing Maven projects keep their compiler settings in pom.xml.
 Requires Node.js 22+. Supports Windows, macOS and Linux.
 `;
 
@@ -92,7 +92,7 @@ async function welcome() {
     details: [
       `Node     ${process.versions.node}`,
       `Project  ${project ? (isManual(project) ? path.basename(root) : project.java.artifactId) : problem ? 'Needs attention' : 'Not selected'}`,
-      ...(project ? [`Target   Java ${project.java.version}`, 'Build    Maven Wrapper'] : []),
+      ...(project ? [`${isManual(project) ? 'JDK' : 'Target'}   Java ${project.java.version}`, 'Build    Maven Wrapper'] : []),
       ...(problem ? [problem] : []),
     ],
   } });
@@ -207,7 +207,7 @@ async function showJdks(cwd: string, major?: number, remote = false) {
 const mavenGoals: Record<string, string> = { install: 'dependency:go-offline', tree: 'dependency:tree', build: 'package', test: 'test' };
 
 function requireCompatibleJdk(version: string | number | undefined, target: string | number | undefined) {
-  if (target !== undefined && Number(version) < Number(target)) throw new Error(`JDK ${version} cannot build this project's Java ${target} target. Select JDK ${target} or newer in .jpmrc; package.json java.version controls the compile target.`);
+  if (target !== undefined && Number(version) < Number(target)) throw new Error(`JDK ${version} cannot build this project with its Java ${target} requirement. Select JDK ${target} or newer in .jpmrc.`);
 }
 
 async function create(args: string[]) {
@@ -266,16 +266,11 @@ export async function main(args = process.argv.slice(2)) {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { java: { type: 'string' } } });
     if (positionals.length) throw new Error('Usage: jpm init [--java 21]');
     const result = await initProject(process.cwd(), { java: values.java });
-    const version = result.manifest.java.version;
-    if (result.mode === 'managed') {
-      const poms = result.modules ? 'pom.xml and the module POMs' : 'pom.xml';
-      console.log(`Added a java configuration to package.json. jpm now generates ${poms} from it; the Maven model is unchanged.${result.backup ? ` POMs with comments are saved as ${result.backup}.` : ''}\nManage dependencies with jpm add and jpm remove instead of editing ${poms}.`);
-    } else {
-      console.log(`Added a java configuration to package.json. pom.xml stays yours to edit, because ${result.reason}.\njpm dev, test, build, install, tree and jdk work as usual; edit dependencies in pom.xml rather than with jpm add.`);
-    }
-    if (result.modules) console.log('Run jpm here for the whole build, or inside a module for that module and the modules it needs.');
+    const { version } = result;
+    console.log('Added a java configuration to package.json. Manage dependencies in pom.xml and use jpm to run the Maven Wrapper.');
+    if (result.modules.length) console.log('Run jpm here for the whole build, or inside a module for that module and the modules it needs.');
     // jpm dev watches the standard source layout.
-    const sources = Boolean(result.modules) || await lstat(path.join(process.cwd(), 'src', 'main')).then(() => true, () => false);
+    const sources = result.modules.length > 0 || await lstat(path.join(process.cwd(), 'src', 'main')).then(() => true, () => false);
     if (!sources) console.log('jpm dev watches src/main, which this project does not have; test and build still work.');
     console.log(`\nNext:\n  jpm jdk use ${version}\n  ${sources ? 'jpm dev' : 'jpm test'}`);
     return 0;
@@ -449,13 +444,18 @@ export async function main(args = process.argv.slice(2)) {
   const modules = command === 'dev' || addedTo || here !== root ? await readModules(root) : [];
   const module = added ? modules.find(candidate => candidate.path === addedTo) : modules.filter(candidate => inside(candidate.path)).sort((a, b) => b.path.length - a.path.length)[0];
   if (command === 'dev') {
-    const apps = modules.filter(candidate => candidate.boot);
+    const models = modules.length && isManual(project) ? await applicationModels(root, modules, jdk.env, forwarded) : undefined;
+    const apps = models ? [...models.keys()] : modules.filter(candidate => candidate.boot);
     const app = !modules.length ? undefined : module ? module : apps.length === 1 ? apps[0] : undefined;
-    if (modules.length && !app) throw new Error(apps.length ? `Several modules are Spring Boot applications (${apps.map(candidate => candidate.path).join(', ')}). Run jpm dev in one of them, for example cd ${apps[0].path} && jpm dev.` : 'No module declares spring-boot-maven-plugin, so jpm dev cannot tell which application to start.');
-    if (app && !app.boot) throw new Error(`${app.path} does not declare spring-boot-maven-plugin, so it is not an application jpm dev can start.${apps.length ? ` Run jpm dev in ${apps.map(candidate => candidate.path).join(' or ')}.` : ''}`);
-    // Dependencies of the root POM reach every module.
-    const rootXml = await readFile(path.join(root, 'pom.xml'), 'utf8');
-    const devtools = [rootXml, ...(app ? [app.xml] : [])].some(xml => declaresDependency(xml, 'org.springframework.boot', 'spring-boot-devtools'));
+    if (modules.length && !app) throw new Error(apps.length ? `Several modules are Spring Boot applications (${apps.map(candidate => candidate.path).join(', ')}). Run jpm dev in one of them, for example cd ${apps[0].path} && jpm dev.` : 'No application module uses spring-boot-maven-plugin, so jpm dev cannot tell which application to start.');
+    if (app && !apps.includes(app)) throw new Error(`${app.path} does not use spring-boot-maven-plugin, so it is not an application jpm dev can start.${apps.length ? ` Run jpm dev in ${apps.map(candidate => candidate.path).join(' or ')}.` : ''}`);
+    let devtools;
+    if (app && models) {
+      devtools = modelDeclaresDependency(models.get(app), 'org.springframework.boot', 'spring-boot-devtools');
+    } else {
+      const rootXml = await readFile(path.join(root, 'pom.xml'), 'utf8');
+      devtools = [rootXml, ...(app ? [app.xml] : [])].some(xml => declaresDependency(xml, 'org.springframework.boot', 'spring-boot-devtools'));
+    }
     if (!devtools && !isManual(project)) throw new Error(`jpm dev requires org.springframework.boot:spring-boot-devtools. Add it with jpm add org.springframework.boot:spring-boot-devtools --optional${app ? ` -w ${app.path}` : ''}.`);
     if (!devtools) console.error(`jpm: ${app ? `${app.path}/` : ''}pom.xml does not declare spring-boot-devtools, so the app will not restart after edits. Add org.springframework.boot:spring-boot-devtools (optional) to it.`);
     return runDev(root, { env: jdk.env, args: forwarded, module: app && { path: app.path, others: modules.filter(candidate => candidate !== app).map(candidate => candidate.path) } });

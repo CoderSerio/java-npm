@@ -206,12 +206,14 @@ if (args.includes('spring-boot:run')) {
   console.error = (...args) => errors.push(args.join(' '));
   const controller = new AbortController();
   t.after(() => { console.error = original; controller.abort(); });
+  await mkdir(path.join(cwd, 'common/src/main/resources'), { recursive: true });
+  await writeFile(path.join(cwd, 'common/src/main/resources/obsolete.txt'), 'old resource');
   const running = runDev(cwd, { stdio: 'ignore', signal: controller.signal, args: ['-q'], module: { path: 'app', others: ['common'] } });
   const count = async (name) => (await events(cwd)).filter((e) => e.event === name).length;
   await until(async () => await count('app') === 1);
   await writeFile(app, 'second');
   await until(async () => await count('compile') === 1);
-  await writeFile(library, 'second');
+  await rm(path.join(cwd, 'common/src/main/resources/obsolete.txt'));
   await until(async () => await count('app') === 2);
   // A failed module build leaves the app stopped until a later save builds again.
   await writeFile(library, 'broken');
@@ -225,7 +227,7 @@ if (args.includes('spring-boot:run')) {
   const run = ['-pl', 'app', 'spring-boot:run', '-q'];
   assert.deepEqual((await events(cwd)).map(({ event, args }) => [event, args]), [
     ['install', install], ['app', run], ['compile', ['-pl', 'app', 'compile', '-q']],
-    ['install', install], ['app', run], ['install', install], ['install', install], ['app', run],
+    ['install', ['-pl', 'app', '-am', 'clean', 'install', '-DskipTests', '-q']], ['app', run], ['install', install], ['install', install], ['app', run],
   ]);
 });
 

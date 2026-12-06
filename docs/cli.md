@@ -12,7 +12,7 @@ Run dependency, development and build commands from the project directory contai
 | `jpm help`, `jpm --help`, `jpm -h` | Show CLI help. |
 | `jpm --version`, `jpm -v` | Print the installed jpm version. |
 | `jpm create [name]` | Create a Spring MVC project. Use `jpm create hello-jpm --java 21 -y` to skip the wizard. |
-| `jpm init [--java <major>]` | Use jpm in an existing single-module Spring Boot Maven project. |
+| `jpm init [--java <major>]` | Use jpm in an existing Spring Boot Maven project. |
 | `jpm install` | Sync the POM and ask Maven to fetch project dependencies and plugins. |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Declare a Maven dependency, sync the POM and resolve dependencies. |
 | `jpm remove <group:artifact>` | Remove a direct dependency from the manifest and POM. |
@@ -80,33 +80,15 @@ cd existing-spring-app
 jpm init
 ```
 
-`jpm init` lets jpm run an existing Spring Boot Maven project, single- or multi-module, that has a Maven Wrapper (`mvnw` or `mvnw.cmd`). It adds a `java` configuration to `package.json`, creating the file if needed; an existing `package.json`, such as a frontend's, keeps its other fields. The Java target comes from `java.version`, `maven.compiler.release` or `maven.compiler.target` in the POM, or from `<release>`/`<target>` in the `maven-compiler-plugin` configuration; pass `--java <major>` when the POM does not set one. If these settings disagree within a POM, or `--java` differs from them, init stops: `package.json` must name the target Maven actually compiles for.
+Run `jpm init` in an existing Spring Boot project to use its Maven Wrapper with `jpm dev`, `test`, `build`, `install` and `tree`. It adds `java.pom: "manual"` and the build JDK version to `package.json`. Keep dependencies, plugins and compiler settings in the original POM. Use `jpm tree` to inspect resolved dependencies.
 
-- If `package.json` can describe the whole POM, jpm takes it over: the next POM is generated from `package.json` with the same Maven model, and you manage dependencies with `jpm add` and `jpm remove`. A POM with comments is first copied to `pom.xml.bak`, because generated POMs do not keep them.
-- Otherwise, for example with extra properties, plugins, BOMs or repositories, `pom.xml` stays yours and jpm never changes it. `package.json` records `"pom": "manual"`. `jpm dev`, `test`, `build`, `install`, `tree`, `jdk` and `doctor` work as usual; edit dependencies in `pom.xml` instead of using `add`, `remove`, `list` or `sync`. The output names the POM settings that kept it manual. `jpm dev` watches `src/main`; projects with another source layout can still test and build.
+jpm uses the highest Java version declared in the project properties or compiler plugin settings, including executions, to select a build JDK. Maven applies its own compilation targets. When the version comes from external configuration, pass the JDK used by your team, for example `jpm init --java 25`.
 
 #### Multi-module builds
 
-Run `jpm init` in the directory of the root `pom.xml`. jpm reads the modules listed under `<modules>` and each module's own Java target.
+Run `jpm init` at the repository root to keep the root and module POMs. From the root, `jpm build` builds the reactor and `jpm dev` starts the sole application. If several modules qualify, run `jpm dev` in the chosen module. A build inside a module includes the modules it needs. When a library file is deleted or renamed, jpm cleans and rebuilds before restarting the app.
 
-- If `package.json` can describe the root POM and every module POM, jpm takes them all over: `java.modules` lists the modules and their dependencies, and `java.versions` holds the shared versions from the root's `dependencyManagement` (see [multi-module manifest](configuration.md#multi-module-manifest)).
-- Otherwise every POM stays yours (`"pom": "manual"`), and `package.json` records the highest Java target, because the JDK must build every module.
-
-Like npm workspaces, a command applies to the module it is run in, and `-w <module>` names one:
-
-```sh
-jpm test                          # the whole build
-cd order && jpm test              # order and the modules it depends on (-pl order -am)
-cd order && jpm add com.google.guava:guava   # order depends on it; its version goes to java.versions
-jpm add org.assertj:assertj-core --scope test -w order
-jpm add com.example:common -w order          # another module, at the build's version
-jpm list                          # every module's dependencies
-cd app && jpm dev                 # run the Spring Boot application in app
-```
-
-At the root, `add` and `remove` change `java.dependencies`, which every module inherits.
-
-`jpm dev` at the root starts the only module that declares `spring-boot-maven-plugin`; with several, run it in one of them. Maven 3 cannot run one module against its siblings' classes, so `jpm dev` first installs the application module and the modules it depends on into the local Maven repository (`install -DskipTests`). Edits in the application module recompile and restart through DevTools; edits in other modules reinstall them and restart the application.
+Projects explicitly managed with `java.modules` can use `jpm add -w <module>`. See the [multi-module manifest](configuration.md#multi-module-manifest).
 
 `jpm init` refuses modules declared only in profiles or outside the project directory, projects without the Spring Boot parent or Maven plugin, Java targets below 17, and directories that already have, or are inside, a jpm project, before writing anything.
 

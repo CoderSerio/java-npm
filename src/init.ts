@@ -1,47 +1,23 @@
 import { errorCode, errorMessage, isJavaMajor, isRecord } from './validation.js';
-import { access, lstat, open, readFile, realpath, rm } from 'node:fs/promises';
-import { constants } from 'node:fs';
+import { lstat, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
-import { wrapperPath } from './maven.js';
-import { atomicWrite, findProject, renderPoms, within, validateManifest, type AnyManifest, type JavaDependency, type ProjectManifest } from './project.js';
-
-export interface InitResult {
-  mode: 'managed' | 'manual';
-  manifest: AnyManifest;
-  /** Why the POM stays hand-maintained. */
-  reason?: string;
-  /** Copy of a POM whose comments the generated POM does not keep. */
-  backup?: string;
-  /** Module directories of a multi-module build. */
-  modules?: string[];
-}
+import { runMaven, wrapperPath } from './maven.js';
+import { atomicWrite, findProject, within } from './project.js';
 
 const parser = new XMLParser({ parseTagValue: false, ignoreAttributes: true });
 const records = (value: unknown) => [value].flat().filter(isRecord);
 const field = (value: unknown, key: string) => isRecord(value) ? value[key] : undefined;
 
-// Compare Maven models without formatting or empty placeholders such as Initializr's <url/>.
-// List order is kept because dependency order is classpath order. An empty <relativePath/>
-// differs from an omitted one, so it is kept too.
-function normalize(value: unknown, key = ''): unknown {
-  if (Array.isArray(value)) {
-    const items = value.map(item => normalize(item, key)).filter(item => item !== undefined);
-    return items.length < 2 ? items[0] : items;
-  }
-  if (isRecord(value)) {
-    const entries = Object.entries(value).map(([name, item]) => [name, normalize(item, name)] as const).filter(([, item]) => item !== undefined);
-    return entries.length ? Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))) : undefined;
-  }
-  const text = String(value ?? '').trim();
-  return text === '' && key !== 'relativePath' ? undefined : text;
-}
-
 /** Whether the POM's own dependencies (not dependencyManagement, plugins or profiles) include the coordinate. */
 export function declaresDependency(xml: string, groupId: string, artifactId: string) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) return false;
-  const dependencies = field(field(field(parser.parse(xml), 'project'), 'dependencies'), 'dependency');
+  return modelDeclaresDependency(field(parser.parse(xml), 'project'), groupId, artifactId);
+}
+
+export function modelDeclaresDependency(project: unknown, groupId: string, artifactId: string) {
+  const dependencies = field(field(project, 'dependencies'), 'dependency');
   return records(dependencies).some(dependency => dependency.groupId === groupId && dependency.artifactId === artifactId);
 }
 
@@ -103,168 +79,73 @@ export async function readModules(root: string, project?: Record<string, unknown
   return found;
 }
 
-/** The Java targets a POM sets, with ${...} resolved from its properties; label prefixes each setting. */
-function javaTargets(project: Record<string, unknown>, properties: Record<string, unknown>, label: string) {
-  const compilers = [...plugins(project), ...records(field(field(field(project.build, 'pluginManagement'), 'plugins'), 'plugin'))]
-    .filter(plugin => plugin.artifactId === 'maven-compiler-plugin').map(plugin => plugin.configuration);
-  const targets = [
-    ...['maven.compiler.release', 'java.version', 'maven.compiler.target'].map(key => [key, field(properties, key)] as const),
-    ...compilers.flatMap(configuration => ['release', 'target'].map(key => [`maven-compiler-plugin ${key}`, field(configuration, key)] as const)),
-  ].filter((entry): entry is readonly [string, string] => typeof entry[1] === 'string').map(([key, value]) => {
-    // Resolve ${...} from the POM's properties; anything else could compile for an unknown target.
-    let resolved = value;
-    for (let depth = 0; depth < 10 && resolved.includes('${'); depth++) {
-      resolved = resolved.replace(/\$\{([^}]+)\}/g, (expression, name: string) => {
-        const property = field(properties, name);
-        return typeof property === 'string' ? property : expression;
-      });
-    }
-    if (resolved.includes('${')) throw new Error(`${label} sets ${key} to ${value}, which jpm cannot resolve from the POM's properties. Set it to a literal Java version or a property defined in pom.xml, then run jpm init again.`);
-    return [key, resolved.trim()] as const;
-  });
-  // package.json must name the target Maven compiles for, so conflicting or overridden targets are refused.
-  const declared = new Set(targets.map(([, value]) => value));
-  if (declared.size > 1) throw new Error(`${label} sets different Java targets (${targets.map(([key, value]) => `${key} ${value}`).join(', ')}). Make them agree, then run jpm init again.`);
-  return [...declared];
-}
-
-const major = (version: string) => Number(version.replace(/^1\./, ''));
-
-function dependenciesOf(project: Record<string, unknown>, internal = new Set<string>()) {
-  const dependencies: Record<string, JavaDependency> = {};
-  for (const dependency of records(field(project.dependencies, 'dependency'))) {
-    const coordinate = `${dependency.groupId}:${dependency.artifactId}`;
-    const value: Record<string, unknown> = {};
-    // Modules of the build depend on each other at the build's own version.
-    if (dependency.version !== undefined && !(internal.has(coordinate) && dependency.version === '${project.version}')) value.version = dependency.version;
-    if (dependency.scope !== undefined) value.scope = dependency.scope;
-    if (dependency.optional !== undefined) value.optional = dependency.optional === 'true' ? true : dependency.optional === 'false' ? false : dependency.optional;
-    dependencies[coordinate] = value as JavaDependency;
-  }
-  return dependencies;
-}
-
-/** The elements of a Maven model that differ from the one package.json generates. */
-function differences(original: unknown, xml: string) {
-  const model = normalize(original);
-  const rendered = normalize(field(parser.parse(xml), 'project'));
-  const keys = [...new Set([model, rendered].flatMap(item => isRecord(item) ? Object.keys(item) : []))];
-  return keys.filter(key => !isDeepStrictEqual(field(model, key), field(rendered, key)));
-}
-
-/** The manifest that regenerates the same Maven models, or why there is none. */
-function adopt(project: Record<string, unknown>, version: string, existing?: Record<string, unknown>, modules: MavenModule[] = []): ProjectManifest | string {
-  if (field(project.parent, 'artifactId') !== 'spring-boot-starter-parent') return 'it does not use spring-boot-starter-parent as its parent';
-  const renamed = modules.find(module => path.basename(module.file) !== 'pom.xml');
-  if (renamed) return `module ${renamed.path} uses ${path.basename(renamed.file)}, and jpm generates pom.xml`;
-  const internal = new Set(modules.map(module => `${project.groupId}:${module.project.artifactId}`));
-  const versions = Object.fromEntries(records(field(field(project.dependencyManagement, 'dependencies'), 'dependency')).map(dependency => [`${dependency.groupId}:${dependency.artifactId}`, dependency.version]));
-  const scripts = { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' };
-  const base = existing ?? (modules.length
-    ? { name: project.name, version: project.version, description: project.description, private: true, scripts }
-    : { name: project.artifactId, version: project.version, description: project.description, private: true, scripts });
-  const manifest = { ...base, java: {
-    version, springBoot: field(project.parent, 'version'), groupId: project.groupId, artifactId: project.artifactId, dependencies: dependenciesOf(project),
-    ...(modules.length ? {
-      modules: Object.fromEntries(modules.map(module => [module.path, {
-        ...(module.project.artifactId !== module.path.split('/').at(-1) ? { artifactId: module.project.artifactId } : {}),
-        ...(module.boot ? { application: true } : {}),
-        dependencies: dependenciesOf(module.project, internal),
-      }])),
-      ...(Object.keys(versions).length ? { versions } : {}),
-    } : {}),
-  } } as ProjectManifest;
-  let rendered;
+// Maven resolves plugin inheritance and active profiles. Query once for the whole reactor.
+export async function applicationModels(root: string, modules: MavenModule[], env: NodeJS.ProcessEnv, args: string[]) {
+  const directory = await mkdtemp(path.join(root, '.jpm-effective-'));
+  const output = path.join(directory, 'model.xml');
   try {
-    validateManifest(manifest);
-    rendered = new Map(renderPoms(manifest));
-  } catch (error) {
-    return `package.json cannot describe it: ${errorMessage(error)}`;
-  }
-  const root = differences(project, rendered.get('pom.xml') as string);
-  const identity = existing ? root.filter(key => ['name', 'version', 'description'].includes(key)) : [];
-  const settings = root.filter(key => !identity.includes(key)).map(key => `<${key}>`);
-  const moduleSettings = modules.flatMap(module => {
-    const keys = differences(module.project, rendered.get(`${module.path}/pom.xml`) as string);
-    return keys.length ? [`${keys.map(key => `<${key}>`).join(', ')} in ${module.path}/pom.xml`] : [];
-  });
-  if (!settings.length && !identity.length && !moduleSettings.length) return manifest;
-  return [
-    ...(settings.length ? [`package.json cannot describe its ${settings.join(', ')}`] : []),
-    ...(moduleSettings.length ? [`package.json cannot describe ${moduleSettings.join('; ')}`] : []),
-    ...(identity.length ? [`the ${identity.join(', ')} in pom.xml differ from package.json`] : []),
-  ].join(' and ');
-}
-
-const lookupComment = '<!-- lookup parent from repository -->';
-
-/**
- * Write package.json and the generated POMs. POMs with comments are first copied to .bak files,
- * because generated POMs do not keep them. Any failure undoes every step, so init can be retried.
- */
-async function writeAdoption(cwd: string, packageText: string, originalText: string | undefined, poms: Array<{ file: string; xml: string; contents: string }>) {
-  const packageFile = path.join(cwd, 'package.json');
-  const backups: string[] = [];
-  try {
-    for (const pom of poms) {
-      if (!pom.xml.replaceAll(lookupComment, '').includes('<!--')) continue;
-      const name = `${pom.file}.bak`;
-      const handle = await open(path.join(cwd, name), 'wx').catch(error => {
-        if (errorCode(error) === 'EEXIST') throw new Error(`${name} already exists. Move it aside, then run jpm init again.`);
-        throw error;
-      });
-      // The exclusive open succeeded, so a partial copy is this attempt's to remove.
-      backups.push(name);
-      try {
-        await handle.writeFile(pom.xml);
-        await handle.close();
-      } catch (error) {
-        await handle.close().catch(() => {});
-        throw error;
+    const code = await runMaven(root, [...args, '-q', 'help:effective-pom', `-Doutput=${path.relative(root, output)}`], { env });
+    if (code !== 0) throw new Error('Maven could not determine the application modules. Check the Maven output above.');
+    const xml = await readFile(output, 'utf8');
+    if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error('Maven returned an invalid effective POM.');
+    const document = parser.parse(xml);
+    const models = records(field(document, 'project') ?? field(field(document, 'projects'), 'project'));
+    const applications = new Map<MavenModule, Record<string, unknown>>();
+    for (const module of modules) {
+      const group = module.project.groupId ?? field(module.project.parent, 'groupId');
+      const matches = models.filter(model => model.artifactId === module.project.artifactId);
+      const model = matches.length === 1 ? matches[0] : matches.find(model => model.groupId === group);
+      if (!model) throw new Error(`Cannot identify ${module.path} in Maven’s effective POM. Check the selected Maven profiles and modules.`);
+      if (model.packaging !== 'pom' && plugins(model).some(plugin =>
+        plugin.groupId === 'org.springframework.boot' && plugin.artifactId === 'spring-boot-maven-plugin')) {
+        applications.set(module, model);
       }
     }
-  } catch (error) {
-    const left = [];
-    for (const name of backups) if (await rm(path.join(cwd, name), { force: true }).then(() => false, () => true)) left.push(name);
-    if (left.length) throw new Error(`${errorMessage(error)} Delete ${left.join(' and ')} before running jpm init again.`);
-    throw error;
+    return applications;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
-  let savedManifest = false;
-  const written: typeof poms = [];
-  try {
-    await atomicWrite(packageFile, packageText);
-    savedManifest = true;
-    for (const pom of poms) {
-      await atomicWrite(path.join(cwd, pom.file), pom.contents);
-      written.push(pom);
+}
+
+// Use the highest declared compiler requirement as the build JDK. Maven owns the actual targets.
+function compilerTargets(project: Record<string, unknown>, properties: Record<string, unknown>, label: string) {
+  const buildPlugins = records(field(field(project.build, 'plugins'), 'plugin'));
+  const managedPlugins = records(field(field(field(project.build, 'pluginManagement'), 'plugins'), 'plugin'));
+  const targets: Array<[string, unknown]> = ['java.version', 'maven.compiler.release', 'maven.compiler.target',
+    'maven.compiler.testRelease', 'maven.compiler.testTarget'].map(key => [key, properties[key]]);
+  for (const plugin of [...buildPlugins, ...managedPlugins]) {
+    if (plugin.artifactId !== 'maven-compiler-plugin' || (plugin.groupId && plugin.groupId !== 'org.apache.maven.plugins')) continue;
+    const executions = records(field(plugin.executions, 'execution'));
+    for (const entry of [plugin, ...executions]) {
+      for (const key of ['release', 'target', 'testRelease', 'testTarget']) {
+        targets.push([`maven-compiler-plugin ` + (entry.id ? `${entry.id} ` : '') + key, field(entry.configuration, key)]);
+      }
     }
-  } catch (error) {
-    // Undo every step so jpm init can be retried, and say what could not be undone.
-    const leftovers = [];
-    const kept = new Set<string>();
-    for (const pom of written.reverse()) {
-      await atomicWrite(path.join(cwd, pom.file), pom.xml).catch(() => {
-        kept.add(`${pom.file}.bak`);
-        leftovers.push(`restore ${pom.file}${backups.includes(`${pom.file}.bak`) ? ` from ${pom.file}.bak` : ' from version control'}`);
-      });
-    }
-    if (savedManifest) {
-      try {
-        if (originalText === undefined) await rm(packageFile, { force: true });
-        else await atomicWrite(packageFile, originalText);
-      } catch { leftovers.push('remove the java configuration from package.json'); }
-    }
-    for (const name of backups) {
-      if (!kept.has(name)) await rm(path.join(cwd, name), { force: true }).catch(() => leftovers.push(`delete ${name}`));
-    }
-    if (leftovers.length) throw new Error(`${errorMessage(error)} Before running jpm init again, ${leftovers.join(' and ')}.`);
-    throw error;
   }
-  return backups;
+  return targets.flatMap(([key, value]) => {
+    if (value === undefined) return [];
+    let resolved = String(value).trim();
+    for (let depth = 0; depth < 10 && resolved.includes('${'); depth++) {
+      resolved = resolved.replace(/\$\{([^}]+)\}/g, (expression, name: string) =>
+        typeof properties[name] === 'string' ? properties[name] : expression);
+    }
+    return [{ setting: `${label} ${key}=${value}`, major: /^(?:1\.)?\d{1,2}$/.test(resolved) ? Number(resolved.replace(/^1\./, '')) : undefined }];
+  });
+}
+
+function buildJdk(targets: ReturnType<typeof compilerTargets>, explicit?: string) {
+  if (explicit !== undefined && !isJavaMajor(explicit)) throw new Error('Use a Java major version from 17 to 99, for example jpm init --java 21.');
+  const unknown = targets.find(target => target.major === undefined);
+  if (unknown && !explicit) throw new Error(`Cannot resolve ${unknown.setting}. Specify the JDK used by this build with jpm init --java <major>.`);
+  const highest = Math.max(0, ...targets.map(target => target.major ?? 0));
+  if (highest && highest < 17 && !unknown) throw new Error(`pom.xml targets Java ${highest}; jpm supports Java 17 or newer.`);
+  if (explicit && Number(explicit) < highest) throw new Error(`The build declares Java ${highest}, so --java ${explicit} is too old. Select JDK ${highest} or newer.`);
+  if (!highest && !explicit) throw new Error('Could not read the Java version from pom.xml. Pass the build JDK explicitly, for example jpm init --java 21.');
+  return explicit ?? String(highest);
 }
 
 /** Adopt the Spring Boot Maven project in cwd by adding a java configuration to package.json. */
-export async function initProject(cwd: string, options: { java?: string } = {}): Promise<InitResult> {
+export async function initProject(cwd: string, options: { java?: string } = {}) {
   // In a module of an adopted build, commands already use the build root's package.json.
   if (!await lstat(path.join(cwd, '.git')).then(() => true, () => false)) {
     const outer = await findProject(path.dirname(await realpath(cwd))).catch(() => undefined);
@@ -272,7 +153,6 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
   }
   const packageFile = path.join(cwd, 'package.json');
   let existing: Record<string, unknown> | undefined;
-  let originalText: string | undefined;
   let indent: string | number = 2;
   try {
     if ((await lstat(packageFile)).isSymbolicLink()) throw new Error('Refusing to change a symlinked package.json.');
@@ -283,7 +163,6 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
     if (!isRecord(parsed)) throw new Error('package.json must contain a JSON object.');
     if (parsed.java !== undefined) throw new Error('This is already a jpm project: package.json has a java configuration.');
     existing = parsed;
-    originalText = text;
     indent = /^\{\r?\n([ \t]+)"/.exec(text)?.[1] ?? 2;
   } catch (error) {
     if (errorCode(error) !== 'ENOENT') throw error;
@@ -307,32 +186,10 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
     throw new Error(`jpm runs Maven through the Maven Wrapper, but ./${process.platform === 'win32' ? 'mvnw.cmd' : 'mvnw'} is missing or not executable. Add it with mvn wrapper:wrapper, then run jpm init again.`);
   }
 
-  // A multi-module build needs a JDK for its highest target.
-  const declared = [
-    ...javaTargets(project, isRecord(project.properties) ? project.properties : {}, 'pom.xml'),
-    ...modules.flatMap(module => javaTargets(module.project, module.properties, `${module.path}/${path.basename(module.file)}`)),
-  ].toSorted((a, b) => major(b) - major(a));
-  const [pomVersion] = declared;
-  if (options.java !== undefined && pomVersion !== undefined && options.java !== pomVersion) throw new Error(`pom.xml targets Java ${pomVersion}, so --java ${options.java} would not change what Maven compiles for. Change the target in pom.xml, or omit --java.`);
-  const version = options.java ?? pomVersion;
-  if (!isJavaMajor(version)) {
-    if (options.java !== undefined) throw new Error('Use a Java major version from 17 to 99, for example jpm init --java 21.');
-    if (pomVersion !== undefined && /^[\d.]+$/.test(pomVersion)) throw new Error(`pom.xml targets Java ${pomVersion}; jpm supports Java 17 or newer.`);
-    throw new Error('Could not read the Java version from pom.xml. Pass it explicitly, for example jpm init --java 21.');
-  }
-
-  // jpm can only take over POMs it is able to replace.
-  const replaceable = async (file: string) => !(await lstat(file)).isSymbolicLink() && await access(file, constants.W_OK).then(() => true, () => false);
-  let writable = await replaceable(pomFile);
-  for (const module of modules) writable &&= await replaceable(module.file);
-  const adopted = writable ? adopt(project, String(version), existing, modules) : `${modules.length ? 'a POM' : 'pom.xml'} is a symlink or not writable`;
-  if (typeof adopted !== 'string') {
-    const originals = new Map([['pom.xml', xml], ...modules.map(module => [`${module.path}/pom.xml`, module.xml] as const)]);
-    const backups = await writeAdoption(cwd, `${JSON.stringify(adopted, null, indent)}\n`, originalText,
-      renderPoms(adopted).map(([file, contents]) => ({ file, contents, xml: originals.get(file) as string })));
-    return { mode: 'managed', manifest: adopted, ...(backups.length ? { backup: backups.join(', ') } : {}), ...(modules.length ? { modules: modules.map(module => module.path) } : {}) };
-  }
-  const manifest = { ...(existing ?? { name: path.basename(path.resolve(cwd)), private: true, scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' } }), java: { version: String(version), pom: 'manual' as const } };
+  const targets = compilerTargets(project, isRecord(project.properties) ? project.properties : {}, 'pom.xml');
+  for (const module of modules) targets.push(...compilerTargets(module.project, module.properties, module.file));
+  const version = buildJdk(targets, options.java);
+  const manifest = { ...(existing ?? { name: path.basename(path.resolve(cwd)), private: true, scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' } }), java: { version, pom: 'manual' as const } };
   await atomicWrite(packageFile, `${JSON.stringify(manifest, null, indent)}\n`);
-  return { mode: 'manual', manifest, reason: adopted, ...(modules.length ? { modules: modules.map(module => module.path) } : {}) };
+  return { version, modules: modules.map(module => module.path) };
 }

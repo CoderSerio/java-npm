@@ -12,7 +12,7 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm help`, `jpm --help`, `jpm -h` | 查看命令帮助。 |
 | `jpm --version`, `jpm -v` | 查看已安装的 jpm 版本。 |
 | `jpm create [name]` | 创建 Spring MVC 项目。用 `jpm create hello-jpm --java 21 -y` 跳过向导。 |
-| `jpm init [--java <major>]` | 在已有的单模块 Spring Boot Maven 项目中使用 jpm。 |
+| `jpm init [--java <major>]` | 在已有的 Spring Boot Maven 项目中使用 jpm。 |
 | `jpm install` | 同步 POM，让 Maven 下载项目依赖和插件。 |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 声明 Maven 依赖、同步 POM 并解析依赖。 |
 | `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
@@ -80,33 +80,15 @@ cd existing-spring-app
 jpm init
 ```
 
-`jpm init` 让 jpm 接手已有的 Spring Boot Maven 项目（单模块或多模块），前提是项目带有 Maven Wrapper（`mvnw` 或 `mvnw.cmd`）。它在 `package.json` 中加入 `java` 配置，文件不存在时会新建；已有的 `package.json`（比如前端项目的）其他字段保持不变。Java 编译目标取自 POM 中的 `java.version`、`maven.compiler.release` 或 `maven.compiler.target`，或 `maven-compiler-plugin` 配置中的 `<release>`/`<target>`；POM 没有设置时，用 `--java <major>` 指定。如果同一个 POM 中这几项互相矛盾，或 `--java` 与它们不同，init 会停止：`package.json` 记录的必须是 Maven 实际使用的编译目标。
+在已有 Spring Boot 项目中运行 `jpm init`，即可通过项目的 Maven Wrapper 运行 `jpm dev`、`test`、`build`、`install` 和 `tree`。jpm 在 `package.json` 中写入 `java.pom: "manual"` 和构建 JDK 版本。现有依赖、插件和编译设置继续在 `pom.xml` 中维护。查看已解析的依赖请用 `jpm tree`。
 
-- 如果 `package.json` 能完整描述这个 POM，jpm 会接管它：之后的 POM 由 `package.json` 生成，Maven 模型保持不变，依赖改用 `jpm add` 和 `jpm remove` 管理。生成的 POM 不保留注释，因此带注释的 POM 会先复制为 `pom.xml.bak`。
-- 否则（比如有额外的 properties、插件、BOM 或仓库），`pom.xml` 仍由你维护，jpm 不会修改它，`package.json` 中会记录 `"pom": "manual"`。`jpm dev`、`test`、`build`、`install`、`tree`、`jdk` 和 `doctor` 照常使用；依赖直接在 `pom.xml` 中修改，不使用 `add`、`remove`、`list` 或 `sync`。输出会说明是 POM 中的哪些设置让它保持手动维护。`jpm dev` 监听 `src/main`；使用其他源码目录的项目仍可以测试和构建。
+jpm 从项目声明的 Java 版本和编译器插件设置（含 execution）选择最高版本作为构建 JDK。Maven 仍按自己的配置编译。若版本由外部配置提供，可用 `jpm init --java 25` 指定团队构建时使用的 JDK。
 
 #### <a id="multi-module-builds"></a>多模块构建
 
-在根 `pom.xml` 所在目录运行 `jpm init`。jpm 读取 `<modules>` 中列出的模块以及每个模块自己的 Java 目标。
+在仓库根目录运行 `jpm init`，保持根与子模块的 POM。`jpm build` 在根目录构建整个项目，在模块目录构建该模块及其依赖。根目录运行 `jpm dev` 会启动唯一的应用；存在多个候选时，到要运行的模块目录执行。依赖模块删除或重命名文件时，jpm 先清理并重建相关构建产物，再重启应用。
 
-- 如果 `package.json` 能描述根 POM 和每个模块的 POM，jpm 会全部接管：`java.modules` 列出各个模块及其依赖，`java.versions` 保存根 POM `dependencyManagement` 中共用的版本（见[多模块清单](configuration.zh-CN.md#multi-module-manifest)）。
-- 否则所有 POM 都由你维护（`"pom": "manual"`），`package.json` 记录其中最高的 Java 目标，因为 JDK 需要能构建所有模块。
-
-和 npm workspaces 一样，命令作用于运行时所在的模块，也可以用 `-w <module>` 指定：
-
-```sh
-jpm test                          # 整个构建
-cd order && jpm test              # order 及其依赖的模块（-pl order -am）
-cd order && jpm add com.google.guava:guava   # 加到 order，版本写入 java.versions
-jpm add org.assertj:assertj-core --scope test -w order
-jpm add com.example:common -w order          # 依赖另一个模块，使用构建自己的版本
-jpm list                          # 列出所有模块的依赖
-cd app && jpm dev                 # 运行 app 中的 Spring Boot 应用
-```
-
-在根目录运行 `add` 和 `remove` 时，修改的是所有模块共同继承的 `java.dependencies`。
-
-在根目录运行 `jpm dev` 时，会启动唯一声明了 `spring-boot-maven-plugin` 的模块；有多个时，到其中一个模块里运行。Maven 3 无法让一个模块直接使用兄弟模块的 class 运行，所以 `jpm dev` 会先把应用模块及其依赖的模块安装到本地 Maven 仓库（`install -DskipTests`）。修改应用模块会经由 DevTools 重新编译并重启；修改其他模块会重新安装它们并重启应用。
+使用 `java.modules` 显式管理依赖的项目可用 `jpm add -w <模块>`。见[多模块清单](configuration.zh-CN.md#multi-module-manifest)。
 
 只在 profile 中声明的模块、位于项目目录之外的模块、没有 Spring Boot parent 或 Maven 插件的项目、低于 17 的 Java 目标，以及已有 jpm 配置或位于 jpm 项目之内的目录，`jpm init` 都会在写入任何文件之前拒绝。
 

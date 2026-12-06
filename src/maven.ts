@@ -162,7 +162,7 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
   const select = module ? ['-pl', module.path] : [];
   // Maven 3 cannot run one module of a build against its siblings' classes, so the
   // other modules reach the app as installed JARs and are reinstalled when they change.
-  const install = module ? [...select, '-am', 'install', '-DskipTests', ...extra] : undefined;
+  const install = module ? ['install', '-DskipTests', ...extra] : undefined;
   const libraries = module ? module.others.map(other => path.join(cwd, other, 'src', 'main')) : [];
   const sources = path.join(base, 'src', 'main');
   try { await access(sources); }
@@ -189,6 +189,7 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
   let dirty = false;
   let clean = false;
   let rebuild = false;
+  let cleanReactor = false;
   // The app is stopped for a module rebuild that has not succeeded yet.
   let down = false;
   let wake: (() => void) | undefined;
@@ -217,7 +218,10 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
           clean = false;
           await rm(classes, { recursive: true, force: true });
         }
-        const code = await start(install).done;
+        const needsCleanReactor = cleanReactor;
+        const goals = needsCleanReactor ? ['clean', ...install] : install;
+        cleanReactor = false;
+        const code = await start([...select, '-am', ...goals]).done;
         if (stopped) break;
         if (code === 0) {
           await mkdir(classes, { recursive: true });
@@ -226,6 +230,7 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
           down = false;
           wake?.();
         } else {
+          cleanReactor ||= needsCleanReactor;
           console.error('jpm: building the modules failed; fix the source and save again to retry.');
         }
         continue;
@@ -274,7 +279,7 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
     let previous = await sourceSnapshot(sources);
     let previousLibraries = await librarySnapshot();
     if (install) {
-      const code = await start(install).done;
+      const code = await start([...select, '-am', ...install]).done;
       if (stopped) return code;
       if (code !== 0) {
         console.error('jpm: building the modules failed; see the Maven error above.');
@@ -297,6 +302,7 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
         const changed = [...next].some(([file, value]) => previous.get(file) !== value);
         const nextLibraries = await librarySnapshot();
         const modules = nextLibraries.size !== previousLibraries.size || [...nextLibraries].some(([file, value]) => previousLibraries.get(file) !== value);
+        if (modules && [...previousLibraries.keys()].some(file => !nextLibraries.has(file))) cleanReactor = true;
         if (removed || changed || modules) schedule(removed || added, modules);
         previous = next;
         previousLibraries = nextLibraries;

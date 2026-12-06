@@ -51,7 +51,7 @@ Spring Boot 4 项目的完整示例：
 
 ## <a id="generated-pom"></a>生成的 POM
 
-`package.json` 是唯一的配置来源。jpm 写出标准的 `pom.xml` 并附带内容摘要；遇到不由 jpm 管理或被手动修改过的 POM 时拒绝覆盖。确实需要重新生成时，先备份并检查现有 POM，删除后再运行 `jpm sync`。POM 中依赖的顺序与 `package.json` 一致，这也是 Maven 排列 classpath 的顺序。用 `jpm init` 接手、但 `package.json` 无法描述其 POM 的项目会记录 `"pom": "manual"`，jpm 不会写入它的 `pom.xml`。
+用 `jpm create` 创建的项目以 `package.json` 为配置来源。jpm 写出标准的 `pom.xml` 并附带内容摘要；遇到不由 jpm 管理或被手动修改过的 POM 时拒绝覆盖。确实需要重新生成时，先备份并检查现有 POM，删除后再运行 `jpm sync`。POM 中依赖的顺序与 `package.json` 一致，这也是 Maven 排列 classpath 的顺序。用 `jpm init` 接入的项目会记录 `"pom": "manual"`，jpm 不会写入它的 `pom.xml`。
 
 支持的模型以 Spring Boot parent 为父 POM：带 Spring Boot Maven 插件的单模块项目，或带有多个模块的根 POM。自定义 BOM、额外的插件或仓库以及 profile 都无法表达。
 
