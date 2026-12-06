@@ -562,6 +562,7 @@ test('manual dev warns unless the POM itself declares devtools', async t => {
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ java: { version: '21', pom: 'manual' } }));
   await mkdir(path.join(cwd, 'src', 'main'), { recursive: true });
   await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}\n`, { mode: 0o755 });
+  if (process.platform === 'win32') await writeFile(path.join(cwd, 'mvnw.cmd'), '@echo off\r\nexit /b 0\r\n');
   const warning = /does not declare spring-boot-devtools/;
   const devtools = '<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-devtools</artifactId></dependency>';
   const managedOnly = initializrPom().replace(`\t\t${devtools.replace('</artifactId>', '</artifactId><scope>runtime</scope><optional>true</optional>')}\n`, '')
@@ -572,6 +573,8 @@ test('manual dev warns unless the POM itself declares devtools', async t => {
     await writeFile(path.join(cwd, 'pom.xml'), pom);
     // The stand-in Maven exits at once, which dev reports as the app stopping.
     const stderr = await run(['dev']).then(result => result.stderr, error => error.stderr);
+    // Maven ran, so the failure is the app stopping, not a missing wrapper.
+    assert.match(stderr, /stopped on its own/);
     assert.equal(warning.test(stderr), warns);
   }
 });
