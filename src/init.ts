@@ -13,7 +13,8 @@ const field = (value: unknown, key: string) => isRecord(value) ? value[key] : un
 export function declaresDependency(xml: string, groupId: string, artifactId: string) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) return false;
   const dependencies = field(field(field(parser.parse(xml), 'project'), 'dependencies'), 'dependency');
-  return records(dependencies).some(dependency => dependency.groupId === groupId && dependency.artifactId === artifactId);
+  // spring-boot:run leaves test-scoped dependencies off the classpath.
+  return records(dependencies).some(dependency => dependency.groupId === groupId && dependency.artifactId === artifactId && dependency.scope !== 'test');
 }
 
 // Use the highest declared compiler requirement as the build JDK. Maven owns the actual targets.
@@ -38,7 +39,7 @@ function compilerTargets(project: Record<string, unknown>, properties: Record<st
       resolved = resolved.replace(/\$\{([^}]+)\}/g, (expression, name: string) =>
         typeof properties[name] === 'string' ? properties[name] : expression);
     }
-    return [{ setting: `${label} ${key}=${value}`, major: /^(?:1\.)?\d{1,2}$/.test(resolved) ? Number(resolved.replace(/^1\./, '')) : undefined }];
+    return [{ setting: `${label} ${key}=${value}`, test: /test(?:Release|Target)$/.test(key), major: /^(?:1\.)?\d{1,2}$/.test(resolved) ? Number(resolved.replace(/^1\./, '')) : undefined }];
   });
 }
 
@@ -47,7 +48,9 @@ function buildJdk(targets: ReturnType<typeof compilerTargets>, explicit?: string
   const unknown = targets.find(target => target.major === undefined);
   if (unknown && !explicit) throw new Error(`Cannot resolve ${unknown.setting}. Specify the JDK used by this build with jpm init --java <major>.`);
   const highest = Math.max(0, ...targets.map(target => target.major ?? 0));
-  if (highest && highest < 17 && !unknown) throw new Error(`pom.xml targets Java ${highest}; jpm supports Java 17 or newer.`);
+  // The highest target selects the JDK, but every main compilation target must still be supported.
+  const lowest = Math.min(...targets.filter(target => !target.test && target.major !== undefined).map(target => target.major as number));
+  if (lowest < 17) throw new Error(`pom.xml targets Java ${lowest}; jpm supports Java 17 or newer.`);
   if (explicit && Number(explicit) < highest) throw new Error(`The build declares Java ${highest}, so --java ${explicit} is too old. Select JDK ${highest} or newer.`);
   if (!highest && !explicit) throw new Error('Could not read the Java version from pom.xml. Pass the build JDK explicitly, for example jpm init --java 21.');
   return explicit ?? String(highest);

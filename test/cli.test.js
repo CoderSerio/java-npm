@@ -520,6 +520,7 @@ test('init refuses projects it cannot run before writing anything', async t => {
 
 test('init selects a build JDK for execution-specific targets and preserves compiler settings', async t => {
   const { cwd, run } = await switchingFixture(t);
+  if (process.platform === 'win32') await writeFile(path.join(cwd, 'mvnw.cmd'), '', { mode: 0o755 });
   const manifest = path.join(cwd, 'package.json');
   const file = path.join(cwd, 'pom.xml');
   await rm(manifest);
@@ -536,6 +537,16 @@ test('init selects a build JDK for execution-specific targets and preserves comp
   await assert.rejects(readFile(manifest), { code: 'ENOENT' });
   await run(['init', '--java', '25']);
   assert.equal(JSON.parse(await readFile(manifest, 'utf8')).java.version, '25');
+
+  // A newer test target selects the JDK, but the main target must still be supported.
+  const targets = main => initializrPom().replace('<java.version>21</java.version>', `<maven.compiler.release>${main}</maven.compiler.release><maven.compiler.testRelease>21</maven.compiler.testRelease>`);
+  await rm(manifest);
+  await writeFile(file, targets(11));
+  await assert.rejects(run(['init']), /targets Java 11; jpm supports Java 17 or newer/);
+  await assert.rejects(readFile(manifest), { code: 'ENOENT' });
+  await writeFile(file, targets(17));
+  await run(['init']);
+  assert.equal(JSON.parse(await readFile(manifest, 'utf8')).java.version, '21');
 });
 
 test('init refuses profile-defined modules before writing files', async t => {
@@ -555,7 +566,9 @@ test('manual dev warns unless the POM itself declares devtools', async t => {
   const devtools = '<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-devtools</artifactId></dependency>';
   const managedOnly = initializrPom().replace(`\t\t${devtools.replace('</artifactId>', '</artifactId><scope>runtime</scope><optional>true</optional>')}\n`, '')
     .replace('<dependencies>', `<dependencyManagement><dependencies>${devtools}</dependencies></dependencyManagement>\n\t<dependencies>`);
-  for (const [pom, warns] of [[initializrPom(), false], [managedOnly, true], [initializrPom().replace('<dependencies>', '<!-- ' + devtools + ' -->\n\t<dependencies>').replace(/\t\t<dependency><groupId>org\.springframework\.boot<\/groupId><artifactId>spring-boot-devtools<\/artifactId>.*\n/, ''), true]]) {
+  // spring-boot:run does not put test-scoped devtools on the classpath.
+  const testScoped = initializrPom().replace('<scope>runtime</scope><optional>true</optional>', '<scope>test</scope>');
+  for (const [pom, warns] of [[initializrPom(), false], [managedOnly, true], [testScoped, true], [initializrPom().replace('<dependencies>', '<!-- ' + devtools + ' -->\n\t<dependencies>').replace(/\t\t<dependency><groupId>org\.springframework\.boot<\/groupId><artifactId>spring-boot-devtools<\/artifactId>.*\n/, ''), true]]) {
     await writeFile(path.join(cwd, 'pom.xml'), pom);
     // The stand-in Maven exits at once, which dev reports as the app stopping.
     const stderr = await run(['dev']).then(result => result.stderr, error => error.stderr);

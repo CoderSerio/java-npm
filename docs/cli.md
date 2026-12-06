@@ -82,7 +82,7 @@ jpm init
 
 Run `jpm init` in an existing Spring Boot project to use its Maven Wrapper with `jpm dev`, `test`, `build`, `install` and `tree`. It adds `java.pom: "manual"` and the build JDK version to `package.json`. Keep dependencies, plugins and compiler settings in the original POM. Use `jpm tree` to inspect resolved dependencies.
 
-jpm uses the highest Java version declared in the project properties or compiler plugin settings, including executions, to select a build JDK. Maven applies its own compilation targets. When the version comes from external configuration, pass the JDK used by your team, for example `jpm init --java 25`.
+jpm uses the highest Java version declared in the project properties or compiler plugin settings, including executions, to select a build JDK. It reads `release`, `target`, `testRelease` and `testTarget`, and the `java.version` and `maven.compiler.*` properties for them, but not `source` settings. Maven applies its own compilation targets. When a source level or external configuration needs a newer JDK, pass the JDK used by your team, for example `jpm init --java 25`.
 
 `jpm init` refuses multi-module builds, projects without the Spring Boot parent or Maven plugin, Java targets below 17, and directories that already have a jpm configuration, before writing anything.
 
