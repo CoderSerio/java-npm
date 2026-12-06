@@ -7,7 +7,7 @@ import { readJavaConfig, writeJavaConfig } from './config.js';
 import { runMaven, runDev, wrapperPath } from './maven.js';
 import { latestRelease, managedCoordinates } from './repository.js';
 import { inspectDoctor } from './doctor.js';
-import { findProject, moduleArtifact, saveProject, syncPom, parseDependency, isScope, isManual, validateManifest, type JavaDependency } from './project.js';
+import { findProject, within, moduleArtifact, saveProject, syncPom, parseDependency, isScope, isManual, validateManifest, type JavaDependency } from './project.js';
 import { declaresDependency, initProject, readModules } from './init.js';
 import path from 'node:path';
 import { homedir } from 'node:os';
@@ -328,7 +328,7 @@ export async function main(args = process.argv.slice(2)) {
   if (!found) throw new Error('No package.json here. Run this command from a jpm project directory, or adopt a Maven project with jpm init.');
   const { root, manifest: project } = found;
   const here = await realpath(cwd);
-  const inside = (directory: string) => !path.relative(path.join(root, directory), here).startsWith('..');
+  const inside = (directory: string) => within(path.join(root, directory), here);
   let added: string | undefined;
   let addedTo: string | undefined;
   let unversioned: JavaDependency | undefined;
@@ -346,7 +346,7 @@ export async function main(args = process.argv.slice(2)) {
       }
       const name = workspace === undefined
         ? Object.keys(modules).filter(inside).sort((a, b) => b.length - a.length)[0]
-        : Object.keys(modules).find(directory => directory === workspace.replace(/\/+$/, '') || moduleArtifact(directory, modules[directory]) === workspace);
+        : modules[workspace.replace(/\/+$/, '')] ? workspace.replace(/\/+$/, '') : Object.keys(modules).find(directory => moduleArtifact(directory, modules[directory]) === workspace);
       if (workspace !== undefined && !name) throw new Error(`${workspace} is not a module of this project. Modules: ${Object.keys(modules).join(', ')}.`);
       return { name, dependencies: name ? modules[name].dependencies : manifest.java.dependencies };
     };
@@ -388,9 +388,9 @@ export async function main(args = process.argv.slice(2)) {
         if (name && coordinate === `${manifest.java.groupId}:${moduleArtifact(name, modules[name])}`) throw new Error(`${name} cannot depend on itself.`);
         if (internal.has(coordinate)) {
           if (entry.version) throw new Error(`Modules of this build share its version; add ${coordinate} without @version.`);
-        } else if (entry.version) {
-          // Like a pnpm catalog, versions live in one place for every module.
-          (manifest.java.versions ??= {})[coordinate] = entry.version;
+        } else if (dependency.version) {
+          // Like a pnpm catalog, versions live in one place for every module; a version already pinned here stays.
+          (manifest.java.versions ??= {})[coordinate] = dependency.version;
           delete entry.version;
         }
       }
@@ -445,7 +445,8 @@ export async function main(args = process.argv.slice(2)) {
     } else await syncPom(root, project);
   }
   // As in npm workspaces, a command run inside a module applies to that module (and builds what it needs).
-  const modules = await readModules(root);
+  // Only selecting a module needs the reactor; elsewhere Maven reads it, honoring arguments such as -N.
+  const modules = command === 'dev' || addedTo || here !== root ? await readModules(root) : [];
   const module = added ? modules.find(candidate => candidate.path === addedTo) : modules.filter(candidate => inside(candidate.path)).sort((a, b) => b.path.length - a.path.length)[0];
   if (command === 'dev') {
     const apps = modules.filter(candidate => candidate.boot);

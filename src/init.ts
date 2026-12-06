@@ -5,7 +5,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { wrapperPath } from './maven.js';
-import { atomicWrite, findProject, renderPoms, validateManifest, type AnyManifest, type JavaDependency, type ProjectManifest } from './project.js';
+import { atomicWrite, findProject, renderPoms, within, validateManifest, type AnyManifest, type JavaDependency, type ProjectManifest } from './project.js';
 
 export interface InitResult {
   mode: 'managed' | 'manual';
@@ -70,23 +70,30 @@ export interface MavenModule {
 /** The modules of the Maven build rooted at root, depth-first; empty for a single-module project. */
 export async function readModules(root: string, project?: Record<string, unknown>): Promise<MavenModule[]> {
   project ??= parsePom(await readFile(path.join(root, 'pom.xml'), 'utf8'), 'pom.xml');
+  const real = await realpath(root);
   const found: MavenModule[] = [];
   const visit = async (directory: string, parent: Record<string, unknown>, properties: Record<string, unknown>, depth: number) => {
     for (const name of [field(parent.modules, 'module')].flat()) {
       if (typeof name !== 'string' || !name.trim()) continue;
       const file = path.resolve(directory, name.trim().endsWith('.xml') ? name.trim() : path.join(name.trim(), 'pom.xml'));
       const relative = path.relative(root, path.dirname(file)).split(path.sep).join('/');
-      if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new Error(`Module ${name.trim()} is outside the project directory, which jpm does not support.`);
+      const outside = new Error(`Module ${name.trim()} is outside the project directory, which jpm does not support.`);
+      if (!relative || !within(root, path.dirname(file))) throw outside;
       if (found.some(module => module.path === relative)) continue;
       if (depth > 8) throw new Error(`Modules are nested too deeply at ${relative}.`);
       let xml;
-      try { xml = await readFile(file, 'utf8'); }
-      catch (error) {
+      try {
+        // A symlinked module directory could otherwise lead jpm init to replace a POM elsewhere.
+        if (!within(real, await realpath(path.dirname(file)))) throw outside;
+        xml = await readFile(file, 'utf8');
+      } catch (error) {
         if (errorCode(error) === 'ENOENT') throw new Error(`Module ${relative} has no ${path.basename(file)}.`);
         throw error;
       }
       const module = parsePom(xml, `${relative}/${path.basename(file)}`);
-      const merged = { ...properties, ...(isRecord(module.properties) ? module.properties : {}) };
+      // Listing a module does not make it a child: only a module whose parent is this POM inherits its properties.
+      const child = field(module.parent, 'artifactId') === parent.artifactId && [undefined, parent.groupId ?? field(parent.parent, 'groupId')].includes(field(module.parent, 'groupId'));
+      const merged = { ...(child ? properties : {}), ...(isRecord(module.properties) ? module.properties : {}) };
       found.push({ path: relative, file, boot: plugins(module).some(plugin => plugin.artifactId === 'spring-boot-maven-plugin'), xml, project: module, properties: merged });
       await visit(path.dirname(file), module, merged, depth + 1);
     }
@@ -302,7 +309,7 @@ export async function initProject(cwd: string, options: { java?: string } = {}):
   // A multi-module build needs a JDK for its highest target.
   const declared = [
     ...javaTargets(project, isRecord(project.properties) ? project.properties : {}, 'pom.xml'),
-    ...modules.flatMap(module => javaTargets(module.project, module.properties, `${module.path}/pom.xml`)),
+    ...modules.flatMap(module => javaTargets(module.project, module.properties, `${module.path}/${path.basename(module.file)}`)),
   ].toSorted((a, b) => major(b) - major(a));
   const [pomVersion] = declared;
   if (options.java !== undefined && pomVersion !== undefined && options.java !== pomVersion) throw new Error(`pom.xml targets Java ${pomVersion}, so --java ${options.java} would not change what Maven compiles for. Change the target in pom.xml, or omit --java.`);

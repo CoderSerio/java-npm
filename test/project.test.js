@@ -121,3 +121,25 @@ test('manifest validation rejects values that only stringify to a Java version',
   manifest.description = {};
   assert.throws(() => validateManifest(manifest), /description must be a string/);
 });
+
+test('multi-module POMs stay inside the project, and a hand-edited one is reported before a stale one', async t => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'jpm-project-modules-'));
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'jpm-project-outside-'));
+  t.after(() => Promise.all([cwd, outside].map(directory => rm(directory, { recursive: true, force: true }))));
+  const manifest = project();
+  manifest.java.dependencies = {};
+  manifest.java.modules = { common: { dependencies: {} }, app: { application: true, dependencies: { 'com.example:common': {} } } };
+  // Every module inherits the root dependencies, so a module cannot be one of them.
+  assert.throws(() => validateManifest({ ...manifest, java: { ...manifest.java, dependencies: { 'com.example:common': {} } } }), /java\.dependencies cannot include com\.example:common/);
+  await syncPom(cwd, manifest);
+  await writeFile(path.join(cwd, 'app/pom.xml'), 'edited');
+  manifest.java.versions = { 'com.google.guava:guava': '33.0.0-jre' };
+  assert.deepEqual((({ status, file }) => ({ status, file }))(await inspectPom(cwd, manifest)), { status: 'modified', file: 'app/pom.xml' });
+
+  // A module directory that is a symlink to elsewhere is not written through.
+  delete manifest.java.versions;
+  await rm(path.join(cwd, 'app'), { recursive: true });
+  await symlink(outside, path.join(cwd, 'app'));
+  await assert.rejects(syncPom(cwd, manifest), /Refusing to write app\/pom\.xml: its directory resolves outside the project/);
+  await assert.rejects(lstat(path.join(outside, 'pom.xml')), error => error.code === 'ENOENT');
+});

@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { c as pack } from 'tar';
@@ -628,6 +628,10 @@ test('init adopts a multi-module build, and commands run for the module they sta
   await assert.rejects(run(['init'], path.join(cwd, 'app')), error => error.code === 1 && /inside the jpm project at/.test(error.stderr));
   const doctor = JSON.parse(await run(['doctor', '--json'], path.join(cwd, 'app')).then(result => result.stdout, error => error.stdout));
   assert.match(doctor.checks.find(check => check.name === 'POM').detail, /pom\.xml and 2 module POMs \(common, app\) are maintained by hand/);
+  // At the root, Maven reads the modules itself, so -N works without them.
+  await rm(path.join(cwd, 'app/pom.xml'));
+  await run(['build', '--', '-N']);
+  assert.deepEqual(await maven(), [{ cwd: root, args: ['package', '-N'] }]);
 });
 
 test('init checks the Java targets of every module', async t => {
@@ -636,6 +640,25 @@ test('init checks the Java targets of every module', async t => {
   await assert.rejects(run(['init']), error => error.code === 1 && /common\/pom\.xml sets different Java targets/.test(error.stderr));
   await writeFile(path.join(cwd, 'common/pom.xml'), poms['common/pom.xml']);
   await assert.rejects(run(['init', '--java', '17']), error => error.code === 1 && /targets Java 21, so --java 17/.test(error.stderr));
+  await assert.rejects(readFile(path.join(cwd, 'package.json')), error => error.code === 'ENOENT');
+
+  // A module with another parent does not inherit the properties of the POM that lists it.
+  await writeFile(path.join(cwd, 'common/pom.xml'), poms['common/pom.xml']
+    .replace(/<parent>.*<\/parent>/, '<parent><groupId>org.other</groupId><artifactId>base</artifactId><version>1</version></parent>')
+    .replace(/<properties>.*<\/properties>/, '<properties><maven.compiler.release>17</maven.compiler.release></properties>'));
+  await run(['init']);
+  assert.deepEqual(JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java, { version: '21', pom: 'manual' });
+});
+
+test('init refuses a module directory that links outside the project', async t => {
+  const { cwd, run, poms } = await multiModuleFixture(t);
+  const outside = await mkdtemp(path.join(os.tmpdir(), 'jpm-outside-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  await rm(path.join(cwd, 'app'), { recursive: true });
+  await writeFile(path.join(outside, 'pom.xml'), poms['app/pom.xml']);
+  await symlink(outside, path.join(cwd, 'app'));
+  await assert.rejects(run(['init']), error => error.code === 1 && /Module app is outside the project directory/.test(error.stderr));
+  assert.equal(await readFile(path.join(outside, 'pom.xml'), 'utf8'), poms['app/pom.xml']);
   await assert.rejects(readFile(path.join(cwd, 'package.json')), error => error.code === 'ENOENT');
 });
 
@@ -720,6 +743,22 @@ test('init takes over a multi-module build that package.json can describe, and d
   assert.match(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), /<module>worker<\/module>/);
   const doctor = JSON.parse(await run(['doctor', '--json'], path.join(cwd, 'worker')).then(result => result.stdout, error => error.stdout));
   assert.equal(doctor.checks.find(check => check.name === 'POM').detail, 'pom.xml and 3 module POMs match package.json.');
+  // Root dependencies reach every module, so a module cannot be one of them.
+  await assert.rejects(run(['add', 'com.example:common']), error => error.code === 1 && /java\.dependencies cannot include com\.example:common/.test(error.stderr));
+  // Re-adding keeps a version pinned in the module instead of changing it for every module.
+  manifest = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  manifest.java.modules.app.dependencies['com.google.guava:guava'] = '32.0.0-jre';
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+  await run(['add', 'com.google.guava:guava', '--scope', 'test', '-w', 'app']);
+  manifest = JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8'));
+  assert.deepEqual(manifest.java.modules.app.dependencies['com.google.guava:guava'], { version: '32.0.0-jre', scope: 'test' });
+  assert.deepEqual(manifest.java.versions, { 'com.google.guava:guava': '33.0.0-jre' });
+  await maven();
+  // -w names a module directory before an artifactId.
+  manifest.java.modules = { tools: { artifactId: 'worker', dependencies: {} }, ...manifest.java.modules };
+  manifest.java.modules.worker.artifactId = 'jobs';
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+  assert.deepEqual(JSON.parse((await run(['list', '--json', '-w', 'worker'])).stdout).dependencies.map(entry => entry.module), ['worker']);
   // Edited module POMs are protected like the root POM.
   await writeFile(path.join(cwd, 'app/pom.xml'), app);
   await assert.rejects(run(['sync']), error => error.code === 1 && /app\/pom\.xml contains unmanaged or manual changes/.test(error.stderr));

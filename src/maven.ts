@@ -172,7 +172,9 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
   const trigger = path.join(classes, '.jpm-reload');
 
   const jobs = new Set<ReturnType<typeof spawnMaven>>();
-  const start = (args: string[]) => {
+  const start = (args: string[]): ReturnType<typeof spawnMaven> => {
+    // A stop can arrive while a rebuild awaits; nothing starts after it.
+    if (stopped) return { done: Promise.resolve(signalCode(stopSignal)), stop() {} };
     const job = spawnMaven(wrapper, cwd, args, {
       ...options, env: { ...(options.env ?? process.env), SPRING_DEVTOOLS_RESTART_TRIGGER_FILE: '.jpm-reload' },
     });
@@ -268,6 +270,9 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
   };
   const unlisten = listenForStop(stop, options.signal);
   try {
+    // Snapshot first, so edits saved while the first build runs still trigger a rebuild.
+    let previous = await sourceSnapshot(sources);
+    let previousLibraries = await librarySnapshot();
     if (install) {
       const code = await start(install).done;
       if (stopped) return code;
@@ -278,8 +283,6 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
     }
     await mkdir(classes, { recursive: true });
     await writeFile(trigger, 'jpm dev started\n');
-    let previous = await sourceSnapshot(sources);
-    let previousLibraries = await librarySnapshot();
     if (stopped) return signalCode(stopSignal);
     app = start([...select, 'spring-boot:run', ...extra]);
     let polling = false;

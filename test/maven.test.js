@@ -239,3 +239,59 @@ test('dev in a module stops before starting the app when the modules do not buil
   assert.equal(await runDev(cwd, { stdio: 'ignore', module: { path: 'app', others: [] } }), 1);
   assert.match(errors.join('\n'), /building the modules failed/);
 });
+
+test('dev in a module rebuilds when a module changes during the first build', async (t) => {
+  const cwd = await fixture(t, `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.appendFileSync('events', JSON.stringify(args.includes('install') ? 'install' : args.includes('spring-boot:run') ? 'app' : 'compile') + '\\n');
+if (args.includes('spring-boot:run')) setInterval(() => {}, 1000);
+else if (args.includes('install') && !fs.existsSync('go')) {
+  // The first build has packaged the module and waits while it is edited.
+  const wait = setInterval(() => { if (fs.existsSync('go')) clearInterval(wait); }, 20);
+}
+`);
+  const library = path.join(cwd, 'common/src/main/java/Greeting.java');
+  for (const file of [library, path.join(cwd, 'app/src/main/java/App.java')]) {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, 'first');
+  }
+  const controller = new AbortController();
+  t.after(() => controller.abort());
+  const running = runDev(cwd, { stdio: 'ignore', signal: controller.signal, module: { path: 'app', others: ['common'] } });
+  await until(async () => (await events(cwd)).length === 1);
+  await writeFile(library, 'second');
+  await writeFile(path.join(cwd, 'go'), '');
+  await until(async () => (await events(cwd)).filter((event) => event === 'app').length === 2);
+  controller.abort();
+  assert.equal(await running, 143);
+  assert.deepEqual(await events(cwd), ['install', 'app', 'install', 'app']);
+});
+
+test('stopping dev while the app exits for a module rebuild starts no further build', async (t) => {
+  const cwd = await fixture(t, `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const log = (event) => fs.appendFileSync('events', JSON.stringify(event) + '\\n');
+if (args.includes('spring-boot:run')) {
+  log('app');
+  setInterval(() => {}, 1000);
+  // The app takes a moment to shut down.
+  process.once('SIGTERM', () => { log('stopping'); setTimeout(() => process.exit(0), 500); });
+} else log(args.includes('install') ? 'install' : 'compile');
+`);
+  const library = path.join(cwd, 'common/src/main/java/Greeting.java');
+  for (const file of [library, path.join(cwd, 'app/src/main/java/App.java')]) {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, 'first');
+  }
+  const controller = new AbortController();
+  t.after(() => controller.abort());
+  const running = runDev(cwd, { stdio: 'ignore', signal: controller.signal, module: { path: 'app', others: ['common'] } });
+  await until(async () => (await events(cwd)).includes('app'));
+  await writeFile(library, 'second');
+  await until(async () => (await events(cwd)).includes('stopping'));
+  controller.abort();
+  assert.equal(await running, 143);
+  assert.deepEqual((await events(cwd)).filter((event) => event !== 'stopping'), ['install', 'app']);
+});
