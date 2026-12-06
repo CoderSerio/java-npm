@@ -1,0 +1,32 @@
+src/maven.ts
+  s_37b9d008a9f9ee::t_0db52775236013 175-177,273-275
+src/project.ts
+  s_37b9d008a9f9ee::t_0db52775236013 120-123,263-282,310,330-331,335,341
+test/project.test.js
+  s_37b9d008a9f9ee::t_5c6c8233f809c7 124-145
+src/cli.ts
+  s_37b9d008a9f9ee::t_0db52775236013 10,331,349,391-393,448-449
+test/maven.test.js
+  s_37b9d008a9f9ee::t_548ad005e5d972 242-297
+src/init.ts
+  s_37b9d008a9f9ee::t_0db52775236013 8,73,80-81,85-89,94-96,312
+test/cli.test.js
+  s_37b9d008a9f9ee::t_dcce351e5f2089 631-634,644-662,746-761
+  s_37b9d008a9f9ee::t_c65d7224b4ca36 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "8fa55d285be54ad4a292752ea00b66f66471aa2c",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
