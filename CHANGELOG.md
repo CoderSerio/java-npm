@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `jpm outdated` lists pinned versions, including Spring Boot, that have newer stable releases. `jpm update` moves them to the newest release with the same major version, or with `--latest` to the latest, then syncs the POM and resolves dependencies.
 - `jpm init` adds a build JDK selection for existing Spring Boot Maven projects. Dependencies, plugins and compilation targets stay in their original POMs.
 - Run Maven builds and development commands in individual modules. Existing reactors retain their POMs. JSON-managed reactors can declare modules and shared dependency versions in `package.json`.
 - Commands find the project from the nearest `package.json` with a `java` configuration, so they also work from subdirectories.

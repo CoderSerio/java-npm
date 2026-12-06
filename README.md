@@ -82,7 +82,7 @@ If you edit the manifest yourself, run `jpm install` to synchronize the POM. jpm
 | Task | Commands |
 | --- | --- |
 | Start a project | `jpm create` |
-| Manage dependencies | `jpm add`, `jpm remove`, `jpm install`, `jpm list`, `jpm tree`, `jpm sync` |
+| Manage dependencies | `jpm add`, `jpm remove`, `jpm install`, `jpm list`, `jpm outdated`, `jpm update`, `jpm tree`, `jpm sync` |
 | Develop and ship | `jpm dev`, `jpm test`, `jpm build` |
 | Set up Java and check the project | `jpm jdk list`, `jpm jdk install`, `jpm jdk use`, `jpm jdk env`, `jpm doctor` |
 

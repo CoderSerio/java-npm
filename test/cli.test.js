@@ -417,6 +417,88 @@ if (output) {
   assert.doesNotMatch(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), /<artifactId>missing<\/artifactId>/);
 });
 
+test('outdated lists pinned versions behind their latest release, and update moves them within or across major versions', async t => {
+  const { cwd, manifest, runWithFetch } = await switchingFixture(t);
+  manifest.java.dependencies = {
+    'org.example:library': { version: '1.2.0', scope: 'test' },
+    'com.google.guava:guava': '32.0.0-jre',
+    'org.example:current': '2.0.0',
+    'org.example:private': '1.0.0',
+    'org.springframework.boot:spring-boot-starter-webmvc': {},
+  };
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+  const metadata = `const releases = {
+    'org/example/library': ['2.0.0', ['1.2.0', '1.3.1', '2.0.0', '2.1.0-RC1']],
+    'com/google/guava/guava': ['33.0.0-android', ['32.0.0-jre', '32.1.3-android', '32.1.3-jre', '33.0.0-android', '33.0.0-jre']],
+    'org/example/current': ['2.0.0', ['2.0.0']],
+    'org/springframework/boot/spring-boot-starter-parent': ['5.0.0', ['4.1.2', '4.1.5', '4.2.0', '5.0.0']],
+  };
+  globalThis.fetch = async url => {
+    const entry = Object.entries(releases).find(([key]) => String(url).includes('/' + key + '/maven-metadata.xml'));
+    if (!entry) return new Response('Not found', { status: 404 });
+    const [release, versions] = entry[1];
+    return new Response('<metadata><versioning><release>' + release + '</release><versions>' + versions.map(version => '<version>' + version + '</version>').join('') + '</versions></versioning></metadata>');
+  };`;
+  const result = args => runWithFetch(args, metadata).then(output => ({ code: 0, ...output }), error => error);
+  const saved = async () => JSON.parse(await readFile(path.join(cwd, 'package.json'), 'utf8')).java;
+
+  // Like npm outdated: wanted stays in the major version, latest does not, and something behind exits with 1.
+  const outdated = await result(['outdated', '--json']);
+  assert.equal(outdated.code, 1);
+  assert.deepEqual(JSON.parse(outdated.stdout).dependencies, [
+    { coordinate: 'org.springframework.boot:spring-boot-starter-parent', current: '4.1.2', wanted: '4.2.0', latest: '5.0.0', location: 'java.springBoot' },
+    { coordinate: 'org.example:library', current: '1.2.0', wanted: '1.3.1', latest: '2.0.0', location: 'java.dependencies' },
+    { coordinate: 'com.google.guava:guava', current: '32.0.0-jre', wanted: '32.1.3-jre', latest: '33.0.0-jre', location: 'java.dependencies' },
+  ]);
+  assert.match(outdated.stderr, /could not check org\.example:private: .*was not found/);
+
+  const updated = await result(['update']);
+  assert.equal(updated.code, 0, updated.stderr);
+  assert.match(updated.stdout, /org\.example:library 1\.2\.0 → 1\.3\.1 \(java\.dependencies\)/);
+  assert.match(updated.stdout, /3 pinned versions have a newer major release; jpm update --latest moves to it\./);
+  let java = await saved();
+  assert.equal(java.springBoot, '4.2.0');
+  assert.deepEqual(java.dependencies, {
+    'org.example:library': { version: '1.3.1', scope: 'test' },
+    'com.google.guava:guava': '32.1.3-jre',
+    'org.example:current': '2.0.0',
+    'org.example:private': '1.0.0',
+    'org.springframework.boot:spring-boot-starter-webmvc': {},
+  });
+  const pom = await readFile(path.join(cwd, 'pom.xml'), 'utf8');
+  assert.match(pom, /<artifactId>library<\/artifactId>\n {6}<version>1\.3\.1<\/version>/);
+  assert.match(pom, /<artifactId>spring-boot-starter-parent<\/artifactId>\n {4}<version>4\.2\.0<\/version>/);
+
+  assert.equal((await result(['update', 'org.example:library', '--latest'])).code, 0);
+  java = await saved();
+  assert.deepEqual(java.dependencies['org.example:library'], { version: '2.0.0', scope: 'test' });
+  assert.equal(java.springBoot, '4.2.0');
+  for (const [args, pattern] of [
+    [['update', 'org.springframework.boot:spring-boot-starter-webmvc'], /Spring Boot manages the version.*jpm update org\.springframework\.boot:spring-boot-starter-parent/],
+    [['update', 'org.example:absent'], /org\.example:absent is not a direct Java dependency/],
+    [['update', 'org.example:library@3.0.0'], /run jpm add org\.example:library@3\.0\.0/],
+    [['update', 'org.example:private'], /was not found/],
+  ]) {
+    const failed = await result(args);
+    assert.equal(failed.code, 1);
+    assert.match(failed.stderr, pattern);
+  }
+
+  // In a multi-module build, shared versions and versions pinned in a module are checked where they are.
+  manifest.java.dependencies = {};
+  manifest.java.versions = { 'org.example:library': '1.2.0' };
+  manifest.java.modules = { app: { dependencies: { 'org.example:library': {}, 'org.example:current': '1.0.0' } } };
+  manifest.java.springBoot = '5.0.0';
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
+  assert.deepEqual(JSON.parse((await result(['outdated', '--json'])).stdout).dependencies.map(row => [row.coordinate, row.location]), [
+    ['org.example:library', 'java.versions'],
+    ['org.example:current', 'java.modules.app.dependencies'],
+  ]);
+
+  await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ java: { version: '17', pom: 'manual' } }));
+  assert.match((await result(['outdated'])).stderr, /keeps them in pom\.xml.*versions:display-dependency-updates/);
+});
+
 test('npm habits map to jpm: i installs, install <coordinate> adds, and near misses get a suggestion', async t => {
   const cwd = await mkdtemp(path.join(os.tmpdir(), 'jpm-cli-habits-'));
   t.after(() => rm(cwd, { recursive: true, force: true }));
