@@ -2,7 +2,7 @@
 
 ## <a id="project-manifest"></a>项目清单
 
-jpm 从当前目录向上（直到仓库根目录）读取最近的、带有 `java` 配置的 `package.json`，Java 相关设置都放在 `java` 字段中。即使存在顶层的 npm 依赖字段，`jpm install` 也不会处理它们。
+jpm 从当前目录向上（直到仓库根目录）读取最近的、带有 `java` 配置的 `package.json`（alpha.3 的 `build` 等项目命令须从根目录运行；JDK 命令已能向上查找配置），Java 相关设置都放在 `java` 字段中。即使存在顶层的 npm 依赖字段，`jpm install` 也不会处理它们。
 
 Spring Boot 4 项目的完整示例：
 
@@ -56,6 +56,8 @@ Spring Boot 4 项目的完整示例：
 支持的模型以 Spring Boot parent 为父 POM：带 Spring Boot Maven 插件的单模块项目，或带有多个模块的根 POM。自定义 BOM、额外的插件或仓库以及 profile 都无法表达。
 
 ### <a id="multi-module-manifest"></a>多模块清单
+
+> 尚未发布：`java.modules` 和 `java.versions` 已在 `main` 分支上，但不在 0.1.0-alpha.3 及更早的发布包中。
 
 ```json
 {

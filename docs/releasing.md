@@ -6,7 +6,7 @@ Maintainers publish `java-npm-cli` manually. The package installs the `jpm` comm
 
 1. Agree on the exact version and release scope. Update `package.json`, the lockfile, changelog, and release notes together.
 2. Review and merge the release changes into `main`. Confirm required checks pass for the commit being released. Work from a clean checkout of that commit.
-3. Ensure README status text matches the intended release. Prepare the publication text before packing; announce availability only after registry verification.
+3. Check version notices in both READMEs, both languages of the CLI and configuration guides, the website and llms.txt against the actual installable package. Prepare the publication text before packing; announce availability only after registry verification.
 4. Verify that the public source and license are ready to accompany a public package. Review the files list for private data and unintended files.
 
 ```sh
