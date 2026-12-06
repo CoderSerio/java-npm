@@ -37,7 +37,7 @@ const help = `jpm — an npm-style CLI for Spring Boot
   jpm jdk env [major]             Print shell settings for the selected JDK
 
 Pass Maven arguments after --, for example jpm build -- -DskipTests.
-.jpmrc selects the JDK; package.json java.version remains the compile target.
+.jpmrc selects the JDK. Existing Maven projects keep their compiler settings in pom.xml.
 Requires Node.js 22+. Supports Windows, macOS and Linux.
 `;
 
@@ -90,7 +90,7 @@ async function welcome() {
     details: [
       `Node     ${process.versions.node}`,
       `Project  ${project ? (isManual(project) ? path.basename(process.cwd()) : project.java.artifactId) : problem ? 'Needs attention' : 'Not selected'}`,
-      ...(project ? [`Target   Java ${project.java.version}`, 'Build    Maven Wrapper'] : []),
+      ...(project ? [`${isManual(project) ? 'JDK' : 'Target'}   Java ${project.java.version}`, 'Build    Maven Wrapper'] : []),
       ...(problem ? [problem] : []),
     ],
   } });
@@ -205,7 +205,7 @@ async function showJdks(cwd: string, major?: number, remote = false) {
 const mavenGoals: Record<string, string> = { install: 'dependency:go-offline', tree: 'dependency:tree', build: 'package', test: 'test' };
 
 function requireCompatibleJdk(version: string | number | undefined, target: string | number | undefined) {
-  if (target !== undefined && Number(version) < Number(target)) throw new Error(`JDK ${version} cannot build this project's Java ${target} target. Select JDK ${target} or newer in .jpmrc; package.json java.version controls the compile target.`);
+  if (target !== undefined && Number(version) < Number(target)) throw new Error(`JDK ${version} cannot build this project with its Java ${target} requirement. Select JDK ${target} or newer in .jpmrc.`);
 }
 
 async function create(args: string[]) {
@@ -264,12 +264,8 @@ export async function main(args = process.argv.slice(2)) {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { java: { type: 'string' } } });
     if (positionals.length) throw new Error('Usage: jpm init [--java 21]');
     const result = await initProject(process.cwd(), { java: values.java });
-    const version = result.manifest.java.version;
-    if (result.mode === 'managed') {
-      console.log(`Added a java configuration to package.json. jpm now generates pom.xml from it; the Maven model is unchanged.${result.backup ? ` The original pom.xml, with its comments, is saved as ${result.backup}.` : ''}\nManage dependencies with jpm add and jpm remove instead of editing pom.xml.`);
-    } else {
-      console.log(`Added a java configuration to package.json. pom.xml stays yours to edit, because ${result.reason}.\njpm dev, test, build, install, tree and jdk work as usual; edit dependencies in pom.xml rather than with jpm add.`);
-    }
+    const { version } = result;
+    console.log('Added a java configuration to package.json. Manage dependencies in pom.xml and use jpm to run the Maven Wrapper.');
     // jpm dev watches the standard source layout.
     const sources = await lstat(path.join(process.cwd(), 'src', 'main')).then(() => true, () => false);
     if (!sources) console.log('jpm dev watches src/main, which this project does not have; test and build still work.');

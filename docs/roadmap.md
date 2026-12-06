@@ -12,7 +12,7 @@ The [first npm alpha](releases/0.1.0-alpha.1.md) is available for feedback on th
 
 ## Unreleased
 
-- Existing single-module Spring Boot Maven projects through `jpm init`, either taken over by `package.json` or with a hand-maintained POM. See the [command reference](cli.md#jpm-init).
+- Existing Spring Boot Maven projects can run their own Maven Wrapper through `jpm init`. See the [command reference](cli.md#jpm-init).
 
 ## Native Windows
 

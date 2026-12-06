@@ -70,7 +70,8 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
 
   if (manifest && configuration?.version) {
     const compatible = Number(configuration.version) >= Number(manifest.java.version);
-    add('Compile target', compatible ? 'ok' : 'error', `Java ${manifest.java.version} target, JDK ${configuration.version} selected.`,
+    const requirement = isManual(manifest) ? 'Build JDK' : 'Compile target';
+    add(requirement, compatible ? 'ok' : 'error', isManual(manifest) ? `JDK ${manifest.java.version} or newer, JDK ${configuration.version} selected.` : `Java ${manifest.java.version} target, JDK ${configuration.version} selected.`,
       compatible ? undefined : `Run jpm jdk use ${manifest.java.version} (or a newer JDK).`);
   }
 

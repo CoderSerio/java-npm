@@ -80,10 +80,9 @@ cd existing-spring-app
 jpm init
 ```
 
-`jpm init` lets jpm run an existing single-module Spring Boot project that has a Maven Wrapper (`mvnw` or `mvnw.cmd`). It adds a `java` configuration to `package.json`, creating the file if needed; an existing `package.json`, such as a frontend's, keeps its other fields. The Java target comes from `java.version`, `maven.compiler.release` or `maven.compiler.target` in the POM, or from `<release>`/`<target>` in the `maven-compiler-plugin` configuration; pass `--java <major>` when the POM does not set one. If these settings disagree, or `--java` differs from them, init stops: `package.json` must name the target Maven actually compiles for.
+Run `jpm init` in an existing Spring Boot project to use its Maven Wrapper with `jpm dev`, `test`, `build`, `install` and `tree`. It adds `java.pom: "manual"` and the build JDK version to `package.json`. Keep dependencies, plugins and compiler settings in the original POM. Use `jpm tree` to inspect resolved dependencies.
 
-- If `package.json` can describe the whole POM, jpm takes it over: the next POM is generated from `package.json` with the same Maven model, and you manage dependencies with `jpm add` and `jpm remove`. A POM with comments is first copied to `pom.xml.bak`, because generated POMs do not keep them.
-- Otherwise, for example with extra properties, plugins, BOMs or repositories, `pom.xml` stays yours and jpm never changes it. `package.json` records `"pom": "manual"`. `jpm dev`, `test`, `build`, `install`, `tree`, `jdk` and `doctor` work as usual; edit dependencies in `pom.xml` instead of using `add`, `remove`, `list` or `sync`. The output names the POM settings that kept it manual. `jpm dev` watches `src/main`; projects with another source layout can still test and build.
+jpm uses the highest Java version declared in the project properties or compiler plugin settings, including executions, to select a build JDK. Maven applies its own compilation targets. When the version comes from external configuration, pass the JDK used by your team, for example `jpm init --java 25`.
 
 `jpm init` refuses multi-module builds, projects without the Spring Boot parent or Maven plugin, Java targets below 17, and directories that already have a jpm configuration, before writing anything.
 
