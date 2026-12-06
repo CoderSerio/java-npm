@@ -82,7 +82,7 @@ jpm init
 
 在已有 Spring Boot 项目中运行 `jpm init`，即可通过项目的 Maven Wrapper 运行 `jpm dev`、`test`、`build`、`install` 和 `tree`。jpm 在 `package.json` 中写入 `java.pom: "manual"` 和构建 JDK 版本。现有依赖、插件和编译设置继续在 `pom.xml` 中维护。查看已解析的依赖请用 `jpm tree`。
 
-jpm 从项目声明的 Java 版本和编译器插件设置（含 execution）选择最高版本作为构建 JDK。Maven 仍按自己的配置编译。若版本由外部配置提供，可用 `jpm init --java 25` 指定团队构建时使用的 JDK。
+jpm 从项目声明的 Java 版本和编译器插件设置（含 execution）选择最高版本作为构建 JDK。它读取 `release`、`target`、`testRelease`、`testTarget`，以及对应的 `java.version` 和 `maven.compiler.*` 属性，不读取 `source` 设置。Maven 仍按自己的配置编译。若 source 级别或外部配置需要更新的 JDK，可用 `jpm init --java 25` 指定团队构建时使用的 JDK。
 
 #### <a id="multi-module-builds"></a>多模块构建
 
