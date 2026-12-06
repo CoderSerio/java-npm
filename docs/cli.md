@@ -17,8 +17,8 @@ Run dependency, development and build commands from the project directory contai
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Declare a Maven dependency, sync the POM and resolve dependencies. |
 | `jpm remove <group:artifact>` | Remove a direct dependency from the manifest and POM. |
 | `jpm list [--json]` | List direct dependencies declared in `package.json`. |
-| `jpm outdated [--json] [-w <module>]` | List pinned versions, including Spring Boot, that have newer releases. |
-| `jpm update [group:artifact...] [--latest] [-w <module>]` | Update pinned versions within their major version, or to the latest release. |
+| `jpm outdated [--json] [-w <module>]` | Development preview. List pinned versions, including Spring Boot, that have newer releases. |
+| `jpm update [group:artifact...] [--latest] [-w <module>]` | Development preview. Update pinned versions within their major version, or to the latest release. |
 | `jpm tree` | Show Maven’s resolved dependency tree, including transitive dependencies. |
 | `jpm sync` | Regenerate `pom.xml` from `package.json`. |
 | `jpm dev` | Start Spring Boot and restart it after saved changes compile. |

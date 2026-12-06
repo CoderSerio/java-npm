@@ -17,8 +17,8 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 声明 Maven 依赖、同步 POM 并解析依赖。 |
 | `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
 | `jpm list [--json]` | 列出 `package.json` 声明的直接依赖。 |
-| `jpm outdated [--json] [-w <module>]` | 列出有新版本的固定版本，包括 Spring Boot。 |
-| `jpm update [group:artifact...] [--latest] [-w <module>]` | 在主版本内更新固定版本，或更新到最新版本。 |
+| `jpm outdated [--json] [-w <module>]` | 开发版。列出有新版本的固定版本，包括 Spring Boot。 |
+| `jpm update [group:artifact...] [--latest] [-w <module>]` | 开发版。在主版本内更新固定版本，或更新到最新版本。 |
 | `jpm tree` | 查看 Maven 解析的依赖树，包含传递依赖。 |
 | `jpm sync` | 根据 `package.json` 重新生成 `pom.xml`。 |
 | `jpm dev` | 启动 Spring Boot，保存代码并编译成功后重启应用。 |

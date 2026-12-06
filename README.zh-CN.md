@@ -82,7 +82,7 @@ jpm build
 | 要做什么 | 命令 |
 | --- | --- |
 | 创建项目 | `jpm create` |
-| 管理依赖 | `jpm add`、`jpm remove`、`jpm install`、`jpm list`、`jpm outdated`、`jpm update`、`jpm tree`、`jpm sync` |
+| 管理依赖 | `jpm add`、`jpm remove`、`jpm install`、`jpm list`、`jpm outdated`、`jpm update`（开发版）、`jpm tree`、`jpm sync` |
 | 开发、测试和打包 | `jpm dev`、`jpm test`、`jpm build` |
 | 选择 Java 和检查项目 | `jpm jdk list`、`jpm jdk install`、`jpm jdk use`、`jpm jdk env`、`jpm doctor` |
 
