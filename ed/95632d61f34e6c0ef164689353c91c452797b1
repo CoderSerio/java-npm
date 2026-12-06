@@ -1,0 +1,19 @@
+test/cli.test.js
+  s_37b9d008a9f9ee::t_051eb3a083a61d 565,576-577
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "ed95632d61f34e6c0ef164689353c91c452797b1",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
