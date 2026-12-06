@@ -11,6 +11,7 @@ import { inspectDoctor } from './doctor.js';
 import { findProject, within, moduleArtifact, saveProject, syncPom, parseDependency, isScope, isManual, validateManifest, type JavaDependency } from './project.js';
 import { applicationModels, declaresDependency, modelDeclaresDependency, initProject, readModules } from './init.js';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { banner, choose, cleanText, color, interactive, PromptCancelled, question, terminalOutput } from './terminal.js';
 
@@ -44,8 +45,8 @@ Pass Maven arguments after --, for example jpm build -- -DskipTests.
 In a multi-module build, commands apply to the module you run them in; -w names one.
 .jpmrc selects the JDK. Existing Maven projects keep their compiler settings in pom.xml.
 Requires Node.js 22+. Supports Windows, macOS and Linux.
-Command reference: https://coderserio.github.io/java-npm/docs/index.md
-Documentation index: https://coderserio.github.io/java-npm/llms.txt
+Command reference for this installation: ${cleanText(fileURLToPath(new URL('../docs/cli.md', import.meta.url)))}
+Online documentation index: https://coderserio.github.io/java-npm/llms.txt
 `;
 
 const commands = ['create', 'init', 'doctor', 'install', 'add', 'remove', 'list', 'outdated', 'update', 'tree', 'sync', 'dev', 'build', 'test', 'run', 'jdk'];

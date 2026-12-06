@@ -18,7 +18,11 @@ const execute = promisify(execFile);
 const binary = fileURLToPath(new URL('../bin/jpm.js', import.meta.url));
 
 test('CLI help and invalid commands return useful exit statuses', async () => {
-  assert.match((await execute(process.execPath, [binary, '--help'])).stdout, /jpm create/);
+  const { stdout } = await execute(process.execPath, [binary, '--help']);
+  assert.match(stdout, /jpm create/);
+  const reference = /^Command reference for this installation: (.+)$/m.exec(stdout);
+  assert.ok(reference);
+  assert.match(await readFile(reference[1], 'utf8'), /### `jpm outdated`/);
   await assert.rejects(execute(process.execPath, [binary, 'unknown']), error => error.code === 1 && /Unknown command/.test(error.stderr));
   await assert.rejects(execute(process.execPath, [binary, 'create', '../bad', '-y']), error => error.code === 1 && /project name/.test(error.stderr));
 });
