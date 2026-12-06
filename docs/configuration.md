@@ -125,7 +125,7 @@ Project creation, JDK downloads and version lookups reach external services. The
 | `JPM_INITIALIZR_URL` | `https://start.spring.io` | `jpm create` — Initializr metadata and project archive |
 | `JPM_ADOPTIUM_API` | `https://api.adoptium.net` | `jpm jdk list --remote` and `jdk install` — release metadata |
 | `JPM_ADOPTIUM_DOWNLOAD` | `https://github.com/adoptium` | `jdk install` — JDK archive downloads |
-| `JPM_MAVEN_REPOSITORY` | `https://repo.maven.apache.org/maven2` | `jpm add` without `@version` — latest release lookup for libraries Spring Boot does not manage |
+| `JPM_MAVEN_REPOSITORY` | `https://repo.maven.apache.org/maven2` | `jpm add` without `@version` — latest release lookup for libraries Spring Boot does not manage; `jpm outdated` and `jpm update` |
 
 `jpm create --initializr <url>` overrides the Initializr endpoint for one invocation. The Adoptium values must use https; a download mirror may host the metadata API, the archives, or both. These are machine-level settings, so they belong in the shell environment or user configuration, not in a committed `.jpmrc`.
 

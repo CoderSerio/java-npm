@@ -43,8 +43,8 @@ export function repositoryBase() {
   return httpsBase(process.env.JPM_MAVEN_REPOSITORY ?? 'https://repo.maven.apache.org/maven2', 'JPM_MAVEN_REPOSITORY');
 }
 
-/** The newest stable release of a coordinate, from the repository's maven-metadata.xml. */
-export async function latestRelease(coordinate: string, request: typeof fetch = fetch): Promise<string> {
+/** The stable releases of a coordinate, from the repository's maven-metadata.xml, and its release marker when stable. */
+export async function stableReleases(coordinate: string, request: typeof fetch = fetch): Promise<{ release?: string; versions: string[] }> {
   const [groupId, artifactId] = coordinate.split(':');
   const url = `${repositoryBase()}/${groupId.replaceAll('.', '/')}/${artifactId}/maven-metadata.xml`;
   const signal = AbortSignal.timeout(20_000);
@@ -68,8 +68,37 @@ export async function latestRelease(coordinate: string, request: typeof fetch = 
   const versioning = isRecord(metadata) && isRecord(metadata.metadata) && isRecord(metadata.metadata.versioning) ? metadata.metadata.versioning : {};
   const versions = list(isRecord(versioning.versions) ? versioning.versions.version : undefined).map(String);
   const stable = (version: unknown): version is string => typeof version === 'string' && versionPattern.test(version) && !preRelease.test(version);
+  return { ...(stable(versioning.release) ? { release: versioning.release } : {}), versions: versions.filter(stable) };
+}
+
+/** The newest stable release of a coordinate. */
+export async function latestRelease(coordinate: string, request: typeof fetch = fetch): Promise<string> {
+  const { release, versions } = await stableReleases(coordinate, request);
   // Prefer the published release marker; otherwise take the last stable entry, as metadata lists versions oldest first.
-  const version = stable(versioning.release) ? versioning.release : versions.filter(stable).at(-1);
+  const version = release ?? versions.at(-1);
   if (!version) throw new Error(`No stable release of ${coordinate} was found. Pass an exact version: jpm add ${coordinate}@<version>.`);
   return version;
+}
+
+export function releaseBase(version: string) {
+  return version.replace(preRelease, '.').replace(/[.-](?:final|ga|release)(?=[.-]|$)/ig, '').replace(/[.-]$/, '');
+}
+
+/**
+ * Order release versions: numeric parts numerically, a number above a qualifier, and qualifiers as text.
+ * A qualifier against a missing part counts as equal, so 33.0.0-jre and 33.0.0 tie.
+ */
+export function compareVersions(a: string, b: string) {
+  const [left, right] = [releaseBase(a).split(/[.-]/), releaseBase(b).split(/[.-]/)];
+  for (let index = 0; index < Math.max(left.length, right.length); index++) {
+    const [x, y] = [left[index], right[index]];
+    const [xNumber, yNumber] = [/^\d+$/.test(x ?? '0'), /^\d+$/.test(y ?? '0')];
+    if (xNumber && yNumber) {
+      const difference = Number(x ?? 0) - Number(y ?? 0);
+      if (difference) return Math.sign(difference);
+    } else if (x === undefined || y === undefined) continue;
+    else if (xNumber !== yNumber) return xNumber ? 1 : -1;
+    else if (x !== y) return x < y ? -1 : 1;
+  }
+  return Number(preRelease.test(b)) - Number(preRelease.test(a));
 }

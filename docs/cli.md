@@ -17,6 +17,8 @@ Run dependency, development and build commands from the project directory contai
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Declare a Maven dependency, sync the POM and resolve dependencies. |
 | `jpm remove <group:artifact>` | Remove a direct dependency from the manifest and POM. |
 | `jpm list [--json]` | List direct dependencies declared in `package.json`. |
+| `jpm outdated [--json] [-w <module>]` | Development preview. List pinned versions, including Spring Boot, that have newer releases. |
+| `jpm update [group:artifact...] [--latest] [-w <module>]` | Development preview. Update pinned versions within their major version, or to the latest release. |
 | `jpm tree` | Show Maven’s resolved dependency tree, including transitive dependencies. |
 | `jpm sync` | Regenerate `pom.xml` from `package.json`. |
 | `jpm dev` | Start Spring Boot and restart it after saved changes compile. |
@@ -116,6 +118,25 @@ Use `group:artifact[@version]`, optionally followed by `--scope` (`compile`, `ru
 ### `jpm list`
 
 Run `jpm list` for the project’s direct declarations or `jpm list --json` for structured output. Both work without a JDK or network connection. An omitted version requests Spring Boot dependency management. Use `jpm tree` to see the actual resolved version.
+
+### `jpm outdated`
+
+> Development preview. Check `jpm --version` and `jpm --help` for availability in the installed CLI.
+
+Like `npm outdated`, `jpm outdated` lists the versions `package.json` pins that have a newer stable release on the Maven repository (`JPM_MAVEN_REPOSITORY`): Spring Boot as `org.springframework.boot:spring-boot-starter-parent`, dependency versions, and `java.versions`. It shows the current version, the wanted version (the newest with the same major version) and the latest. It exits with 1 when something is behind. Versions that Spring Boot manages follow Spring Boot. Release candidates and milestones are not offered, and a flavor such as Guava's `-jre` is kept.
+
+At the root, check every pin. Inside a module or with `-w <module>`, check only versions declared by that module. Manage Spring Boot and shared versions at the root. For automation, read the `dependencies` array and the coordinate-keyed `errors` object in `--json`. Exit status is 1 for updates or lookup failures, and 0 for a complete, current result.
+
+### `jpm update`
+
+```sh
+jpm update                                    # every pinned version, within its major version
+jpm update com.google.guava:guava --latest    # one dependency, across major versions
+```
+
+Like `pnpm update`, `jpm update` moves pinned versions to the wanted version, and `--latest` to the latest. It then syncs the POM and resolves dependencies like `jpm install`. A dependency whose version Spring Boot manages is updated with Spring Boot: `jpm update org.springframework.boot:spring-boot-starter-parent`. To pin a specific version, use `jpm add group:artifact@version`. In a project whose `pom.xml` is hand-maintained, Maven lists newer versions with `./mvnw versions:display-dependency-updates`.
+
+Updates use the same workspace selection. A batch update can save successfully checked versions. Any lookup failure produces a nonzero exit status.
 
 ### `jpm remove`
 
