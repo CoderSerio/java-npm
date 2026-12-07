@@ -1,0 +1,34 @@
+site/Home.vue
+  s_37b9d008a9f9ee::t_84753ad5659d07 124
+docs/releases/0.1.0-alpha.4.md
+  s_37b9d008a9f9ee::t_84753ad5659d07 10
+.github/workflows/release.yml
+  s_37b9d008a9f9ee::t_b087306b5f1858 42-47
+  s_37b9d008a9f9ee::t_84753ad5659d07 39-41
+docs/configuration.md
+  s_37b9d008a9f9ee::t_84753ad5659d07 7,37
+README.zh-CN.md
+  s_37b9d008a9f9ee::t_84753ad5659d07 78
+site/zh/Home.vue
+  s_37b9d008a9f9ee::t_84753ad5659d07 124
+docs/configuration.zh-CN.md
+  s_37b9d008a9f9ee::t_84753ad5659d07 7,37
+README.md
+  s_37b9d008a9f9ee::t_84753ad5659d07 78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "27dab101af7099563ab1f5ee01a4766584864098",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
