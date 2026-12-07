@@ -121,7 +121,7 @@
         <div class="rise">
           <p class="eyebrow">依赖管理</p>
           <h2 id="manifest-heading">Maven 依赖，<em>npm 命令。</em></h2>
-          <p class="section-copy">运行 <code>jpm add</code>，把 Maven 依赖加到 <code>pom.xml</code>，再通过项目自带的 Maven Wrapper 解析。<code>package.json</code> 里保留一份只读副本，工具和 agent 不解析 XML 也能读到。</p>
+          <p class="section-copy">运行 <code>jpm add</code>，把 Maven 依赖加到 <code>pom.xml</code>，再通过项目自带的 Maven Wrapper 解析。<code>package.json</code> 里保留各个 POM 项目级依赖的只读副本（不含 profile 和 exclusions），工具和 agent 不解析 XML 也能读到。</p>
           <a class="text-link" href="./docs/configuration/">查看配置指南</a>
         </div>
         <figure class="manifest rise delay">

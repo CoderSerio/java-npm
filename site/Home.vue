@@ -121,7 +121,7 @@
         <div class="rise">
           <p class="eyebrow">Dependencies</p>
           <h2 id="manifest-heading">Maven dependencies, <em>npm commands.</em></h2>
-          <p class="section-copy">Run <code>jpm add</code> to add a Maven dependency to <code>pom.xml</code> and resolve it with the project’s Maven Wrapper. <code>package.json</code> keeps a read-only copy that tools and agents can read without parsing XML.</p>
+          <p class="section-copy">Run <code>jpm add</code> to add a Maven dependency to <code>pom.xml</code> and resolve it with the project’s Maven Wrapper. <code>package.json</code> keeps a read-only copy of each POM’s project-level dependencies, without profiles or exclusions, that tools and agents can read without parsing XML.</p>
           <a class="text-link" href="./docs/configuration/">Read the configuration guide</a>
         </div>
         <figure class="manifest rise delay">

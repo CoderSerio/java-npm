@@ -75,7 +75,7 @@ jpm build
 }
 ```
 
-You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the copy does not change the build. jpm warns about the difference and prints the `jpm add` command to use instead, and `jpm sync --check` fails on a mismatch, for CI. Before 0.1.0-alpha.4, jpm generated `pom.xml` from `package.json`; such projects switch over on the first jpm command that writes. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
+You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the copy does not change the build. jpm warns about the difference and prints the `jpm add` command to use instead, and `jpm sync --check` fails on a mismatch, for CI. Before 0.1.0-alpha.4, jpm generated `pom.xml` from `package.json`; such projects switch over on the first `jpm install`, `add`, `remove`, `update` or `sync`. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
 
 ## Commands at a glance
 

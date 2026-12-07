@@ -36,9 +36,15 @@ jobs:
         run: |
           version=$(node -p 'require("./package.json").version')
           test -f "docs/releases/$version.md" || { echo "::error::docs/releases/$version.md is missing."; exit 1; }
-          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then echo "::error::Tag v$version already exists."; exit 1; fi
-          # A published version is never overwritten.
-          if [ -n "$(npm view "java-npm-cli@$version" version --registry "$REGISTRY" 2> /dev/null)" ]; then echo "::error::java-npm-cli@$version is already on npm."; exit 1; fi
+          # Continue only when both lookups succeed and find nothing; a failed lookup is not an absence.
+          tags=$(git ls-remote --tags origin "refs/tags/v$version") || { echo "::error::Could not list tags."; exit 1; }
+          if [ -n "$tags" ]; then echo "::error::Tag v$version already exists."; exit 1; fi
+          # A published version is never overwritten. Only an E404 means the version is absent; any other error stops here.
+          if published=$(npm view "java-npm-cli@$version" version --registry "$REGISTRY" 2> "$RUNNER_TEMP/npm-view.log"); then
+            if [ -n "$published" ]; then echo "::error::java-npm-cli@$version is already on npm."; exit 1; fi
+          elif ! grep -q 'E404' "$RUNNER_TEMP/npm-view.log"; then
+            cat "$RUNNER_TEMP/npm-view.log"; echo "::error::Could not query npm for java-npm-cli@$version."; exit 1
+          fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run check

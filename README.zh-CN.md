@@ -75,7 +75,7 @@ jpm build
 }
 ```
 
-也可以直接编辑 `pom.xml`，之后运行 `jpm sync` 刷新副本。修改副本不会改变构建：jpm 会提示差异，并给出应改用的 `jpm add` 命令；在 CI 中，`jpm sync --check` 遇到不一致时会失败。0.1.0-alpha.4 之前的版本由 `package.json` 生成 `pom.xml`，这类项目会在第一次执行会写文件的 jpm 命令时自动切换。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
+也可以直接编辑 `pom.xml`，之后运行 `jpm sync` 刷新副本。修改副本不会改变构建：jpm 会提示差异，并给出应改用的 `jpm add` 命令；在 CI 中，`jpm sync --check` 遇到不一致时会失败。0.1.0-alpha.4 之前的版本由 `package.json` 生成 `pom.xml`，这类项目会在第一次执行 `jpm install`、`add`、`remove`、`update` 或 `sync` 时自动切换。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
 
 ## 常用命令
 
