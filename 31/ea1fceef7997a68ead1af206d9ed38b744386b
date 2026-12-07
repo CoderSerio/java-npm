@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_37b9d008a9f9ee::t_1d97be03ad3b56 5
+docs/cli.md
+  s_37b9d008a9f9ee::t_1d97be03ad3b56 169-170
+src/maven.ts
+  s_37b9d008a9f9ee::t_234bda1e7f129f 6-8,183-219,242-243,247,297,360
+  s_37b9d008a9f9ee::t_b9d9a3fb32eed7 16-33,57,62,125
+  s_37b9d008a9f9ee::t_a03306bf3cbf25 34-39,58-60,108-110,121
+test/maven.test.js
+  s_37b9d008a9f9ee::t_611baa227677e2 304-339
+docs/cli.zh-CN.md
+  s_37b9d008a9f9ee::t_1d97be03ad3b56 169-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "31ea1fceef7997a68ead1af206d9ed38b744386b",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
