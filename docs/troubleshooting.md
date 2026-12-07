@@ -12,8 +12,9 @@ Start with `jpm --version`, `node --version`, and `jpm doctor --json` from the p
 | JDK older than target | Select a JDK at least as new as `package.json.java.version`; do not silently lower the compilation target. |
 | Shell Java differs from jpm | Inspect `jpm jdk env`; evaluate it in bash/zsh if you also want to switch that terminal. |
 | Missing/non-executable Maven Wrapper | Restore the generated wrapper files. On macOS/Linux, restore executable permission with `chmod +x mvnw`. |
-| Modified/unmanaged POM | Back it up and review the changes. jpm will not overwrite it. Remove it only if you intend to regenerate from JSON with `jpm sync`. |
-| Maven fails after `jpm add` | The dependency declaration remains saved. Correct the coordinate/version or network issue and run `jpm install`, or remove it explicitly. |
+| `package.json does not match pom.xml` | `pom.xml` is the source of truth; the dependencies in `package.json` are a read-only copy. Install the `+` and `~` entries with the `jpm add` commands jpm prints, then run `jpm sync` to refresh the copy. |
+| `jpm could not edit … safely` | jpm stopped before writing a POM edit it could not verify. Make the change in `pom.xml` yourself and run `jpm sync`. |
+| Maven fails after `jpm add` | The dependency remains in `pom.xml` and `package.json`. Correct the coordinate/version or network issue and run `jpm install`, or remove it explicitly. |
 | Initializr rejects a version | Choose a version currently offered by Initializr. Avoid assuming an old Boot/Java combination is still offered. |
 | Port 8080 already used | Run `jpm dev -- -Dspring-boot.run.arguments=--server.port=8081`. |
 | Java compilation fails during dev | Read the Maven output, fix the source, and save again. A failed compilation should not trigger a successful reload. |

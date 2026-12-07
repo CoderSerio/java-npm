@@ -14,7 +14,7 @@
   <a href="https://github.com/CoderSerio/java-npm/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 
-Declare Maven dependencies in `package.json`. Run `jpm dev`, edit a Java controller and save to see the change. When you’re ready, `jpm build` runs the tests and packages an executable JAR using the project’s Maven Wrapper.
+Manage a Spring Boot app's Maven dependencies with npm-style commands such as `jpm add`. Run `jpm dev`, edit a Java controller and save to see the change. When you’re ready, `jpm build` runs the tests and packages an executable JAR using the project’s Maven Wrapper.
 
 ## Quick start
 
@@ -63,7 +63,7 @@ jpm test
 jpm build
 ```
 
-`jpm add` records the dependency under `java.dependencies` in `package.json`, updates `pom.xml`, and asks Maven to resolve it. For a Spring Boot–managed version, the declaration is just an empty object.
+`jpm add` adds the dependency to `pom.xml` and asks Maven to resolve it. `pom.xml` stays the source of truth; jpm also keeps a read-only copy of its dependencies under `java.dependencies` in `package.json`, so tools and agents can read them without parsing XML. A Spring Boot–managed version appears as an empty object.
 
 ```json
 {
@@ -75,7 +75,7 @@ jpm build
 }
 ```
 
-If you edit the manifest yourself, run `jpm install` to synchronize the POM. jpm detects manual edits to its generated POM before overwriting it. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
+You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the copy does not change the build. jpm warns about the difference and prints the `jpm add` command to use instead, and `jpm sync --check` fails on a mismatch, for CI. In 0.1.0-alpha.3 and earlier, jpm generated `pom.xml` from `package.json`; the POM-first behavior is on `main` and not released yet. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
 
 ## Commands at a glance
 

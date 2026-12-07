@@ -5,8 +5,8 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { readJavaConfig } from './config.js';
 import { resolveJdk, shellSwitchCommand } from './jdk.js';
-import { findProject, inspectPom, isManual } from './project.js';
-import { readModules } from './init.js';
+import { findProject } from './project.js';
+import { compareMirror, readBuild } from './build.js';
 
 interface DoctorOptions {
   env?: NodeJS.ProcessEnv;
@@ -59,7 +59,7 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
       add('Project', 'warn', `No jpm project in ${path.resolve(cwd)}.`, 'Create one with jpm create my-app, or run jpm doctor in a project directory.');
     } else {
       ({ root: cwd, manifest } = found);
-      add('Project', 'ok', `${isManual(manifest) ? path.basename(cwd) : `${manifest.java.groupId}:${manifest.java.artifactId}`} (${cwd})`);
+      add('Project', 'ok', `${typeof manifest.name === 'string' ? manifest.name : path.basename(cwd)} (${cwd})`);
     }
   } catch (error) {
     add('Project', 'error', errorMessage(error), 'Run jpm doctor from the project root and correct its package.json.');
@@ -77,8 +77,7 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
 
   if (manifest && configuration?.version) {
     const compatible = Number(configuration.version) >= Number(manifest.java.version);
-    const requirement = isManual(manifest) ? 'Build JDK' : 'Compile target';
-    add(requirement, compatible ? 'ok' : 'error', isManual(manifest) ? `JDK ${manifest.java.version} or newer, JDK ${configuration.version} selected.` : `Java ${manifest.java.version} target, JDK ${configuration.version} selected.`,
+    add('Build JDK', compatible ? 'ok' : 'error', `JDK ${manifest.java.version} or newer, JDK ${configuration.version} selected.`,
       compatible ? undefined : `Run jpm jdk use ${manifest.java.version} (or a newer JDK).`);
   }
 
@@ -127,23 +126,20 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
   add('Maven Wrapper', wrapperProblems.length ? 'error' : 'ok', wrapperProblems.length ? wrapperProblems.join('; ') : `${wrapperName} and its distribution configuration are present.`,
     wrapperProblems.length ? (platform === 'win32' ? 'Restore mvnw.cmd and .mvn/wrapper/maven-wrapper.properties.' : 'Restore the project Maven Wrapper files; if mvnw exists, make it executable with chmod +x mvnw.') : undefined);
 
-  if (manifest && isManual(manifest)) {
+  if (manifest) {
     try {
-      const present = await stat(path.join(cwd, 'pom.xml')).then(info => info.isFile(), error => { if (errorCode(error) === 'ENOENT') return false; throw error; });
-      const modules = present ? await readModules(cwd) : [];
-      add('POM', present ? 'ok' : 'error', present ? `pom.xml${modules.length ? ` and ${modules.length} module POM${modules.length === 1 ? '' : 's'} (${modules.map(module => module.path).join(', ')}) are` : ' is'} maintained by hand; jpm does not change ${modules.length ? 'them' : 'it'}.` : 'pom.xml is missing.', present ? undefined : 'Restore pom.xml from version control.');
+      const build = await readBuild(cwd);
+      const modules = build.poms.length - 1;
+      const poms = modules ? `pom.xml and ${modules} module POM${modules === 1 ? '' : 's'}` : 'pom.xml';
+      const { differences, current, unused } = compareMirror(manifest, build);
+      const count = (kind: string) => differences.filter(difference => difference.kind === kind).length;
+      const declare = modules ? 'declare' : 'declares';
+      if (current) add('POM', 'ok', `${poms} ${declare} the dependencies; package.json mirrors them.`);
+      else if (!differences.length) add('POM', 'ok', `${poms} ${declare} the dependencies. ${unused.length ? 'package.json still has settings from an older jpm.' : 'package.json lists the same dependencies in another order or form.'}`, 'Run jpm sync to rewrite package.json from pom.xml.');
+      else add('POM', 'warn', `package.json does not match ${poms}: ${[[count('+'), 'only in package.json'], [count('-'), 'only in pom.xml'], [count('~'), 'different']].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ')}.`,
+        'jpm sync --check lists them; jpm sync rewrites package.json from pom.xml. Install dependencies with jpm add, which edits pom.xml.');
     } catch (error) {
       add('POM', 'error', errorMessage(error), 'Check access to pom.xml.');
-    }
-  } else if (manifest) {
-    try {
-      const pom = await inspectPom(cwd, manifest);
-      const modules = Object.keys(manifest.java.modules ?? {}).length;
-      if (pom.status === 'current') add('POM', 'ok', modules ? `pom.xml and ${modules} module POM${modules === 1 ? '' : 's'} match package.json.` : 'pom.xml matches package.json.');
-      else if (pom.status === 'missing' || pom.status === 'stale') add('POM', 'error', pom.status === 'missing' ? `${pom.file} is missing.` : `${pom.file} is out of date with package.json.`, 'Run jpm sync.');
-      else add('POM', 'error', pom.detail ?? `${pom.file} contains manual or unmanaged changes.`, `Back up and review ${pom.file} before removing it and running jpm sync.`);
-    } catch (error) {
-      add('POM', 'error', errorMessage(error), 'Check access to pom.xml and review the project configuration.');
     }
   } else add('POM', 'warn', 'POM comparison requires a valid project manifest.', 'Correct package.json, then rerun jpm doctor.');
 

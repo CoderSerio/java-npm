@@ -13,14 +13,14 @@ Run dependency, development and build commands from the project directory contai
 | `jpm --version`, `jpm -v` | Print the installed jpm version. |
 | `jpm create [name]` | Create a Spring MVC project. Use `jpm create hello-jpm --java 21 -y` to skip the wizard. |
 | `jpm init [--java <major>]` | Adopt an existing Spring Boot Maven project (unreleased on main). |
-| `jpm install` | Sync the POM and ask Maven to fetch project dependencies and plugins. |
-| `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Declare a Maven dependency, sync the POM and resolve dependencies. |
-| `jpm remove <group:artifact>` | Remove a direct dependency from the manifest and POM. |
-| `jpm list [--json]` | List direct dependencies declared in `package.json`. |
+| `jpm install` | Ask Maven to fetch project dependencies and plugins, and refresh the dependency copy in `package.json`. |
+| `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Add a Maven dependency to `pom.xml` and resolve dependencies. |
+| `jpm remove <group:artifact>` | Remove a direct dependency from `pom.xml`. |
+| `jpm list [--json]` | List direct dependencies declared in `pom.xml`. |
 | `jpm outdated [--json] [-w <module>]` | Development preview. List pinned versions, including Spring Boot, that have newer releases. |
 | `jpm update [group:artifact...] [--latest] [-w <module>]` | Development preview. Update pinned versions within their major version, or to the latest release. |
 | `jpm tree` | Show Maven’s resolved dependency tree, including transitive dependencies. |
-| `jpm sync` | Regenerate `pom.xml` from `package.json`. |
+| `jpm sync [--check]` | Refresh the read-only dependency copy in `package.json` from `pom.xml`. `--check` only reports a mismatch. |
 | `jpm dev` | Start Spring Boot and restart it after saved changes compile. |
 | `jpm test` | Run the Maven test phase. |
 | `jpm build` | Run tests and package an executable JAR in `target/`. |
@@ -84,7 +84,7 @@ cd existing-spring-app
 jpm init
 ```
 
-Run `jpm init` in an existing Spring Boot project to use its Maven Wrapper with `jpm dev`, `test`, `build`, `install` and `tree`. It adds `java.pom: "manual"` and the build JDK version to `package.json`. Keep dependencies, plugins and compiler settings in the original POM. Use `jpm tree` to inspect resolved dependencies.
+Run `jpm init` in an existing Spring Boot project to use its Maven Wrapper with `jpm dev`, `test`, `build`, `install` and `tree`. It adds a `java` configuration to `package.json`: the build JDK version and a read-only copy of the POM dependencies. The POM stays as it is and remains the source of truth for dependencies, plugins and compiler settings; `jpm add`, `remove` and `update` edit it in place. Use `jpm tree` to inspect resolved dependencies.
 
 jpm uses the highest Java version declared in the project properties or compiler plugin settings, including executions, to select a build JDK. It reads `release`, `target`, `testRelease` and `testTarget`, and the `java.version` and `maven.compiler.*` properties for them, but not `source` settings. Maven applies its own compilation targets. When a source level or external configuration needs a newer JDK, pass the JDK used by your team, for example `jpm init --java 25`.
 
@@ -92,7 +92,7 @@ jpm uses the highest Java version declared in the project properties or compiler
 
 Run `jpm init` at the repository root to keep the root and module POMs. From the root, `jpm build` builds the reactor and `jpm dev` starts the sole application. If several modules qualify, run `jpm dev` in the chosen module. A build inside a module includes the modules it needs. When a library file is deleted or renamed, jpm cleans and rebuilds before restarting the app.
 
-Projects explicitly managed with `java.modules` can use `jpm add -w <module>`. See the [multi-module manifest](configuration.md#multi-module-manifest).
+`jpm add -w <module>` edits a module's POM; `package.json` mirrors each module under `java.modules`. See [multi-module builds](configuration.md#multi-module-builds).
 
 `jpm init` refuses modules declared only in profiles or outside the project directory, projects without the Spring Boot parent or Maven plugin, Java targets below 17, and directories that already have, or are inside, a jpm project, before writing anything.
 
@@ -109,21 +109,21 @@ jpm add org.apache.commons:commons-lang3@3.20.0
 jpm add com.google.guava:guava
 ```
 
-Use `group:artifact[@version]`, optionally followed by `--scope` (`compile`, `runtime`, `provided` or `test`) and `--optional`. jpm records the dependency, syncs the POM and runs Maven. Without `@version`, jpm keeps the version Spring Boot manages; for any other library it saves the latest stable release from Maven Central, like npm saving the current version. Set `JPM_MAVEN_REPOSITORY` to look up versions in a trusted mirror instead. A preflight error, including an unknown coordinate, leaves the files unchanged. If Maven fails after the files are saved, fix the coordinate or network issue and retry with `jpm install`.
+Use `group:artifact[@version]`, optionally followed by `--scope` (`compile`, `runtime`, `provided` or `test`) and `--optional`. jpm adds the dependency to `pom.xml`, refreshes the copy in `package.json` and runs Maven. Without `@version`, jpm keeps the version the build manages, such as Spring Boot's; for any other library it saves the latest stable release from Maven Central, like npm saving the current version. A version you give updates the property or `dependencyManagement` entry that already sets it, if there is one. Adding a dependency that is already declared changes only the scope, optional flag or version you pass. Set `JPM_MAVEN_REPOSITORY` to look up versions in a trusted mirror instead. A preflight error, including an unknown coordinate, leaves the files unchanged. If Maven fails after the files are saved, fix the coordinate or network issue and retry with `jpm install`.
 
 ### `jpm install`
 
-`jpm i` is an alias. As with `npm install <package>`, `jpm install <group:artifact>` adds that dependency. Run `jpm install` in the project directory to synchronize the POM and fetch Java dependencies and plugins through Maven’s `dependency:go-offline` goal.
+`jpm i` is an alias. As with `npm install <package>`, `jpm install <group:artifact>` adds that dependency. Run `jpm install` in the project directory to fetch Java dependencies and plugins through Maven’s `dependency:go-offline` goal. It also refreshes the dependency copy in `package.json`.
 
 ### `jpm list`
 
-Run `jpm list` for the project’s direct declarations or `jpm list --json` for structured output. Both work without a JDK or network connection. An omitted version requests Spring Boot dependency management. Use `jpm tree` to see the actual resolved version.
+Run `jpm list` for the direct dependencies declared in `pom.xml` or `jpm list --json` for structured output. Both work without a JDK or network connection. An omitted version requests Spring Boot dependency management. Use `jpm tree` to see the actual resolved version.
 
 ### `jpm outdated`
 
 > Development preview. Check `jpm --version` and `jpm --help` for availability in the installed CLI.
 
-Like `npm outdated`, `jpm outdated` lists the versions `package.json` pins that have a newer stable release on the Maven repository (`JPM_MAVEN_REPOSITORY`): Spring Boot as `org.springframework.boot:spring-boot-starter-parent`, dependency versions, and `java.versions`. It shows the current version, the wanted version (the newest with the same major version) and the latest. It exits with 1 when something is behind. Versions that Spring Boot manages follow Spring Boot. Release candidates and milestones are not offered, and a flavor such as Guava's `-jre` is kept.
+Like `npm outdated`, `jpm outdated` lists the versions `pom.xml` pins that have a newer stable release on the Maven repository (`JPM_MAVEN_REPOSITORY`): Spring Boot as `org.springframework.boot:spring-boot-starter-parent`, and the versions of dependencies and `dependencyManagement` entries, including those set through a property. It shows the current version, the wanted version (the newest with the same major version) and the latest. It exits with 1 when something is behind. Versions that Spring Boot manages follow Spring Boot. Release candidates and milestones are not offered, and a flavor such as Guava's `-jre` is kept.
 
 At the root, check every pin. Inside a module or with `-w <module>`, check only versions declared by that module. Manage Spring Boot and shared versions at the root. For automation, read the `dependencies` array and the coordinate-keyed `errors` object in `--json`. Exit status is 1 for updates or lookup failures, and 0 for a complete, current result.
 
@@ -134,17 +134,17 @@ jpm update                                    # every pinned version, within its
 jpm update com.google.guava:guava --latest    # one dependency, across major versions
 ```
 
-Like `pnpm update`, `jpm update` moves pinned versions to the wanted version, and `--latest` to the latest. It then syncs the POM and resolves dependencies like `jpm install`. A dependency whose version Spring Boot manages is updated with Spring Boot: `jpm update org.springframework.boot:spring-boot-starter-parent`. To pin a specific version, use `jpm add group:artifact@version`. In a project whose `pom.xml` is hand-maintained, Maven lists newer versions with `./mvnw versions:display-dependency-updates`.
+Like `pnpm update`, `jpm update` moves pinned versions to the wanted version, and `--latest` to the latest. It edits the version in `pom.xml` (the property, when the version comes from one) and resolves dependencies like `jpm install`. A dependency whose version Spring Boot manages is updated with Spring Boot: `jpm update org.springframework.boot:spring-boot-starter-parent`. To pin a specific version, use `jpm add group:artifact@version`.
 
 Updates use the same workspace selection. A batch update can save successfully checked versions. Any lookup failure produces a nonzero exit status.
 
 ### `jpm remove`
 
-`jpm remove org.apache.commons:commons-lang3` removes the coordinate from the project manifest and POM without invoking Maven.
+`jpm remove org.apache.commons:commons-lang3` removes the coordinate from `pom.xml` and the copy in `package.json` without invoking Maven.
 
 ### `jpm sync`
 
-After editing `package.json`, run `jpm sync` to regenerate the POM. jpm checks for manual POM edits before writing.
+`pom.xml` is the source of truth; `package.json` keeps a read-only copy of its dependencies. After editing `pom.xml` yourself, run `jpm sync` to refresh the copy. The direction is one way: editing the copy does not change the build. When the two differ, jpm prints the difference and the `jpm add` commands that would install the entries you added to `package.json`. `jpm sync --check` only reports the mismatch and exits with 1, for CI.
 
 ### `jpm tree`
 
@@ -217,7 +217,7 @@ jpm doctor
 jpm doctor --json
 ```
 
-`doctor` checks Node/platform, JSON, JDK selection, target compatibility, shell environment, Maven Wrapper, and POM state. It executes local Java version probes, but does not call Maven, access the network, install tools, or change files. Outside a project it checks only the environment and reports the missing project as a warning.
+`doctor` checks Node/platform, JSON, JDK selection, target compatibility, shell environment, Maven Wrapper, and whether `package.json` matches the POMs. It executes local Java version probes, but does not call Maven, access the network, install tools, or change files. Outside a project it checks only the environment and reports the missing project as a warning.
 
 In a terminal, doctor shows an environment summary followed by labeled check results and repair suggestions. Warnings and errors remain visible even when colors are disabled. Redirected output keeps the plain checklist, and `doctor --json` always emits only the JSON report.
 

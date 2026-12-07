@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { inspectDoctor } from '../dist/doctor.js';
-import { renderPom } from '../dist/project.js';
 
 async function fixture(t) {
   const directory = await realpath(await mkdtemp(path.join(tmpdir(), 'jpm-doctor-test-')));
@@ -16,12 +15,10 @@ async function fixture(t) {
   await mkdir(path.join(jdk, 'bin'), { recursive: true });
   await writeFile(path.join(jdk, 'bin', 'java'), `#!${process.execPath}\nconsole.error('java.specification.version = 21');\nconsole.error('java.home = ' + require('node:path').resolve(__dirname, '..'));\n`, { mode: 0o755 });
   await writeFile(path.join(jdk, 'bin', 'javac'), `#!${process.execPath}\nconsole.log('javac 21.0.1');\n`, { mode: 0o755 });
-  const manifest = { name: 'demo', version: '0.1.0', java: {
-    version: '17', springBoot: '4.1.2', groupId: 'com.example', artifactId: 'demo', dependencies: {},
-  } };
+  const manifest = { name: 'demo', java: { version: '17', dependencies: { 'org.example:utility': '1.0.0' } } };
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
   await writeFile(path.join(cwd, '.jpmrc'), 'java=21\n');
-  await writeFile(path.join(cwd, 'pom.xml'), renderPom(manifest));
+  await writeFile(path.join(cwd, 'pom.xml'), '<project><groupId>com.example</groupId><artifactId>demo</artifactId><version>1</version><dependencies><dependency><groupId>org.example</groupId><artifactId>utility</artifactId><version>1.0.0</version></dependency></dependencies></project>');
   // If doctor ever runs Maven, this fixture creates an observable file.
   await writeFile(path.join(cwd, 'mvnw'), `#!${process.execPath}\nrequire('node:fs').writeFileSync('maven-was-run', 'unexpected');\n`, { mode: 0o755 });
   await writeFile(path.join(cwd, '.mvn', 'wrapper', 'maven-wrapper.properties'), 'distributionUrl=https://example.invalid/maven.zip\n');
@@ -45,7 +42,8 @@ test('healthy doctor reports configuration and JDK without writing files or runn
   assert.equal(result.ok, true);
   assert.ok(result.checks.every(check => check.status === 'ok'));
   assert.match(named(result, 'Java configuration').detail, /selected by .*\.jpmrc/);
-  assert.match(named(result, 'Compile target').detail, /Java 17 target, JDK 21/);
+  assert.match(named(result, 'Build JDK').detail, /JDK 17 or newer, JDK 21 selected/);
+  assert.match(named(result, 'POM').detail, /pom\.xml declares the dependencies; package\.json mirrors them/);
   assert.deepEqual(await snapshot(cwd), before);
 });
 
@@ -66,22 +64,21 @@ test('doctor aggregates malformed project/config, unsupported Node, and missing 
   assert.deepEqual(await snapshot(cwd), before);
 });
 
-test('doctor distinguishes stale/missing POMs from manual edits and never repairs them', async t => {
+test('doctor reports a package.json that does not match pom.xml and never rewrites either', async t => {
   const { cwd, options, manifest } = await fixture(t);
-  manifest.description = 'Changed manifest';
+  manifest.java.dependencies['com.google.guava:guava'] = '33.0.0-jre';
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
-  const oldPom = await readFile(path.join(cwd, 'pom.xml'), 'utf8');
+  const before = await snapshot(cwd);
   let result = await inspectDoctor(cwd, options);
-  assert.match(named(result, 'POM').detail, /out of date/);
-  assert.equal(named(result, 'POM').action, 'Run jpm sync.');
-  assert.equal(await readFile(path.join(cwd, 'pom.xml'), 'utf8'), oldPom);
-  await writeFile(path.join(cwd, 'pom.xml'), oldPom.replace('<name>demo</name>', '<name>manual</name>'));
-  result = await inspectDoctor(cwd, options);
-  assert.match(named(result, 'POM').action, /Back up and review.*jpm sync/);
+  assert.equal(result.ok, true);
+  assert.equal(named(result, 'POM').status, 'warn');
+  assert.match(named(result, 'POM').detail, /package\.json does not match pom\.xml: 1 only in package\.json/);
+  assert.match(named(result, 'POM').action, /jpm sync --check.*jpm add/);
+  assert.deepEqual(await snapshot(cwd), before);
   await rm(path.join(cwd, 'pom.xml'));
   result = await inspectDoctor(cwd, options);
-  assert.match(named(result, 'POM').detail, /missing/);
-  assert.equal(named(result, 'POM').action, 'Run jpm sync.');
+  assert.equal(named(result, 'POM').status, 'error');
+  assert.match(named(result, 'POM').detail, /No pom\.xml/);
 });
 
 test('doctor reports incompatible or missing JDKs and warns when the shell differs', async t => {
@@ -101,8 +98,8 @@ test('doctor reports incompatible or missing JDKs and warns when the shell diffe
   manifest.java.version = '25';
   await writeFile(path.join(cwd, 'package.json'), JSON.stringify(manifest));
   let result = await inspectDoctor(cwd, options);
-  assert.equal(named(result, 'Compile target').status, 'error');
-  assert.match(named(result, 'Compile target').action, /jpm jdk use 25/);
+  assert.equal(named(result, 'Build JDK').status, 'error');
+  assert.match(named(result, 'Build JDK').action, /jpm jdk use 25/);
   await writeFile(path.join(cwd, '.jpmrc'), 'java=99\n');
   result = await inspectDoctor(cwd, options);
   assert.equal(named(result, 'JDK').status, 'error');

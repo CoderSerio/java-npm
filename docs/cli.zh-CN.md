@@ -13,14 +13,14 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm --version`, `jpm -v` | 查看已安装的 jpm 版本。 |
 | `jpm create [name]` | 创建 Spring MVC 项目。用 `jpm create hello-jpm --java 21 -y` 跳过向导。 |
 | `jpm init [--java <major>]` | 接入已有的 Spring Boot Maven 项目（main 分支，尚未发布）。 |
-| `jpm install` | 同步 POM，让 Maven 下载项目依赖和插件。 |
-| `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 声明 Maven 依赖、同步 POM 并解析依赖。 |
-| `jpm remove <group:artifact>` | 从项目清单和 POM 移除直接依赖。 |
-| `jpm list [--json]` | 列出 `package.json` 声明的直接依赖。 |
+| `jpm install` | 让 Maven 下载项目依赖和插件，并刷新 `package.json` 中的依赖副本。 |
+| `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 把 Maven 依赖加到 `pom.xml` 并解析依赖。 |
+| `jpm remove <group:artifact>` | 从 `pom.xml` 移除直接依赖。 |
+| `jpm list [--json]` | 列出 `pom.xml` 声明的直接依赖。 |
 | `jpm outdated [--json] [-w <module>]` | 开发版。列出有新版本的固定版本，包括 Spring Boot。 |
 | `jpm update [group:artifact...] [--latest] [-w <module>]` | 开发版。在主版本内更新固定版本，或更新到最新版本。 |
 | `jpm tree` | 查看 Maven 解析的依赖树，包含传递依赖。 |
-| `jpm sync` | 根据 `package.json` 重新生成 `pom.xml`。 |
+| `jpm sync [--check]` | 根据 `pom.xml` 刷新 `package.json` 中的只读依赖副本。`--check` 只报告不一致。 |
 | `jpm dev` | 启动 Spring Boot，保存代码并编译成功后重启应用。 |
 | `jpm test` | 运行 Maven 测试阶段。 |
 | `jpm build` | 运行测试，将可执行 JAR 打包到 `target/`。 |
@@ -84,7 +84,7 @@ cd existing-spring-app
 jpm init
 ```
 
-在已有 Spring Boot 项目中运行 `jpm init`，即可通过项目的 Maven Wrapper 运行 `jpm dev`、`test`、`build`、`install` 和 `tree`。jpm 在 `package.json` 中写入 `java.pom: "manual"` 和构建 JDK 版本。现有依赖、插件和编译设置继续在 `pom.xml` 中维护。查看已解析的依赖请用 `jpm tree`。
+在已有 Spring Boot 项目中运行 `jpm init`，即可通过项目的 Maven Wrapper 运行 `jpm dev`、`test`、`build`、`install` 和 `tree`。jpm 在 `package.json` 中写入 `java` 配置：构建 JDK 版本和 POM 依赖的只读副本。POM 原样保留，依赖、插件和编译设置仍以它为准；`jpm add`、`remove` 和 `update` 会直接修改它。查看已解析的依赖请用 `jpm tree`。
 
 jpm 从项目声明的 Java 版本和编译器插件设置（含 execution）选择最高版本作为构建 JDK。它读取 `release`、`target`、`testRelease`、`testTarget`，以及对应的 `java.version` 和 `maven.compiler.*` 属性，不读取 `source` 设置。Maven 仍按自己的配置编译。若 source 级别或外部配置需要更新的 JDK，可用 `jpm init --java 25` 指定团队构建时使用的 JDK。
 
@@ -92,7 +92,7 @@ jpm 从项目声明的 Java 版本和编译器插件设置（含 execution）选
 
 在仓库根目录运行 `jpm init`，保持根与子模块的 POM。`jpm build` 在根目录构建整个项目，在模块目录构建该模块及其依赖。根目录运行 `jpm dev` 会启动唯一的应用；存在多个候选时，到要运行的模块目录执行。依赖模块删除或重命名文件时，jpm 先清理并重建相关构建产物，再重启应用。
 
-使用 `java.modules` 显式管理依赖的项目可用 `jpm add -w <模块>`。见[多模块清单](configuration.zh-CN.md#multi-module-manifest)。
+`jpm add -w <模块>` 修改该模块的 POM；`package.json` 在 `java.modules` 下为每个模块保留副本。见[多模块构建](configuration.zh-CN.md#multi-module-builds)。
 
 只在 profile 中声明的模块、位于项目目录之外的模块、没有 Spring Boot parent 或 Maven 插件的项目、低于 17 的 Java 目标，以及已有 jpm 配置或位于 jpm 项目之内的目录，`jpm init` 都会在写入任何文件之前拒绝。
 
@@ -109,21 +109,21 @@ jpm add com.google.guava:guava
 jpm add org.apache.commons:commons-lang3@3.20.0
 ```
 
-坐标写作 `group:artifact[@version]`，可选加上 `--scope`（`compile`、`runtime`、`provided` 或 `test`）和 `--optional`。新添加的坐标省略版本时，优先使用 Spring Boot 管理的版本。其他库会从 Maven 仓库查询最新稳定版并保存具体版本。jpm 记录依赖、同步 POM，然后运行 Maven。预检失败时文件保持不变。如果文件已保存但 Maven 失败，修正坐标或网络问题后用 `jpm install` 重试。
+坐标写作 `group:artifact[@version]`，可选加上 `--scope`（`compile`、`runtime`、`provided` 或 `test`）和 `--optional`。新添加的坐标省略版本时，优先使用构建已管理的版本（例如 Spring Boot 管理的版本）。其他库会从 Maven 仓库查询最新稳定版并保存具体版本。指定的版本会更新已经设置该版本的属性或 `dependencyManagement` 条目（如果有）。再次添加已声明的依赖时，只修改传入的 scope、optional 或版本。jpm 把依赖加到 `pom.xml`，刷新 `package.json` 中的副本，然后运行 Maven。预检失败时文件保持不变。如果文件已保存但 Maven 失败，修正坐标或网络问题后用 `jpm install` 重试。
 
 ### `jpm install`
 
-`jpm i` 是 `jpm install` 的简写。运行 `jpm install <group:artifact>` 可以添加依赖。在项目目录运行 `jpm install`，同步 POM，并通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件。
+`jpm i` 是 `jpm install` 的简写。运行 `jpm install <group:artifact>` 可以添加依赖。在项目目录运行 `jpm install`，通过 Maven 的 `dependency:go-offline` 目标获取 Java 依赖和插件，同时刷新 `package.json` 中的依赖副本。
 
 ### `jpm list`
 
-`jpm list` 列出项目直接声明的依赖，`jpm list --json` 输出结构化结果。两者都不需要 JDK 或网络。省略版本表示交给 Spring Boot 依赖管理；实际解析出的版本用 `jpm tree` 查看。
+`jpm list` 列出 `pom.xml` 直接声明的依赖，`jpm list --json` 输出结构化结果。两者都不需要 JDK 或网络。省略版本表示交给 Spring Boot 依赖管理；实际解析出的版本用 `jpm tree` 查看。
 
 ### `jpm outdated`
 
 > 开发版命令。先运行 `jpm --version` 和 `jpm --help` 确认已安装版本提供这两个命令。
 
-和 `npm outdated` 一样，`jpm outdated` 列出 `package.json` 中固定的、在 Maven 仓库（`JPM_MAVEN_REPOSITORY`）上有更新稳定版的版本：Spring Boot（即 `org.springframework.boot:spring-boot-starter-parent`）、依赖版本和 `java.versions`。输出当前版本、wanted 版本（同一主版本内最新）和 latest 版本；有落后的版本时以 1 退出。由 Spring Boot 管理的版本跟随 Spring Boot。RC 和里程碑版本不会推荐，Guava 的 `-jre` 这类变体会保持不变。
+和 `npm outdated` 一样，`jpm outdated` 列出 `pom.xml` 中固定的、在 Maven 仓库（`JPM_MAVEN_REPOSITORY`）上有更新稳定版的版本：Spring Boot（即 `org.springframework.boot:spring-boot-starter-parent`），以及依赖和 `dependencyManagement` 条目的版本，包括通过属性设置的版本。输出当前版本、wanted 版本（同一主版本内最新）和 latest 版本；有落后的版本时以 1 退出。由 Spring Boot 管理的版本跟随 Spring Boot。RC 和里程碑版本不会推荐，Guava 的 `-jre` 这类变体会保持不变。
 
 在根目录查询所有固定版本。在模块目录或指定 `-w <module>` 时仅查询该模块自己声明的版本。Spring Boot 和共享版本在根目录管理。程序可读取 `--json` 的 `dependencies` 数组和按坐标列出的 `errors`。有更新或查询失败时退出码为 1，两者均无时为 0。
 
@@ -134,17 +134,17 @@ jpm update                                    # 所有固定版本，保持主�
 jpm update com.google.guava:guava --latest    # 单个依赖，可跨主版本
 ```
 
-和 `pnpm update` 一样，`jpm update` 把固定版本更新到 wanted 版本，`--latest` 更新到 latest 版本，随后像 `jpm install` 一样同步 POM 并解析依赖。由 Spring Boot 管理版本的依赖随 Spring Boot 更新：`jpm update org.springframework.boot:spring-boot-starter-parent`。要指定具体版本，用 `jpm add group:artifact@version`。手工维护 `pom.xml` 的项目可用 Maven 查看新版本：`./mvnw versions:display-dependency-updates`。
+和 `pnpm update` 一样，`jpm update` 把固定版本更新到 wanted 版本，`--latest` 更新到 latest 版本，修改 `pom.xml` 中的版本（版本来自属性时修改该属性），随后像 `jpm install` 一样解析依赖。由 Spring Boot 管理版本的依赖随 Spring Boot 更新：`jpm update org.springframework.boot:spring-boot-starter-parent`。要指定具体版本，用 `jpm add group:artifact@version`。
 
 更新采用同样的模块范围。批量更新可保存已查到的版本；任何查询失败都会以非零状态退出。
 
 ### `jpm remove`
 
-`jpm remove org.apache.commons:commons-lang3` 从项目清单和 POM 删除该坐标，不调用 Maven。
+`jpm remove org.apache.commons:commons-lang3` 从 `pom.xml` 和 `package.json` 的副本中删除该坐标，不调用 Maven。
 
 ### `jpm sync`
 
-修改 `package.json` 后运行 `jpm sync` 重新生成 POM。写入前 jpm 会检查 POM 是否被手动修改。
+`pom.xml` 是唯一的依据，`package.json` 只保留其依赖的只读副本。自己编辑 `pom.xml` 后，运行 `jpm sync` 刷新副本。方向是单向的：修改副本不会改变构建。两者不一致时，jpm 会列出差异，并给出安装你在 `package.json` 中新增条目所需的 `jpm add` 命令。`jpm sync --check` 只报告不一致并以 1 退出，适合 CI。
 
 ### `jpm tree`
 
@@ -217,7 +217,7 @@ jpm doctor
 jpm doctor --json
 ```
 
-`doctor` 检查 Node 和平台、JSON 清单、JDK 选择、编译目标兼容性、shell 环境、Maven Wrapper 和 POM 状态。它会在本机运行 Java 版本探测，但不调用 Maven、不访问网络、不安装工具，也不修改文件。
+`doctor` 检查 Node 和平台、JSON 清单、JDK 选择、编译目标兼容性、shell 环境、Maven Wrapper，以及 `package.json` 是否与 POM 一致。它会在本机运行 Java 版本探测，但不调用 Maven、不访问网络、不安装工具，也不修改文件。
 
 在没有项目清单的目录运行时，只检查环境并提示如何创建项目。
 
