@@ -3,9 +3,8 @@ import { errorCode, httpsBase, isJavaMajor, isProjectName, isRecord, readLimited
 import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import * as tar from 'tar';
-import { syncPom, validateManifest, isScope, type JavaDependency, type JavaConfiguration } from './project.js';
+import { mirrorConfiguration, readBuild } from './build.js';
 import { readJavaConfig } from './config.js';
 
 interface CreateOptions {
@@ -46,50 +45,6 @@ async function download(url: string, limit: number, accept: string) {
   } catch (error) {
     throw transferFailure(error, 'Spring Initializr', recovery, signal);
   }
-}
-
-function dependenciesFromPom(xml: string, expected: Omit<JavaConfiguration, 'dependencies'>) {
-  if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error('Spring Initializr returned an invalid POM.');
-  const fail = (): never => { throw new Error('The generated POM contains unsupported configuration. jpm supports the standard Spring MVC template only.'); };
-  const record = (value: unknown): Record<string, unknown> => isRecord(value) ? value : fail();
-  const parsed: unknown = new XMLParser({ parseTagValue: false, ignoreAttributes: true }).parse(xml);
-  const project = record(record(parsed).project);
-  const parent = record(project.parent);
-  const properties = record(project.properties);
-  if (parent.groupId !== 'org.springframework.boot' || parent.artifactId !== 'spring-boot-starter-parent' || parent.version !== expected.springBoot) fail();
-  if (project.groupId !== expected.groupId || project.artifactId !== expected.artifactId || properties['java.version'] !== expected.version) fail();
-  for (const field of ['dependencyManagement', 'repositories', 'pluginRepositories', 'profiles', 'modules', 'reporting']) {
-    if (project[field] !== undefined) fail();
-  }
-  if (Object.keys(properties).some(key => key !== 'java.version')) fail();
-  const build = record(project.build);
-  if (Object.keys(build).some(key => key !== 'plugins')) fail();
-  const plugins = [record(build.plugins).plugin].flat().filter(Boolean).map(record);
-  if (plugins.length !== 1 || plugins[0].groupId !== 'org.springframework.boot' || plugins[0].artifactId !== 'spring-boot-maven-plugin' || Object.keys(plugins[0]).some(key => !['groupId', 'artifactId'].includes(key))) fail();
-  const dependencies: Record<string, JavaDependency> = {};
-  for (const dependency of [record(project.dependencies).dependency].flat().filter(Boolean).map(record)) {
-    if (Object.keys(dependency).some(key => !['groupId', 'artifactId', 'version', 'scope', 'optional'].includes(key))) fail();
-    if (typeof dependency.groupId !== 'string' || typeof dependency.artifactId !== 'string') fail();
-    const coordinate = `${dependency.groupId}:${dependency.artifactId}`;
-    if (Object.hasOwn(dependencies, coordinate)) fail();
-    const value: JavaDependency = {};
-    if (dependency.version !== undefined) {
-      if (typeof dependency.version !== 'string') return fail();
-      value.version = dependency.version;
-    }
-    if (dependency.scope !== undefined) {
-      if (!isScope(dependency.scope)) return fail();
-      value.scope = dependency.scope;
-    }
-    if (dependency.optional !== undefined) {
-      if (dependency.optional !== 'true' && dependency.optional !== 'false') fail();
-      value.optional = dependency.optional === 'true';
-    }
-    dependencies[coordinate] = value;
-  }
-  if (!Object.keys(dependencies).length || typeof project.version !== 'string') return fail();
-  validateManifest({ version: project.version, java: { ...expected, dependencies } });
-  return { version: project.version, dependencies };
 }
 
 async function extractArchive(archive: Buffer, directory: string) {
@@ -204,17 +159,14 @@ export async function createProject(name: string, options: CreateOptions = {}) {
   let reserved = false;
   try {
     const project = await extractArchive(await download(`${initializr}/starter.tgz?${query}`, MAX_ARCHIVE, 'application/x-compress'), staging);
-    const java = { version: javaVersion, springBoot, groupId, artifactId: name, packageName };
-    const parsed = dependenciesFromPom(await readFile(path.join(project, 'pom.xml'), 'utf8'), java);
+    // Initializr's pom.xml is the project's source of truth; package.json records the JDK and mirrors its dependencies.
     const manifest = {
-      name, version: parsed.version, private: true,
+      name, private: true,
       scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' },
-      java: { ...java, dependencies: parsed.dependencies },
+      java: mirrorConfiguration(await readBuild(project), javaVersion),
     };
     await writeFile(path.join(project, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx' });
-    await writeFile(path.join(project, '.jpmrc'), `# JDK used to run Maven. The compile target remains in package.json.\njava=${javaVersion}\n`, { flag: 'wx' });
-    await rm(path.join(project, 'pom.xml'));
-    await syncPom(project, manifest);
+    await writeFile(path.join(project, '.jpmrc'), `# JDK used to run Maven. The compile target is java.version in pom.xml.\njava=${javaVersion}\n`, { flag: 'wx' });
     const relativePackage = packageName.replaceAll('.', '/');
     for (const [relative, content] of [
       [`src/main/java/${relativePackage}/HelloController.java`, controller(packageName)],
@@ -224,7 +176,7 @@ export async function createProject(name: string, options: CreateOptions = {}) {
       await mkdir(path.dirname(filename), { recursive: true });
       await writeFile(filename, content, { flag: 'wx' });
     }
-    await writeFile(path.join(project, 'README.md'), `# ${name}\n\nA Spring Boot application created with jpm. Requires jpm on PATH, Node.js 22+ and Java ${javaVersion}.\n\n\`\`\`sh\njpm jdk use ${javaVersion}\njpm install\njpm dev\n# In another terminal:\ncurl http://localhost:8080/\njpm test\njpm build\n\`\`\`\n\nGET / returns \`{"message":"Hello from jpm!"}\`.\n\nEdit Java dependencies in \`package.json\` under \`java.dependencies\`, then run \`jpm install\`. The POM is generated; do not edit it directly.\n\nThe project JDK is selected in \`.jpmrc\` (\`java=${javaVersion}\`). \`package.json.java.version\` remains the compile target. Use \`jpm jdk list\` to see installed JDKs and \`jpm jdk use <major>\` to install a missing JDK and save a project selection. To also switch your current bash/zsh terminal, run \`eval "$(jpm jdk env)"\`.\n\nInstall the CLI with \`npm install -g java-npm-cli\` or \`brew install coderserio/tap/jpm\`. The [getting started guide](https://coderserio.github.io/java-npm/guide/) walks through the first run. Java dependencies are resolved by Maven through jpm; this project does not need npm install, node_modules, or a bundled CLI archive. npm scripts are optional aliases for an already installed jpm.\n`, { flag: 'wx' });
+    await writeFile(path.join(project, 'README.md'), `# ${name}\n\nA Spring Boot application created with jpm. Requires jpm on PATH, Node.js 22+ and Java ${javaVersion}.\n\n\`\`\`sh\njpm jdk use ${javaVersion}\njpm install\njpm dev\n# In another terminal:\ncurl http://localhost:8080/\njpm test\njpm build\n\`\`\`\n\nGET / returns \`{"message":"Hello from jpm!"}\`.\n\nJava dependencies live in \`pom.xml\`. Add one with \`jpm add group:artifact\`, which edits \`pom.xml\` and refreshes the read-only copy under \`java.dependencies\` in \`package.json\`. You can also edit \`pom.xml\` directly and run \`jpm sync\` to refresh the copy; editing \`package.json\` does not change the build.\n\nThe project JDK is selected in \`.jpmrc\` (\`java=${javaVersion}\`). \`java.version\` in \`package.json\` is the minimum JDK, and \`pom.xml\` sets the compile target. Use \`jpm jdk list\` to see installed JDKs and \`jpm jdk use <major>\` to install a missing JDK and save a project selection. To also switch your current bash/zsh terminal, run \`eval "$(jpm jdk env)"\`.\n\nInstall the CLI with \`npm install -g java-npm-cli\` or \`brew install coderserio/tap/jpm\`. The [getting started guide](https://coderserio.github.io/java-npm/guide/) walks through the first run. Java dependencies are resolved by Maven through jpm; this project does not need npm install, node_modules, or a bundled CLI archive. npm scripts are optional aliases for an already installed jpm.\n`, { flag: 'wx' });
     const ignore = path.join(project, '.gitignore');
     const originalIgnore = await readFile(ignore, 'utf8').catch(error => { if (errorCode(error) === 'ENOENT') return ''; throw error; });
     await writeFile(ignore, `${originalIgnore.trimEnd()}\nnode_modules/\n.jpm/\n`);

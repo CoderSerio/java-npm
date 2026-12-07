@@ -74,7 +74,7 @@ test('create preserves official dependencies and wrappers and supplies a runnabl
   assert.equal(directory, path.join(cwd, 'demo'));
   assert.equal(manifest.java.version, '21');
   assert.match(await readFile(path.join(directory, '.jpmrc'), 'utf8'), /^java=21$/m);
-  assert.equal(manifest.java.springBoot, '4.1.2');
+  assert.deepEqual(Object.keys(manifest.java), ['version', 'dependencies']);
   assert.deepEqual(manifest.java.dependencies['org.springframework.boot:spring-boot-devtools'], { scope: 'runtime', optional: true });
   assert.deepEqual(manifest.java.dependencies['org.springframework.boot:spring-boot-starter-webmvc-test'], { scope: 'test' });
   assert.equal(requests[0].options.headers.Accept, 'application/vnd.initializr.v2.3+json');
@@ -93,7 +93,9 @@ test('create preserves official dependencies and wrappers and supplies a runnabl
   assert.match(readme, /npm install -g java-npm-cli/);
   assert.match(readme, /brew install coderserio\/tap\/jpm/);
   assert.ok(!readme.includes(sourceDirectory));
-  assert.match(await readFile(path.join(directory, 'pom.xml'), 'utf8'), /spring-boot-starter-webmvc-test/);
+  // Initializr's POM is kept byte for byte; jpm edits it later with jpm add.
+  assert.equal(await readFile(path.join(directory, 'pom.xml'), 'utf8'), pom);
+  assert.match(readme, /Java dependencies live in `pom\.xml`/);
   assert.match(await readFile(path.join(directory, 'src/main/java/com/example/demo/HelloController.java'), 'utf8'), /Hello from jpm!/);
   assert.match(await readFile(path.join(directory, 'src/test/java/com/example/demo/JpmHelloTests.java'), 'utf8'), /assertEquals\(200, response.statusCode\(\)\)/);
   assert.equal(await readFile(path.join(directory, 'mvnw'), 'utf8'), '#!/bin/sh\nexit 0\n');
@@ -180,14 +182,14 @@ test('create rejects links and archive path traversal before extracting', async 
   }
 });
 
-test('create rejects decompression bombs and unsupported POM configuration', async t => {
+test('create rejects decompression bombs and invalid POMs', async t => {
   const cwd = await workspace(t);
   mockInitializr(t, gzipSync(Buffer.alloc(16 * 1024 * 1024 + 1)));
   await assert.rejects(createProject('demo', { cwd }), /larger than|output|buffer/i);
   assert.deepEqual(await readdir(cwd), []);
   t.mock.restoreAll();
-  mockInitializr(t, await archive(t, { xml: pom.replace('</project>', '<dependencyManagement><dependencies/></dependencyManagement></project>') }));
-  await assert.rejects(createProject('demo', { cwd }), /unsupported configuration/);
+  mockInitializr(t, await archive(t, { xml: '<!DOCTYPE project [<!ENTITY x "y">]><project/>' }));
+  await assert.rejects(createProject('demo', { cwd }), /pom\.xml is not valid XML/);
   assert.deepEqual(await readdir(cwd), []);
 });
 

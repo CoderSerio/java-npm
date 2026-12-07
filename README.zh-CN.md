@@ -14,7 +14,7 @@
   <a href="https://github.com/CoderSerio/java-npm/blob/main/README.md">English</a>
 </p>
 
-把 Maven 依赖声明在 `package.json` 里。运行 `jpm dev` 后，修改 Java 控制器并保存，即可看到改动生效。准备交付时，`jpm build` 通过项目自带的 Maven Wrapper 运行测试，打出可执行的 JAR。
+用 `jpm add` 等 npm 风格的命令管理 Spring Boot 应用的 Maven 依赖。运行 `jpm dev` 后，修改 Java 控制器并保存，即可看到改动生效。准备交付时，`jpm build` 通过项目自带的 Maven Wrapper 运行测试，打出可执行的 JAR。
 
 ## 快速开始
 
@@ -63,7 +63,7 @@ jpm test
 jpm build
 ```
 
-`jpm add` 会把依赖写入 `package.json` 的 `java.dependencies`，同步 `pom.xml`，再交给 Maven 解析。由 Spring Boot 管理版本的依赖，写一个空对象就够了。
+`jpm add` 会把依赖加到 `pom.xml`，再交给 Maven 解析。`pom.xml` 始终是唯一的依据；jpm 还会在 `package.json` 的 `java.dependencies` 里保留一份只读副本，方便工具和 agent 不解析 XML 也能读到依赖。由 Spring Boot 管理版本的依赖显示为空对象。
 
 ```json
 {
@@ -75,7 +75,7 @@ jpm build
 }
 ```
 
-如果手动修改了 `package.json`，运行 `jpm install` 即可同步 POM。同步前，jpm 会检查生成的 POM 是否被手动改过。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
+也可以直接编辑 `pom.xml`，之后运行 `jpm sync` 刷新副本。修改副本不会改变构建：jpm 会提示差异，并给出应改用的 `jpm add` 命令；在 CI 中，`jpm sync --check` 遇到不一致时会失败。0.1.0-alpha.3 及更早版本由 `package.json` 生成 `pom.xml`；以 POM 为准的行为已在 `main` 分支上，尚未发布。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
 
 ## 常用命令
 

@@ -12,8 +12,9 @@
 | JDK 低于编译目标 | 选择不低于 `package.json` 中 `java.version` 的 JDK；不要为了通过而悄悄降低编译目标。 |
 | 终端里的 Java 与 jpm 不一致 | 查看 `jpm jdk env` 的输出；如果也想切换当前终端，在 bash/zsh 中执行它。 |
 | Maven Wrapper 缺失或不可执行 | 恢复生成的 Wrapper 文件。macOS 和 Linux 用 `chmod +x mvnw` 恢复执行权限。 |
-| POM 被修改或不由 jpm 管理 | 备份并检查改动，jpm 不会覆盖它。只有确定要从 JSON 重新生成时，才删除它并运行 `jpm sync`。 |
-| `jpm add` 后 Maven 报错 | 依赖声明已经保存。修正坐标、版本或网络问题后运行 `jpm install`，或显式移除这条依赖。 |
+| `package.json does not match pom.xml` | 以 `pom.xml` 为准，`package.json` 里的依赖只是只读副本。用 jpm 给出的 `jpm add` 命令安装 `+` 和 `~` 条目，再运行 `jpm sync` 刷新副本。 |
+| `jpm could not edit … safely` | jpm 无法确认这次 POM 修改是否正确，因此没有写入。请自己修改 `pom.xml`，然后运行 `jpm sync`。 |
+| `jpm add` 后 Maven 报错 | 依赖仍保留在 `pom.xml` 和 `package.json` 中。修正坐标、版本或网络问题后运行 `jpm install`，或显式移除这条依赖。 |
 | Initializr 拒绝某个版本 | 选择 Initializr 当前提供的版本。旧的 Boot/Java 组合不一定仍然可用。 |
 | 8080 端口被占用 | 运行 `jpm dev -- -Dspring-boot.run.arguments=--server.port=8081`。 |
 | 开发模式下 Java 编译失败 | 阅读 Maven 输出，修复源码后重新保存。编译失败不会触发重启。 |

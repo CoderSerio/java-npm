@@ -1,7 +1,6 @@
 import { httpsBase, isRecord, readLimitedBody, secureFetch, transferFailure } from './validation.js';
 import { runMaven } from './maven.js';
-import { renderPom, type ProjectManifest } from './project.js';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
@@ -17,26 +16,36 @@ function parseXml(text: string, what: string): unknown {
 
 const list = (value: unknown) => [value].flat().filter(Boolean);
 
-/** Coordinates whose versions the project's parent already manages, read from Maven's effective POM. */
-export async function managedCoordinates(cwd: string, env: NodeJS.ProcessEnv, manifest: ProjectManifest): Promise<Set<string>> {
-  const directory = await mkdtemp(path.join(cwd, '.jpm-model-'));
-  const model = path.join(directory, 'pom.xml');
+/** Maven's effective POM of the build: one model per project, with inheritance and active profiles applied. Undefined when Maven fails. */
+export async function effectiveModels(root: string, env: NodeJS.ProcessEnv, args: string[] = [], options: { quiet?: boolean } = {}) {
+  const directory = await mkdtemp(path.join(root, '.jpm-effective-'));
+  const output = path.join(directory, 'model.xml');
   try {
-    // The manifest may be newer than pom.xml. Resolve its parent without adding the unresolved dependency.
-    // Only the parent matters here, so a multi-module root is rendered as a plain project.
-    const { modules: _modules, versions: _versions, ...java } = manifest.java;
-    await writeFile(model, renderPom({ ...manifest, java: { ...java, dependencies: {} } }));
-    const code = await runMaven(cwd, ['-q', '-f', path.relative(cwd, model), 'help:effective-pom', '-Doutput=effective.xml'], { env, stdio: 'ignore' });
-    if (code !== 0) throw new Error('unreadable');
-    const project = parseXml(await readFile(path.join(directory, 'effective.xml'), 'utf8'), 'The effective POM');
-    const managed = isRecord(project) && isRecord(project.project) && isRecord(project.project.dependencyManagement) && isRecord(project.project.dependencyManagement.dependencies)
-      ? list(project.project.dependencyManagement.dependencies.dependency) : [];
-    return new Set(managed.filter(isRecord).filter(dep => (!dep.type || dep.type === 'jar') && !dep.classifier).map(dependency => `${dependency.groupId}:${dependency.artifactId}`));
-  } catch {
-    throw new Error('Maven could not read the versions Spring Boot manages for this project. Run jpm install to see the Maven error, or pass an exact version: jpm add group:artifact@version.');
+    const code = await runMaven(root, [...args, '-q', 'help:effective-pom', `-Doutput=${path.relative(root, output)}`], { env, ...(options.quiet ? { stdio: 'ignore' as const } : {}) });
+    if (code !== 0) return undefined;
+    const document = parseXml(await readFile(output, 'utf8'), 'The effective POM');
+    const projects = isRecord(document) ? document.project ?? (isRecord(document.projects) ? document.projects.project : undefined) : undefined;
+    return list(projects).filter(isRecord);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+/** The effective model of one POM of the build, matched by its coordinates. */
+export function modelOf(models: Record<string, unknown>[], project: Record<string, unknown>) {
+  const group = project.groupId ?? (isRecord(project.parent) ? project.parent.groupId : undefined);
+  const matches = models.filter(model => model.artifactId === project.artifactId);
+  return matches.length === 1 ? matches[0] : matches.find(model => model.groupId === group);
+}
+
+/** Coordinates whose versions the POM's parents and imported BOMs already manage, read from Maven's effective POM. */
+export async function managedCoordinates(root: string, env: NodeJS.ProcessEnv, project: Record<string, unknown>): Promise<Set<string>> {
+  let model;
+  try { model = modelOf(await effectiveModels(root, env, [], { quiet: true }) ?? [], project); }
+  catch { model = undefined; }
+  if (!model) throw new Error('Maven could not read the versions the parent POM manages for this project. Run jpm install to see the Maven error, or pass an exact version: jpm add group:artifact@version.');
+  const managed = isRecord(model.dependencyManagement) && isRecord(model.dependencyManagement.dependencies) ? list(model.dependencyManagement.dependencies.dependency) : [];
+  return new Set(managed.filter(isRecord).filter(dep => (!dep.type || dep.type === 'jar') && !dep.classifier).map(dependency => `${dependency.groupId}:${dependency.artifactId}`));
 }
 
 export function repositoryBase() {

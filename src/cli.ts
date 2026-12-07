@@ -6,10 +6,12 @@ import { resolveJdk, installJdk, listJdks, listRemoteJdks, majorVersion, shellSw
 import { readJavaConfig, writeJavaConfig } from './config.js';
 import { runMaven, runDev, wrapperPath } from './maven.js';
 import { latestRelease, managedCoordinates } from './repository.js';
-import { findUpdates, pinnedVersions, springBootParent } from './outdated.js';
+import { findUpdates, springBootParent } from './outdated.js';
 import { inspectDoctor } from './doctor.js';
-import { findProject, within, moduleArtifact, saveProject, syncPom, parseDependency, isScope, isManual, validateManifest, type JavaDependency } from './project.js';
-import { applicationModels, declaresDependency, modelDeclaresDependency, initProject, readModules } from './init.js';
+import { findProject, within, parseDependency, isScope, validateManifest } from './project.js';
+import { applicationModels, initProject } from './init.js';
+import { addDependency, declaresDependency, dependencyKey, modelDeclaresDependency, removeDependency, setVersion } from './pom.js';
+import { buildCoordinates, compareMirror, formatDrift, mirrorOf, pinnedVersions, readBuild, refreshMirror, selectPom, writePom, type Build, type BuildPom } from './build.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
@@ -23,14 +25,14 @@ const help = `jpm — an npm-style CLI for Spring Boot
   jpm doctor [--json]             Inspect the project and environment without changing files
   jpm install                    Resolve Java dependencies with Maven Wrapper (alias: i)
   jpm add <group:artifact[@version]> [--scope test] [--optional] [-w <module>]
-                                 Without @version: the Boot-managed version, else the latest release
-  jpm remove <group:artifact> [-w <module>]  Remove a Java dependency
-  jpm list [--json] [-w <module>]  Show declared Java dependencies without resolving them
-  jpm outdated [--json] [-w <module>]  Show pinned versions, including Spring Boot, with newer releases
+                                 Add to pom.xml. Without @version: the Boot-managed version, else the latest release
+  jpm remove <group:artifact> [-w <module>]  Remove a Java dependency from pom.xml
+  jpm list [--json] [-w <module>]  Show the dependencies pom.xml declares, without resolving them
+  jpm outdated [--json] [-w <module>]  Show versions in pom.xml, including Spring Boot, with newer releases
   jpm update [group:artifact...] [--latest] [-w <module>]
-                                 Update pinned versions within their major version, or to the latest
+                                 Update versions in pom.xml within their major version, or to the latest
   jpm tree [-- <Maven args>]      Show the resolved Maven dependency tree
-  jpm sync                       Generate pom.xml from package.json
+  jpm sync [--check]             Rewrite package.json's copy of the dependencies from pom.xml
   jpm dev                        Watch, compile, and restart the Spring app
   jpm build                      Test and package an executable JAR
   jpm test                       Run Java tests
@@ -43,7 +45,8 @@ const help = `jpm — an npm-style CLI for Spring Boot
 
 Pass Maven arguments after --, for example jpm build -- -DskipTests.
 In a multi-module build, commands apply to the module you run them in; -w names one.
-.jpmrc selects the JDK. Existing Maven projects keep their compiler settings in pom.xml.
+pom.xml is the source of truth. package.json keeps a read-only copy of its dependencies.
+.jpmrc selects the JDK; pom.xml keeps the compiler settings.
 Requires Node.js 22+. Supports Windows, macOS and Linux.
 Command reference for this installation: ${cleanText(fileURLToPath(new URL('../docs/cli.md', import.meta.url)))}
 Online documentation index: https://coderserio.github.io/java-npm/llms.txt
@@ -98,8 +101,8 @@ async function welcome() {
     subtitle: 'An npm-style CLI for Spring Boot.',
     details: [
       `Node     ${process.versions.node}`,
-      `Project  ${project ? (isManual(project) ? path.basename(root) : project.java.artifactId) : problem ? 'Needs attention' : 'Not selected'}`,
-      ...(project ? [`${isManual(project) ? 'JDK' : 'Target'}   Java ${project.java.version}`, 'Build    Maven Wrapper'] : []),
+      `Project  ${project ? (typeof project.name === 'string' ? cleanText(project.name) : path.basename(root)) : problem ? 'Needs attention' : 'Not selected'}`,
+      ...(project ? [`JDK      Java ${project.java.version}`, 'Build    Maven Wrapper'] : []),
       ...(problem ? [problem] : []),
     ],
   } });
@@ -110,7 +113,7 @@ function printDoctor(report: Awaited<ReturnType<typeof inspectDoctor>>, version:
     const summary = ['Node.js', 'Platform', 'Project', 'JDK', 'Maven Wrapper', 'POM'].flatMap(name => {
       const check = report.checks.find(check => check.name === name);
       if (!check) return [];
-      const detail = name === 'Maven Wrapper' ? 'Ready' : name === 'POM' ? (check.detail.includes('by hand') ? 'Maintained by hand' : 'In sync')
+      const detail = name === 'Maven Wrapper' ? 'Ready' : name === 'POM' ? 'In sync'
         : name === 'Project' ? check.detail.replace(/ \(.*\)$/, '')
         : name === 'JDK' ? check.detail.split(': ')[0] : check.detail;
       return [`${name.padEnd(14)}${check.status === 'ok' ? detail : check.status.toUpperCase()}`];
@@ -275,7 +278,7 @@ export async function main(args = process.argv.slice(2)) {
     if (positionals.length) throw new Error('Usage: jpm init [--java 21]');
     const result = await initProject(process.cwd(), { java: values.java });
     const { version } = result;
-    console.log('Added a java configuration to package.json. Manage dependencies in pom.xml and use jpm to run the Maven Wrapper.');
+    console.log('Added a java configuration to package.json: the build JDK and a read-only copy of the dependencies in pom.xml.\npom.xml stays the source of truth. jpm add, remove and update edit it; jpm sync refreshes the copy after you edit pom.xml yourself.');
     if (result.modules.length) console.log('Run jpm here for the whole build, or inside a module for that module and the modules it needs.');
     // jpm dev watches the standard source layout.
     const sources = result.modules.length > 0 || await lstat(path.join(process.cwd(), 'src', 'main')).then(() => true, () => false);
@@ -329,221 +332,235 @@ export async function main(args = process.argv.slice(2)) {
   if (!['install', 'add', 'remove', 'list', 'outdated', 'update', 'tree', 'sync', 'dev', 'build', 'test'].includes(command)) throw new Error(`Unknown command: ${command}.${didYouMean(command)} Run jpm --help for all commands.`);
   const found = await findProject(cwd);
   if (!found) throw new Error('No package.json here. Run this command from a jpm project directory, or adopt a Maven project with jpm init.');
-  const { root, manifest: project } = found;
+  const { root, manifest } = found;
   const here = await realpath(cwd);
   const inside = (directory: string) => within(path.join(root, directory), here);
+  // pom.xml is the source of truth. Commands that change dependencies rewrite package.json's copy of them;
+  // the others leave package.json alone and only report a mismatch.
+  const writes = ['install', 'add', 'remove', 'update', 'sync'].includes(command);
+  let build: Build | undefined;
+  try { build = await readBuild(root); }
+  catch (error) {
+    // Building and testing leave POM problems to Maven, which reports them in context.
+    if (!['build', 'test', 'tree'].includes(command)) throw error;
+  }
+  if (build && !writes) {
+    const message = formatDrift(compareMirror(manifest, build), 'kept');
+    if (message) console.error(message);
+  }
+  let jdk: Jdk | undefined;
+  const selectJdk = async () => {
+    if (jdk) return jdk;
+    const { version } = await readJavaConfig(root, { fallbackVersion: manifest.java.version });
+    requireCompatibleJdk(version, manifest.java.version);
+    return jdk = await resolveJdk(version);
+  };
+  const workspace = { workspace: { type: 'string', short: 'w' } } as const;
   let added: string | undefined;
-  let addedTo: string | undefined;
-  let unversioned: JavaDependency | undefined;
-  let updated = false;
-  let updateModule: string | undefined;
+  let addedTo: BuildPom | undefined;
+  let updated: BuildPom | undefined;
   let incompleteUpdate = false;
-  if (isManual(project)) {
-    if (['outdated', 'update'].includes(command)) throw new Error(`jpm ${command} works with versions in package.json, but this project keeps them in pom.xml (java.pom is "manual"). Maven can list newer versions: ./mvnw versions:display-dependency-updates`);
-    if (['add', 'remove', 'list', 'sync'].includes(command)) throw new Error(`jpm ${command} works with dependencies in package.json, but this project keeps them in pom.xml (java.pom is "manual"). Edit pom.xml, then run jpm install; jpm tree shows the resolved dependencies.`);
-  } else {
-    const manifest = project;
-    const { modules } = manifest.java;
-    const internal = new Set(Object.entries(modules ?? {}).map(([directory, module]) => `${manifest.java.groupId}:${moduleArtifact(directory, module)}`));
-    // Like npm workspaces, dependency commands change the module they run in, or the one named with -w.
-    const target = (workspace?: string) => {
-      if (!modules) {
-        if (workspace !== undefined) throw new Error('-w selects a module, but this project has a single module.');
-        return { name: undefined, dependencies: manifest.java.dependencies };
+  if (build) {
+    const reactor = build;
+    const rootPom = build.poms[0];
+    const internal = buildCoordinates(build);
+    if (command === 'sync') {
+      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { check: { type: 'boolean' } } });
+      if (positionals.length) throw new Error('Usage: jpm sync [--check]');
+      const drift = compareMirror(manifest, build);
+      if (values.check) {
+        if (drift.current) {
+          console.log('package.json matches pom.xml.');
+          return 0;
+        }
+        console.error(drift.differences.length ? formatDrift(drift, 'check') : `jpm: package.json has settings jpm sync would rewrite: ${drift.unused.join(', ') || 'formatting'}.`);
+        return 1;
       }
-      const name = workspace === undefined
-        ? Object.keys(modules).filter(inside).sort((a, b) => b.length - a.length)[0]
-        : Object.hasOwn(modules, workspace.replace(/\/+$/, '')) ? workspace.replace(/\/+$/, '') : Object.keys(modules).find(directory => moduleArtifact(directory, modules[directory]) === workspace);
-      if (workspace !== undefined && !name) throw new Error(`${workspace} is not a module of this project. Modules: ${Object.keys(modules).join(', ')}.`);
-      return { name, dependencies: name ? modules[name].dependencies : manifest.java.dependencies };
-    };
-    const workspace = { workspace: { type: 'string', short: 'w' } } as const;
-    const versionsIn = (name?: string) => {
-      const pins = pinnedVersions(manifest);
-      return name ? pins.filter(pin => pin.location === `java.modules.${name}.dependencies`) : pins;
-    };
+      await refreshMirror(root, manifest, build);
+      console.log(drift.current ? 'package.json already matches pom.xml.' : 'Rewrote the dependencies in package.json from pom.xml.');
+      return 0;
+    }
+    if (command === 'list') {
+      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { json: { type: 'boolean' }, ...workspace } });
+      if (positionals.length) throw new Error('Usage: jpm list [--json] [-w <module>]');
+      const selected = selectPom(build, values.workspace, inside);
+      // At the root of a multi-module build, list every module.
+      const poms = selected === rootPom ? build.poms : [selected];
+      const dependencies = poms.flatMap(pom => Object.entries(mirrorOf(pom)).map(([coordinate, entry]) => {
+        const dependency = typeof entry === 'string' ? { version: entry } : entry;
+        return { ...(reactor.poms.length > 1 ? { module: pom.path || null } : {}), coordinate, version: dependency.version ?? null, scope: dependency.scope ?? 'compile', optional: dependency.optional ?? false };
+      }));
+      if (values.json) console.log(JSON.stringify({ dependencies }, null, 2));
+      else {
+        console.log(dependencies.length ? 'Java dependencies declared in pom.xml:' : 'pom.xml declares no Java dependencies.');
+        for (const dependency of dependencies) {
+          const module = 'module' in dependency ? `${dependency.module ?? 'root'}: ` : '';
+          console.log([`${module}${dependency.coordinate}`, dependency.version ?? 'managed', dependency.scope, ...(dependency.optional ? ['optional'] : [])].map(cleanText).join('\t'));
+        }
+      }
+      return 0;
+    }
+    // Like npm workspaces, dependency commands change the module they run in, or the one named with -w; at the root, every module.
+    const scopeOf = (selected: BuildPom) => selected === rootPom ? undefined : selected;
     if (command === 'outdated') {
       const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { ...workspace, json: { type: 'boolean' } } });
       if (positionals.length) throw new Error('Usage: jpm outdated [--json] [-w <module>]');
-      const { updates, failures } = await findUpdates(versionsIn(target(values.workspace).name));
-      for (const [coordinate, error] of failures) console.error(`jpm: could not check ${coordinate}: ${errorMessage(error)}`);
+      const { updates, failures } = await findUpdates(pinnedVersions(build, scopeOf(selectPom(build, values.workspace, inside))));
+      for (const [coordinate, error] of failures) console.error(`jpm: could not check ${cleanText(coordinate)}: ${errorMessage(error)}`);
       const rows = updates.map(({ coordinate, current, wanted, latest, location }) => ({ coordinate, current, wanted, latest, location }));
       if (values.json) console.log(JSON.stringify({ dependencies: rows, errors: Object.fromEntries([...failures].map(([key, error]) => [key, errorMessage(error)])) }, null, 2));
-      else if (!rows.length) console.log(failures.size ? 'The other pinned versions are up to date.' : 'All pinned versions are up to date.');
+      else if (!rows.length) console.log(failures.size ? 'The other versions are up to date.' : 'All versions set in pom.xml are up to date.');
       else {
         console.log('Coordinate\tCurrent\tWanted\tLatest\tLocation');
-        for (const row of rows) console.log(`${row.coordinate}\t${row.current}\t${row.wanted}\t${row.latest}\t${row.location}`);
+        for (const row of rows) console.log([row.coordinate, row.current, row.wanted, row.latest, row.location].map(cleanText).join('\t'));
       }
       // Like npm outdated, exit with 1 when something is behind, so scripts can check.
       return rows.length || failures.size ? 1 : 0;
     }
     if (command === 'update') {
       const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { ...workspace, latest: { type: 'boolean' } } });
-      const scope = target(values.workspace);
-      updateModule = scope.name;
-      const pins = versionsIn(updateModule);
+      const scope = scopeOf(selectPom(build, values.workspace, inside));
+      const pins = pinnedVersions(build, scope);
       const selected = positionals.length ? [...new Set(positionals)].flatMap(value => {
         const { coordinate, dependency } = parseDependency(value);
-        if (dependency.version) throw new Error(`jpm update picks the version; to pin ${coordinate} to ${dependency.version}, run jpm add ${value}.`);
+        if (dependency.version) throw new Error(`jpm update picks the version; to set ${coordinate} to ${dependency.version}, run jpm add ${value}.`);
         const matches = pins.filter(pin => pin.coordinate === coordinate);
         if (matches.length) return matches;
         if (internal.has(coordinate)) throw new Error(`${coordinate} belongs to this Maven build and uses the project version.`);
-        if (scope.name && (coordinate === springBootParent || Object.hasOwn(manifest.java.versions ?? {}, coordinate) || Object.hasOwn(manifest.java.dependencies, coordinate))) {
-          throw new Error(`${coordinate} has project-wide settings. Run jpm update ${coordinate} from the project root.`);
-        }
-        const declared = scope.name ? Object.hasOwn(scope.dependencies, coordinate) : [manifest.java.dependencies, ...Object.values(modules ?? {}).map(module => module.dependencies)].some(map => Object.hasOwn(map, coordinate));
-        throw new Error(declared
-          ? `Spring Boot manages the version of ${coordinate}. To update it, update Spring Boot: jpm update ${springBootParent}`
-          : `${coordinate} is not a direct Java dependency.`);
+        if (scope && pinnedVersions(reactor).some(pin => pin.coordinate === coordinate)) throw new Error(`${coordinate} is set outside ${scope.label}. Run jpm update ${coordinate} from the project root.`);
+        const declared = (scope ? [scope] : reactor.poms).some(pom => pom.pom.dependencies.some(candidate => `${candidate.groupId}:${candidate.artifactId}` === coordinate));
+        const bootParent = `${rootPom.pom.parent?.groupId}:${rootPom.pom.parent?.artifactId}` === springBootParent;
+        throw new Error(!declared ? `${coordinate} is not a direct Java dependency.`
+          : bootParent ? `Spring Boot manages the version of ${coordinate}. To update it, update Spring Boot: jpm update ${springBootParent}`
+            : `The parent POM or an imported BOM manages the version of ${coordinate}; update that instead.`);
       }) : pins;
       const { updates, failures } = await findUpdates(selected);
       for (const [coordinate, error] of failures) {
         if (positionals.length) throw error;
-        console.error(`jpm: could not check ${coordinate}: ${errorMessage(error)}`);
+        console.error(`jpm: could not check ${cleanText(coordinate)}: ${errorMessage(error)}`);
       }
       incompleteUpdate = failures.size > 0;
       const changes = updates.filter(update => update[values.latest ? 'latest' : 'wanted'] !== update.current);
-      for (const update of changes) {
-        const version = values.latest ? update.latest : update.wanted;
-        update.pin.set(version);
-        console.log(`${update.coordinate} ${update.current} → ${version} (${update.location})`);
-      }
       const majors = values.latest ? 0 : updates.filter(update => update.latest !== update.wanted).length;
-      if (majors) console.log(`${majors} pinned ${majors === 1 ? 'version has' : 'versions have'} a newer major release; jpm update --latest moves to it.`);
       if (!changes.length) {
-        console.log(incompleteUpdate ? 'Some pinned versions could not be checked.' : 'No eligible updates.');
+        if (majors) console.log(`${majors} ${majors === 1 ? 'version has' : 'versions have'} a newer major release; jpm update --latest moves to it.`);
+        console.log(incompleteUpdate ? 'Some versions could not be checked.' : 'No eligible updates.');
         return failures.size ? 1 : 0;
       }
-      validateManifest(manifest);
-      updated = true;
+      // Check the JDK and the Maven Wrapper before changing any file.
+      await selectJdk();
+      await wrapperPath(root);
+      const edited = new Map<BuildPom, string>();
+      for (const update of changes) {
+        const version = values.latest ? update.latest : update.wanted;
+        const pom = update.pin.pom;
+        edited.set(pom, setVersion(edited.get(pom) ?? pom.xml, update.pin.target, version, pom.label));
+      }
+      for (const [pom, xml] of edited) await writePom(pom, xml);
+      for (const update of changes) console.log(cleanText(`${update.coordinate} ${update.current} → ${values.latest ? update.latest : update.wanted} (${update.location})`));
+      if (majors) console.log(`${majors} ${majors === 1 ? 'version has' : 'versions have'} a newer major release; jpm update --latest moves to it.`);
+      updated = scope ?? rootPom;
       command = 'install';
       rest = [];
-    }
-    if (command === 'list') {
-      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { json: { type: 'boolean' }, ...workspace } });
-      if (positionals.length) throw new Error('Usage: jpm list [--json] [-w <module>]');
-      const selected = target(values.workspace);
-      // At the root of a multi-module build, list every module.
-      const groups = modules && !selected.name ? [selected, ...Object.entries(modules).map(([name, module]) => ({ name, dependencies: module.dependencies }))] : [selected];
-      const dependencies = groups.flatMap(({ name, dependencies }) => Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)).map(([coordinate, raw]) => {
-        const dependency = typeof raw === 'string' ? { version: raw } : raw;
-        const version = dependency.version ?? manifest.java.versions?.[coordinate] ?? (internal.has(coordinate) ? manifest.version ?? '0.0.1-SNAPSHOT' : null);
-        return { ...(modules ? { module: name ?? null } : {}), coordinate, version, scope: dependency.scope ?? 'compile', optional: dependency.optional ?? false };
-      }));
-      if (values.json) console.log(JSON.stringify({ dependencies }, null, 2));
-      else {
-        console.log(dependencies.length ? 'Declared Java dependencies (package.json):' : 'No direct Java dependencies declared.');
-        for (const dependency of dependencies) {
-          const module = 'module' in dependency ? `${dependency.module ?? 'all modules'}: ` : '';
-          console.log(`${module}${dependency.coordinate}\t${dependency.version ?? 'managed by Spring Boot'}\t${dependency.scope}${dependency.optional ? '\toptional' : ''}`);
-        }
-      }
-      return 0;
     }
     if (command === 'add') {
       const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { scope: { type: 'string' }, optional: { type: 'boolean' }, ...workspace } });
       if (positionals.length !== 1) throw new Error('Usage: jpm add <group:artifact[@version]> [--scope test] [--optional] [-w <module>]');
-      const { name, dependencies } = target(values.workspace);
+      const pom = selectPom(build, values.workspace, inside);
       const { coordinate, dependency } = parseDependency(positionals[0]);
-      const existing = dependencies[coordinate];
-      if (values.scope) {
-        if (!isScope(values.scope)) throw new Error(`Unsupported Maven scope: ${values.scope}.`);
-        dependency.scope = values.scope;
-      }
-      if (values.optional) dependency.optional = true;
-      const entry: JavaDependency = { ...(typeof existing === 'string' ? { version: existing } : existing), ...dependency };
-      if (modules) {
-        if (name && coordinate === `${manifest.java.groupId}:${moduleArtifact(name, modules[name])}`) throw new Error(`${name} cannot depend on itself.`);
-        if (internal.has(coordinate)) {
-          if (entry.version) throw new Error(`Modules of this build share its version; add ${coordinate} without @version.`);
-        } else if (dependency.version) {
-          // Like a pnpm catalog, versions live in one place for every module; a version already pinned here stays.
-          (manifest.java.versions ??= {})[coordinate] = dependency.version;
-          delete entry.version;
+      if (values.scope !== undefined && !isScope(values.scope)) throw new Error(`Unsupported Maven scope: ${values.scope}.`);
+      const [groupId, artifactId] = coordinate.split(':');
+      if (coordinate === `${pom.pom.groupId}:${pom.pom.artifactId}`) throw new Error(`${pom.path || 'The project'} cannot depend on itself.`);
+      const module = internal.get(coordinate);
+      const existing = pom.pom.dependencies.find(candidate => dependencyKey(candidate) === coordinate);
+      // Check the JDK and the Maven Wrapper before changing any file.
+      await selectJdk();
+      await wrapperPath(root);
+      const edits = new Map<BuildPom, string>();
+      let version: string | undefined;
+      if (module) {
+        if (dependency.version) throw new Error(`Modules of this build share its version; add ${coordinate} without @version.`);
+        version = existing?.version ?? (module.pom.version === pom.pom.version ? '${project.version}' : module.pom.version);
+      } else if (dependency.version) {
+        // A version set elsewhere stays there: in the property the dependency uses, or in dependencyManagement.
+        // Only the root's dependencyManagement applies to a module whose parent is the root.
+        const parent = pom.pom.parent;
+        const managers = pom === rootPom || `${parent?.groupId}:${parent?.artifactId}` !== `${rootPom.pom.groupId}:${rootPom.pom.artifactId}` ? [pom] : [pom, rootPom];
+        const pin = existing?.version !== undefined
+          ? pinnedVersions(build, pom).find(candidate => !candidate.managed && candidate.key === coordinate)
+          : managers.flatMap(candidate => pinnedVersions(reactor, candidate)).find(candidate => candidate.managed && candidate.key === coordinate);
+        if (pin) edits.set(pin.pom, setVersion(pin.pom.xml, pin.target, dependency.version, pin.pom.label));
+        else version = dependency.version;
+      } else if (!existing) {
+        // Like npm, a bare name means the latest release, unless the parent POM already manages the version.
+        if (!(await managedCoordinates(root, (await selectJdk()).env, pom.project)).has(coordinate)) {
+          version = await latestRelease(coordinate);
+          console.log(`${coordinate} is not managed by Spring Boot or another parent POM; using its latest release, ${version}.`);
         }
       }
-      dependencies[coordinate] = entry;
-      validateManifest(manifest);
-      if (!entry.version && !internal.has(coordinate) && !manifest.java.versions?.[coordinate]) unversioned = entry;
+      edits.set(pom, addDependency(edits.get(pom) ?? pom.xml, {
+        groupId, artifactId, ...(version === undefined ? {} : { version }),
+        ...(values.scope === undefined ? {} : { scope: values.scope }), ...(values.optional ? { optional: 'true' } : {}),
+      }, pom.label));
+      for (const [target, xml] of edits) await writePom(target, xml);
+      console.log(`Added ${coordinate} to ${pom.label}. Resolving Java dependencies…`);
       added = coordinate;
-      addedTo = name;
+      addedTo = pom;
       command = 'install';
       rest = [];
     }
     if (command === 'remove') {
       const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: workspace });
       if (positionals.length !== 1 || positionals[0].includes('@')) throw new Error('Usage: jpm remove <group:artifact> [-w <module>]');
-      const { name, dependencies } = target(values.workspace);
+      const pom = selectPom(build, values.workspace, inside);
       const { coordinate } = parseDependency(positionals[0]);
-      if (!Object.hasOwn(dependencies, coordinate)) throw new Error(`${coordinate} is not a direct Java dependency${name ? ` of ${name}` : ''}.`);
-      delete dependencies[coordinate];
-      const versions = manifest.java.versions;
-      if (versions && ![manifest.java.dependencies, ...Object.values(modules ?? {}).map(module => module.dependencies)].some(other => Object.hasOwn(other, coordinate))) {
-        delete versions[coordinate];
-        if (!Object.keys(versions).length) delete manifest.java.versions;
+      if (!pom.pom.dependencies.some(candidate => dependencyKey(candidate) === coordinate)) {
+        // An entry someone wrote into package.json was never installed; dropping it from the copy is all there is to do.
+        if (compareMirror(manifest, build).differences.some(difference => difference.kind === '+' && difference.coordinate === coordinate && difference.label === pom.label)) {
+          await refreshMirror(root, manifest, build, { quiet: true });
+          console.log(`${coordinate} was only in package.json, not in ${pom.label}; removed it from package.json.`);
+          return 0;
+        }
+        throw new Error(`${coordinate} is not a direct Java dependency of ${pom.label}.`);
       }
-      await saveProject(root, manifest);
-      console.log(`Removed ${coordinate}${name ? ` from ${name}` : ''}.`);
+      await writePom(pom, removeDependency(pom.xml, coordinate, pom.label));
+      await refreshMirror(root, manifest, await readBuild(root), { before: build });
+      console.log(`Removed ${coordinate} from ${pom.label}.`);
       return 0;
     }
-    if (command === 'sync') {
-      if (rest.length) throw new Error('Usage: jpm sync');
-      await syncPom(root, manifest);
-      console.log(modules ? 'pom.xml and the module POMs are up to date.' : 'pom.xml is up to date.');
-      return 0;
+    if (command === 'install') {
+      const before = build;
+      if (added || updated) build = await readBuild(root);
+      // A missing JDK stops jpm install before it rewrites anything.
+      await selectJdk();
+      await refreshMirror(root, manifest, build, { before });
     }
   }
   if (rest.length && rest[0] !== '--') throw new Error('Pass Maven arguments after --, for example jpm build -- -DskipTests.');
   const forwarded = rest.slice(1);
-  const { version } = await readJavaConfig(root, { fallbackVersion: project.java.version });
-  requireCompatibleJdk(version, project.java.version);
-  const jdk = await resolveJdk(version);
-  if (!isManual(project)) {
-    if (added) {
-      await wrapperPath(root);
-      // Like npm, a bare name means the latest release, unless Spring Boot already manages the version.
-      if (unversioned && !(await managedCoordinates(root, jdk.env, project)).has(added)) {
-        const latest = await latestRelease(added);
-        if (project.java.modules) (project.java.versions ??= {})[added] = latest;
-        else unversioned.version = latest;
-        console.log(`${added} is not managed by Spring Boot; using its latest release, ${latest}.`);
-      }
-      await saveProject(root, project);
-      console.log(`Added ${added}${addedTo ? ` to ${addedTo}` : ''}. Resolving Java dependencies…`);
-    } else if (updated) {
-      await wrapperPath(root);
-      await saveProject(root, project);
-      console.log('Resolving Java dependencies…');
-    } else await syncPom(root, project);
-  }
+  const { env } = await selectJdk();
   // As in npm workspaces, a command run inside a module applies to that module (and builds what it needs).
-  // Only selecting a module needs the reactor; elsewhere Maven reads it, honoring arguments such as -N.
-  const modules = command === 'dev' || addedTo || updateModule || here !== root ? await readModules(root) : [];
-  const module = updated || added ? modules.find(candidate => candidate.path === (updated ? updateModule : addedTo)) : modules.filter(candidate => inside(candidate.path)).sort((a, b) => b.path.length - a.path.length)[0];
+  const modules = build?.modules ?? [];
+  const selected = added || updated ? (addedTo ?? updated)!.path : undefined;
+  const module = selected !== undefined ? modules.find(candidate => candidate.path === selected) : modules.filter(candidate => inside(candidate.path)).sort((a, b) => b.path.length - a.path.length)[0];
   if (command === 'dev') {
-    const models = modules.length && isManual(project) ? await applicationModels(root, modules, jdk.env, forwarded) : undefined;
-    const apps = models ? [...models.keys()] : modules.filter(candidate => candidate.boot);
+    const models = modules.length ? await applicationModels(root, modules, env, forwarded) : undefined;
+    const apps = models ? [...models.keys()] : [];
     const app = !modules.length ? undefined : module ? module : apps.length === 1 ? apps[0] : undefined;
     if (modules.length && !app) throw new Error(apps.length ? `Several modules are Spring Boot applications (${apps.map(candidate => candidate.path).join(', ')}). Run jpm dev in one of them, for example cd ${apps[0].path} && jpm dev.` : 'No application module uses spring-boot-maven-plugin, so jpm dev cannot tell which application to start.');
     if (app && !apps.includes(app)) throw new Error(`${app.path} does not use spring-boot-maven-plugin, so it is not an application jpm dev can start.${apps.length ? ` Run jpm dev in ${apps.map(candidate => candidate.path).join(' or ')}.` : ''}`);
-    let devtools;
-    if (app && models) {
-      devtools = modelDeclaresDependency(models.get(app), 'org.springframework.boot', 'spring-boot-devtools');
-    } else {
-      const rootXml = await readFile(path.join(root, 'pom.xml'), 'utf8');
-      devtools = [rootXml, ...(app ? [app.xml] : [])].some(xml => declaresDependency(xml, 'org.springframework.boot', 'spring-boot-devtools'));
-    }
-    if (!devtools && !isManual(project)) throw new Error(`jpm dev requires org.springframework.boot:spring-boot-devtools. Add it with jpm add org.springframework.boot:spring-boot-devtools --optional${app ? ` -w ${app.path}` : ''}.`);
-    if (!devtools) console.error(`jpm: ${app ? `${app.path}/` : ''}pom.xml does not declare spring-boot-devtools, so the app will not restart after edits. Add org.springframework.boot:spring-boot-devtools (optional) to it.`);
-    return runDev(root, { env: jdk.env, args: forwarded, module: app && { path: app.path, others: modules.filter(candidate => candidate !== app).map(candidate => candidate.path) } });
+    const devtools = app && models ? modelDeclaresDependency(models.get(app), 'org.springframework.boot', 'spring-boot-devtools')
+      : declaresDependency(build!.poms[0].xml, 'org.springframework.boot', 'spring-boot-devtools');
+    if (!devtools) console.error(`jpm: ${app ? `${app.path}/` : ''}pom.xml does not declare spring-boot-devtools, so the app will not restart after edits. Add it with jpm add org.springframework.boot:spring-boot-devtools --optional${app ? ` -w ${app.path}` : ''}.`);
+    return runDev(root, { env, args: forwarded, module: app && { path: app.path, others: modules.filter(candidate => candidate !== app).map(candidate => candidate.path) } });
   }
   const goal = mavenGoals[command];
   if (!goal) throw new Error(`Unknown Maven command: ${command}.`);
   let code;
-  try { code = await runMaven(root, [...(module ? ['-pl', module.path, '-am'] : []), goal, ...forwarded], { env: jdk.env }); }
+  try { code = await runMaven(root, [...(module ? ['-pl', module.path, '-am'] : []), goal, ...forwarded], { env }); }
   finally {
-    if (added && code !== 0) console.error(`jpm: ${added} remains saved in package.json and pom.xml, but dependency resolution did not complete. Fix the Maven error and retry jpm install, or remove it with jpm remove ${added}.`);
-    if (updated && code !== 0) console.error('jpm: the updated versions remain saved in package.json and pom.xml, but dependency resolution did not complete. Fix the Maven error and retry jpm install.');
+    if (added && code !== 0) console.error(`jpm: ${added} remains in ${addedTo!.label} and package.json, but dependency resolution did not complete. Fix the Maven error and retry jpm install, or remove it with jpm remove ${added}${addedTo!.path ? ` -w ${addedTo!.path}` : ''}.`);
+    if (updated && code !== 0) console.error('jpm: the updated versions remain in pom.xml and package.json, but dependency resolution did not complete. Fix the Maven error and retry jpm install.');
   }
   return code || (incompleteUpdate ? 1 : 0);
 }
