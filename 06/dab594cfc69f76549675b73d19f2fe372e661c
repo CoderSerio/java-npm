@@ -1,0 +1,25 @@
+src/maven.ts
+  s_37b9d008a9f9ee::t_23d03a271682f5 83-84,87,97-98,194,196-197,199-201,224-225,305
+test/maven.test.js
+  s_37b9d008a9f9ee::t_a1662f87db2a30 316-317,338
+docs/cli.zh-CN.md
+  s_37b9d008a9f9ee::t_a1662f87db2a30 169
+docs/cli.md
+  s_37b9d008a9f9ee::t_a1662f87db2a30 169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "06dab594cfc69f76549675b73d19f2fe372e661c",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
