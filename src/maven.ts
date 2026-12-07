@@ -3,7 +3,9 @@ import { spawnSync, spawn, type StdioOptions } from 'node:child_process';
 import { access, cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
-import { constants as osConstants } from 'node:os';
+import { constants as osConstants, networkInterfaces } from 'node:os';
+import { stripVTControlCharacters } from 'node:util';
+import { color } from './terminal.js';
 import { setTimeout as delay } from 'node:timers/promises';
 
 interface MavenOptions {
@@ -11,6 +13,30 @@ interface MavenOptions {
   stdio?: StdioOptions;
   signal?: AbortSignal;
   args?: string[];
+  /** Called with each line Maven and the app print to stdout, which then goes through jpm. */
+  onLine?: (line: string) => void;
+}
+
+/** Pass a piped stream on to the terminal and report it line by line. */
+function forwardLines(stream: NodeJS.ReadableStream, target: NodeJS.WritableStream, onLine?: (line: string) => void) {
+  stream.pipe(target, { end: false });
+  if (!onLine) return;
+  let pending = '';
+  stream.setEncoding('utf8');
+  stream.on('data', (chunk: string) => {
+    const lines = (pending + chunk).split('\n');
+    pending = lines.pop() ?? '';
+    for (const line of lines) onLine(line.replace(/\r$/, ''));
+  });
+}
+
+// Output through a pipe is not a console, so Spring and Maven would drop their colors.
+function keepColors(env: NodeJS.ProcessEnv, args: string[]): [NodeJS.ProcessEnv, string[]] {
+  if (!process.stdout.isTTY || 'NO_COLOR' in env) return [env, args];
+  return [
+    env.SPRING_OUTPUT_ANSI_ENABLED === undefined ? { ...env, SPRING_OUTPUT_ANSI_ENABLED: 'always' } : env,
+    args.some(arg => arg.startsWith('-Dstyle.color=')) ? args : ['-Dstyle.color=always', ...args],
+  ];
 }
 
 const signalCode = (signal: NodeJS.Signals | null) => signal && osConstants.signals[signal] ? 128 + osConstants.signals[signal] : 1;
@@ -28,9 +54,12 @@ export async function wrapperPath(cwd: string) {
 
 function spawnMaven(wrapper: string, cwd: string, args: string[], options: MavenOptions) {
   if (process.platform === 'win32') return spawnWindowsMaven(cwd, args, options);
-  const child = spawn(wrapper, args, {
-    cwd, env: options.env ?? process.env, stdio: options.stdio ?? 'inherit', detached: true,
+  const tap = options.onLine && (options.stdio === undefined || options.stdio === 'inherit');
+  const [env, colored] = tap ? keepColors(options.env ?? process.env, args) : [options.env ?? process.env, args];
+  const child = spawn(wrapper, colored, {
+    cwd, env, stdio: tap ? ['inherit', 'pipe', 'inherit'] : options.stdio ?? 'inherit', detached: true,
   });
+  if (tap && child.stdout) forwardLines(child.stdout, process.stdout, options.onLine);
   let requestedSignal: NodeJS.Signals | undefined;
   let forceTimer: NodeJS.Timeout | undefined;
   const kill = (signal: NodeJS.Signals) => {
@@ -51,9 +80,11 @@ function spawnMaven(wrapper: string, cwd: string, args: string[], options: Maven
       throw error;
     }
   };
+  // A forked Spring JVM can outlive Maven and hold the output pipe, so reap the group when Maven exits, not when the pipe closes.
+  const closed = new Promise(resolve => child.once('close', resolve));
   const done = new Promise<number>((resolve, reject) => {
     child.once('error', (error) => { clearTimeout(forceTimer); reject(error); });
-    child.once('close', async (code, signal) => {
+    child.once('exit', async (code, signal) => {
       clearTimeout(forceTimer);
       try {
         // Maven can fork a Spring process; reap the whole group before returning.
@@ -63,6 +94,8 @@ function spawnMaven(wrapper: string, cwd: string, args: string[], options: Maven
           while (alive() && Date.now() < deadline) await delay(50);
           if (alive()) kill('SIGKILL');
         }
+        // Let the last output through; a process that left the group may still hold the pipe.
+        await Promise.race([closed, delay(500)]);
         resolve(requestedSignal ? signalCode(requestedSignal) : code ?? signalCode(signal));
       } catch (error) { reject(error); }
     });
@@ -76,7 +109,9 @@ function spawnMaven(wrapper: string, cwd: string, args: string[], options: Maven
 
 // A batch wrapper needs cmd.exe. Keep the wrapper path relative to cwd (which can
 // contain spaces) and keep user arguments out of cmd expansion and control syntax.
-function spawnWindowsMaven(cwd: string, args: string[], options: MavenOptions) {
+function spawnWindowsMaven(cwd: string, requested: string[], options: MavenOptions) {
+  const forwardOutput = options.stdio === undefined || options.stdio === 'inherit';
+  const [env, args] = forwardOutput && options.onLine ? keepColors(options.env ?? process.env, requested) : [options.env ?? process.env, requested];
   // The generated wrapper interpolates its directory into a PowerShell literal.
   if (/['%!"\r\n]/.test(cwd)) throw new Error('The Windows Maven Wrapper needs a project path without quotes, percent or exclamation marks.');
   if (args.some(arg => /[\x00-\x1f"%!&|<>^()]/.test(arg))) {
@@ -86,13 +121,12 @@ function spawnWindowsMaven(cwd: string, args: string[], options: MavenOptions) {
   const command = ['.\\mvnw.cmd', ...args.map(arg => `"${arg}"`)].join(' ');
   // Detaching cmd.exe loses output from its JVM grandchildren on Windows.
   // Pipe Maven output through jpm so it works with both a terminal and redirects.
-  const forwardOutput = options.stdio === undefined || options.stdio === 'inherit';
   const child = spawn(path.join(system, 'cmd.exe'), ['/d', '/v:off', '/s', '/c', `"${command}"`], {
-    cwd, env: options.env ?? process.env, stdio: forwardOutput ? ['inherit', 'pipe', 'pipe'] : options.stdio,
+    cwd, env, stdio: forwardOutput ? ['inherit', 'pipe', 'pipe'] : options.stdio,
     windowsHide: true, windowsVerbatimArguments: true,
   });
   if (forwardOutput) {
-    child.stdout?.pipe(process.stdout, { end: false });
+    if (child.stdout) forwardLines(child.stdout, process.stdout, options.onLine);
     child.stderr?.pipe(process.stderr, { end: false });
   }
   let requestedSignal: NodeJS.Signals | undefined;
@@ -150,6 +184,47 @@ async function sourceSnapshot(root: string): Promise<Map<string, string>> {
   return snapshot;
 }
 
+/**
+ * Like Vite, say where the app listens once it has started: Spring Boot logs each web server's port,
+ * then "Started <Application> in N seconds". Restarts, by DevTools or after a module rebuild, get one line.
+ */
+function readyAnnouncer(began: number) {
+  let urls: string[] = [];
+  let announced = false;
+  const announce = (raw: string) => {
+    const line = stripVTControlCharacters(raw);
+    // Tomcat started on port 8080 (http) with context path '/api'; ports 8080 (http), 8443 (https); Netty started on port(s): 8080.
+    const server = /\b(?:Tomcat|Jetty|Netty|Undertow) started on ports?(?:\(s\))?:? ((?:\d+(?: \([^)]*\))?(?:, )?)+)(?: with context path '([^']*)')?/.exec(line);
+    if (server) {
+      const context = (server[2] ?? '').replace(/^\/?/, '/').replace(/\/?$/, '/');
+      // A port without a protocol is plain HTTP, as Netty logs it.
+      for (const [, port, scheme] of server[1].matchAll(/(\d+)(?: \((https?)[^)]*\))?/g)) urls.push(`${scheme ?? 'http'}://localhost:${port}${context}`);
+      return;
+    }
+    const started = /\bStarted \S+ in ([\d.]+) seconds/.exec(line);
+    if (!started || !urls.length) return;
+    const link = (url: string) => color(url, 'blue');
+    if (announced) console.log(`\n  ➜  Restarted in ${started[1]} s · ${urls.map(link).join(' · ')}\n`);
+    else {
+      const [main, ...others] = urls;
+      // Spring Boot listens on every interface unless server.address says otherwise.
+      const network = Object.values(networkInterfaces()).flat().filter(address => address?.family === 'IPv4' && !address.internal)
+        .map(address => main.replace('localhost', address!.address));
+      console.log([
+        '', `  ${color('jpm dev', 'blue')}  ready in ${((Date.now() - began) / 1000).toFixed(1)} s`, '',
+        `  ➜  Local:   ${link(main)}`,
+        ...others.map(url => `  ➜  Also:    ${link(url)}`),
+        ...network.map(url => `  ➜  Network: ${link(url)}`),
+        '',
+      ].join('\n'));
+      announced = true;
+    }
+    urls = [];
+  };
+  // A new app process starts with no addresses; one stopped before it started leaves none behind.
+  return Object.assign(announce, { launch() { urls = []; } });
+}
+
 /** The Spring Boot module of a multi-module build, and the other modules whose sources it watches; paths are relative to the root. */
 export interface DevModule { path: string; others: string[] }
 
@@ -172,11 +247,12 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
   const trigger = path.join(classes, '.jpm-reload');
 
   const jobs = new Set<ReturnType<typeof spawnMaven>>();
-  const start = (args: string[]): ReturnType<typeof spawnMaven> => {
+  const ready = readyAnnouncer(Date.now());
+  const start = (args: string[], onLine?: (line: string) => void): ReturnType<typeof spawnMaven> => {
     // A stop can arrive while a rebuild awaits; nothing starts after it.
     if (stopped) return { done: Promise.resolve(signalCode(stopSignal)), stop() {} };
     const job = spawnMaven(wrapper, cwd, args, {
-      ...options, env: { ...(options.env ?? process.env), SPRING_DEVTOOLS_RESTART_TRIGGER_FILE: '.jpm-reload' },
+      ...options, onLine, env: { ...(options.env ?? process.env), SPRING_DEVTOOLS_RESTART_TRIGGER_FILE: '.jpm-reload' },
     });
     jobs.add(job);
     job.done.then(() => jobs.delete(job), () => jobs.delete(job));
@@ -226,7 +302,8 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
         if (code === 0) {
           await mkdir(classes, { recursive: true });
           await writeFile(trigger, `${Date.now()}\n`);
-          app = start([...select, 'spring-boot:run', ...extra]);
+          ready.launch();
+          app = start([...select, 'spring-boot:run', ...extra], ready);
           down = false;
           wake?.();
         } else {
@@ -289,7 +366,7 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
     await mkdir(classes, { recursive: true });
     await writeFile(trigger, 'jpm dev started\n');
     if (stopped) return signalCode(stopSignal);
-    app = start([...select, 'spring-boot:run', ...extra]);
+    app = start([...select, 'spring-boot:run', ...extra], ready);
     let polling = false;
     // Polling is portable and handles atomic editor saves without native watcher limits.
     poller = setInterval(async () => {
