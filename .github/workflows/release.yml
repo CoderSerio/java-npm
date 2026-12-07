@@ -1,0 +1,103 @@
+name: Release
+# Publishes the version in package.json from main: npm (alpha tag, optionally latest),
+# then a GitHub pre-release with the npm archive and the Homebrew bundle. Run it from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Release title after "jpm <version> · ", for example "POM-first dependencies"
+        required: true
+      latest:
+        description: Also point the npm latest tag at this version
+        type: boolean
+        default: true
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: https://registry.npmjs.org/
+      TITLE: ${{ inputs.title }}
+      LATEST: ${{ inputs.latest }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - name: Check that the version is new and has release notes
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          test -f "docs/releases/$version.md" || { echo "::error::docs/releases/$version.md is missing."; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then echo "::error::Tag v$version already exists."; exit 1; fi
+          # A published version is never overwritten.
+          if [ -n "$(npm view "java-npm-cli@$version" version --registry "$REGISTRY" 2> /dev/null)" ]; then echo "::error::java-npm-cli@$version is already on npm."; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run check
+      - name: Pack, inspect and install the archive
+        run: |
+          dir="$RUNNER_TEMP/release"
+          mkdir -p "$dir"
+          archive=$(npm pack --ignore-scripts --pack-destination "$dir" --silent)
+          tar -tzf "$dir/$archive" > "$dir/files.txt"
+          cat "$dir/files.txt"
+          if grep -E '^package/(src|test|node_modules)/|\.ts$|\.tgz$|(^|/)\.env|\.npmrc$' "$dir/files.txt"; then echo "::error::The archive contains files it should not."; exit 1; fi
+          for file in package/dist/cli.js package/bin/jpm.js package/LICENSE package/README.md package/README.zh-CN.md package/docs/cli.md; do
+            grep -qx "$file" "$dir/files.txt" || { echo "::error::The archive is missing $file."; exit 1; }
+          done
+          npm install --prefix "$dir/install" --omit=dev --ignore-scripts "$dir/$archive"
+          test "$("$dir/install/node_modules/.bin/jpm" --version)" = "$VERSION"
+          "$dir/install/node_modules/.bin/jpm" --help > /dev/null
+          echo "ARCHIVE=$dir/$archive" >> "$GITHUB_ENV"
+      - name: Build the Homebrew bundle
+        run: |
+          dir="$RUNNER_TEMP/release"
+          bundle="$dir/jpm-$VERSION"
+          mkdir "$bundle"
+          tar -xzf "$ARCHIVE" --strip-components=1 -C "$bundle"
+          cp package-lock.json "$bundle/"
+          npm ci --prefix "$bundle" --omit=dev --ignore-scripts --no-audit --no-fund
+          test "$(node "$bundle/bin/jpm.js" --version)" = "$VERSION"
+          tar -czf "$dir/jpm-$VERSION-homebrew.tar.gz" -C "$dir" "jpm-$VERSION"
+          echo "BUNDLE=$dir/jpm-$VERSION-homebrew.tar.gz" >> "$GITHUB_ENV"
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm view java-npm-cli dist-tags --json --registry "$REGISTRY"
+          npm publish "$ARCHIVE" --tag alpha --access public --provenance --registry "$REGISTRY"
+          if [ "$LATEST" = true ]; then npm dist-tag add "java-npm-cli@$VERSION" latest --registry "$REGISTRY"; fi
+      - name: Install the published package
+        run: |
+          dir="$RUNNER_TEMP/verify"
+          # The registry can take a moment to serve a new version.
+          for attempt in 1 2 3 4 5 6; do
+            npm install --prefix "$dir" --cache "$dir/cache" --omit=dev --ignore-scripts "java-npm-cli@$VERSION" --registry "$REGISTRY" && break
+            sleep 20
+          done
+          test "$("$dir/node_modules/.bin/jpm" --version)" = "$VERSION"
+          npm view "java-npm-cli@$VERSION" version dist.integrity --json --registry "$REGISTRY"
+          npm view java-npm-cli dist-tags --json --registry "$REGISTRY"
+      - name: Create the GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "$ARCHIVE" "$BUNDLE" --target "$GITHUB_SHA" --prerelease \
+            --title "jpm $VERSION · $TITLE" --notes-file "docs/releases/$VERSION.md"
+          {
+            echo "### java-npm-cli@$VERSION"
+            echo
+            echo '```'
+            sha256sum "$ARCHIVE" "$BUNDLE" | sed "s|$RUNNER_TEMP/release/||"
+            echo '```'
+            echo
+            echo "Update Formula/jpm.rb in CoderSerio/homebrew-tap with the Homebrew bundle's URL and SHA-256."
+          } >> "$GITHUB_STEP_SUMMARY"

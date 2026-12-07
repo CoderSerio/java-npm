@@ -148,7 +148,7 @@ export default defineConfig({
     const index = [
       "# jpm",
       "",
-      "> An npm-style CLI for Spring Boot Maven projects: create a Spring Boot app with jpm create. The npm release 0.1.0-alpha.3 supports new single-module apps. Existing projects and multi-module builds with jpm init are available on main only. Check jpm --version and jpm --help before choosing commands.",
+      "> An npm-style CLI for Spring Boot Maven projects: create a Spring Boot app with jpm create. Since 0.1.0-alpha.4, jpm init adopts existing projects including multi-module builds, and pom.xml is the source of truth: jpm add, remove and update edit it, and package.json keeps a read-only copy of its dependencies. Check jpm --version and jpm --help before choosing commands.",
     ];
     for (const zh of [false, true]) {
       const prefix = zh ? "zh/" : "";

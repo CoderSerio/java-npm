@@ -5,13 +5,15 @@ The [first npm alpha](releases/0.1.0-alpha.1.md) is available for feedback on th
 ## Available in the alpha
 
 - New single-module Spring MVC projects through Initializr.
-- JSON-managed Maven dependencies and POM synchronization.
+- npm-style dependency commands that edit `pom.xml`, with a read-only copy of the dependencies in `package.json`.
 - Development compilation/restart, tests, JAR builds, dependency inspection, and diagnostics.
 - JDK discovery, major-version selection, shell exports, and explicit verified Temurin installation.
 - Node 22+, Windows/macOS/Linux, and a separately installed CLI.
 
-## Unreleased
+## Added in 0.1.0-alpha.4
 
+- `pom.xml` is the source of truth for every project; `jpm add`, `remove` and `update` edit it, and `package.json` keeps a read-only copy of the dependencies. See [configuration](configuration.md#dependencies).
+- `jpm outdated` and `jpm update` for the versions the POMs pin.
 - Existing Spring Boot Maven projects can run their own Maven Wrapper through `jpm init`. See the [command reference](cli.md#jpm-init).
 - Run, test and build Maven reactors per module. See [multi-module builds](cli.md#multi-module-builds).
 

@@ -1,6 +1,6 @@
 {
   "name": "java-npm-cli",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "description": "jpm brings an npm-style workflow to Spring Boot: create projects, manage Maven dependencies, and run a dev server.",
   "type": "module",
   "bin": {

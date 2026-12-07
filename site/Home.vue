@@ -28,7 +28,7 @@
           <rect id="anchor" x="405" y="490" width="4" height="4" fill="none"/>
         </svg></button>
         <h1 id="intro"><span class="reveal">Spring Boot,</span> <em class="reveal">the npm way.</em></h1>
-        <p class="lede reveal">Declare Maven dependencies in package.json. Run jpm dev to see your Java edits, then jpm build to package a runnable JAR.</p>
+        <p class="lede reveal">Add Maven dependencies with jpm add. Run jpm dev to see your Java edits, then jpm build to package a runnable JAR.</p>
         <div class="install reveal">
           <div class="channels" role="group" aria-label="Install with">
             <button type="button" aria-pressed="true" data-command="npm i -g java-npm-cli" data-meta="Node.js 22+ · Windows, macOS or Linux">npm</button>
@@ -120,8 +120,8 @@
       <div class="wrap split">
         <div class="rise">
           <p class="eyebrow">Dependencies</p>
-          <h2 id="manifest-heading">Java dependencies, <em>in JSON.</em></h2>
-          <p class="section-copy">Declare a Maven dependency in your project’s <code>package.json</code>. Run <code>jpm install</code> to sync the POM and resolve dependencies with the project’s Maven Wrapper.</p>
+          <h2 id="manifest-heading">Maven dependencies, <em>npm commands.</em></h2>
+          <p class="section-copy">Run <code>jpm add</code> to add a Maven dependency to <code>pom.xml</code> and resolve it with the project’s Maven Wrapper. <code>package.json</code> keeps a read-only copy that tools and agents can read without parsing XML.</p>
           <a class="text-link" href="./docs/configuration/">Read the configuration guide</a>
         </div>
         <figure class="manifest rise delay">
@@ -133,7 +133,7 @@
     }
   }
 }</code></pre>
-          <p class="manifest-foot"><b>jpm install</b> writes pom.xml, then resolves with ./mvnw</p>
+          <p class="manifest-foot"><b>jpm add org.assertj:assertj-core --scope test</b> edits pom.xml, then copies it here</p>
         </figure>
       </div>
     </section>

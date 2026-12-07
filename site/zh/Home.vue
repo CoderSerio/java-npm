@@ -28,7 +28,7 @@
           <rect id="anchor" x="405" y="490" width="4" height="4" fill="none"/>
         </svg></button>
         <h1 id="intro"><span class="reveal">用 npm 的方式</span> <em class="reveal">开发 Spring Boot</em></h1>
-        <p class="lede reveal">在 package.json 里声明 Maven 依赖，用 jpm dev 看 Java 代码改动生效，再用 jpm build 打出可运行的 JAR。</p>
+        <p class="lede reveal">用 jpm add 添加 Maven 依赖，用 jpm dev 看 Java 代码改动生效，再用 jpm build 打出可运行的 JAR。</p>
         <div class="install reveal">
           <div class="channels" role="group" aria-label="安装方式">
             <button type="button" aria-pressed="true" data-command="npm i -g java-npm-cli" data-meta="Node.js 22+ · Windows、macOS 或 Linux">npm</button>
@@ -120,8 +120,8 @@
       <div class="wrap split">
         <div class="rise">
           <p class="eyebrow">依赖管理</p>
-          <h2 id="manifest-heading">把 Java 依赖 <em>写进 JSON。</em></h2>
-          <p class="section-copy">在项目的 <code>package.json</code> 里声明 Maven 依赖。运行 <code>jpm install</code>，jpm 会同步 POM，再通过项目自带的 Maven Wrapper 解析依赖。</p>
+          <h2 id="manifest-heading">Maven 依赖，<em>npm 命令。</em></h2>
+          <p class="section-copy">运行 <code>jpm add</code>，把 Maven 依赖加到 <code>pom.xml</code>，再通过项目自带的 Maven Wrapper 解析。<code>package.json</code> 里保留一份只读副本，工具和 agent 不解析 XML 也能读到。</p>
           <a class="text-link" href="./docs/configuration/">查看配置指南</a>
         </div>
         <figure class="manifest rise delay">
@@ -133,7 +133,7 @@
     }
   }
 }</code></pre>
-          <p class="manifest-foot"><b>jpm install</b> 写出 pom.xml，再用 ./mvnw 解析依赖</p>
+          <p class="manifest-foot"><b>jpm add org.assertj:assertj-core --scope test</b> 修改 pom.xml，再同步到这里</p>
         </figure>
       </div>
     </section>
