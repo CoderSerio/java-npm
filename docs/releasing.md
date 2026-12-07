@@ -2,6 +2,19 @@
 
 Maintainers publish `java-npm-cli` manually. The package installs the `jpm` command. Publish prereleases with `--tag alpha`. Update `latest` when the release is approved for default installation. Record the registry's actual tags before and after publishing.
 
+## Publish with the Release workflow
+
+After the release changes are merged (see below), a maintainer runs **Actions → Release → Run workflow** on `main`, or `gh workflow run release.yml --ref main -f title="<short title>"`. The workflow publishes the version in `package.json`, and does the following:
+
+1. Stops if `docs/releases/<version>.md` is missing, the `v<version>` tag exists, or the version is already on npm.
+2. Runs `npm ci` and `npm run check`, packs the archive, checks its file list, and installs it to run `jpm --version` and `jpm --help`.
+3. Builds the Homebrew bundle from the same archive and lockfile.
+4. Publishes the archive with `--tag alpha` and npm provenance, using the `NPM_TOKEN` secret. With the `latest` input left on, it also moves `latest`.
+5. Installs the published version from the registry, and prints its integrity and dist-tags.
+6. Creates the `v<version>` GitHub pre-release with both archives, using the release notes. The SHA-256 values are in the run summary.
+
+Afterwards, update `Formula/jpm.rb` in `CoderSerio/homebrew-tap` with the bundle URL and SHA-256, and verify `brew install`. The manual steps below remain the reference, and the fallback if the workflow cannot publish.
+
 ## Prepare the release
 
 1. Agree on the exact version and release scope. Update `package.json`, the lockfile, changelog, and release notes together.

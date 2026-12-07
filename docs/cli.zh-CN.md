@@ -12,13 +12,13 @@ npm 包 `java-npm-cli` 会安装 `jpm` 命令。用 `jpm --help` 和 `jpm --vers
 | `jpm help`, `jpm --help`, `jpm -h` | 查看命令帮助。 |
 | `jpm --version`, `jpm -v` | 查看已安装的 jpm 版本。 |
 | `jpm create [name]` | 创建 Spring MVC 项目。用 `jpm create hello-jpm --java 21 -y` 跳过向导。 |
-| `jpm init [--java <major>]` | 接入已有的 Spring Boot Maven 项目（main 分支，尚未发布）。 |
+| `jpm init [--java <major>]` | 接入已有的 Spring Boot Maven 项目。 |
 | `jpm install` | 让 Maven 下载项目依赖和插件，并刷新 `package.json` 中的依赖副本。 |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | 把 Maven 依赖加到 `pom.xml` 并解析依赖。 |
 | `jpm remove <group:artifact>` | 从 `pom.xml` 移除直接依赖。 |
 | `jpm list [--json]` | 列出 `pom.xml` 声明的直接依赖。 |
-| `jpm outdated [--json] [-w <module>]` | 开发版。列出有新版本的固定版本，包括 Spring Boot。 |
-| `jpm update [group:artifact...] [--latest] [-w <module>]` | 开发版。在主版本内更新固定版本，或更新到最新版本。 |
+| `jpm outdated [--json] [-w <module>]` | 列出有新版本的固定版本，包括 Spring Boot。 |
+| `jpm update [group:artifact...] [--latest] [-w <module>]` | 在主版本内更新固定版本，或更新到最新版本。 |
 | `jpm tree` | 查看 Maven 解析的依赖树，包含传递依赖。 |
 | `jpm sync [--check]` | 根据 `pom.xml` 刷新 `package.json` 中的只读依赖副本。`--check` 只报告不一致。 |
 | `jpm dev` | 启动 Spring Boot，保存代码并编译成功后重启应用。 |
@@ -77,7 +77,7 @@ jpm create my-app --java 21 -y
 
 ### `jpm init`
 
-> 尚未发布。`jpm init`、多模块构建和在子目录中运行 `build` 等项目命令已在 `main` 分支上，但不在 0.1.0-alpha.3 及更早的发布包中，这些版本会报 `Unknown command: init`。
+> 自 0.1.0-alpha.4 起提供。更早的版本会报 `Unknown command: init`。
 
 ```sh
 cd existing-spring-app
@@ -121,7 +121,7 @@ jpm add org.apache.commons:commons-lang3@3.20.0
 
 ### `jpm outdated`
 
-> 开发版命令。先运行 `jpm --version` 和 `jpm --help` 确认已安装版本提供这两个命令。
+> 自 0.1.0-alpha.4 起提供。
 
 和 `npm outdated` 一样，`jpm outdated` 列出 `pom.xml` 中固定的、在 Maven 仓库（`JPM_MAVEN_REPOSITORY`）上有更新稳定版的版本：Spring Boot（即 `org.springframework.boot:spring-boot-starter-parent`），以及依赖和 `dependencyManagement` 条目的版本，包括通过属性设置的版本。输出当前版本、wanted 版本（同一主版本内最新）和 latest 版本；有落后的版本时以 1 退出。由 Spring Boot 管理的版本跟随 Spring Boot。RC 和里程碑版本不会推荐，Guava 的 `-jre` 这类变体会保持不变。
 

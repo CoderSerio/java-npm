@@ -12,13 +12,13 @@ Run dependency, development and build commands from the project directory contai
 | `jpm help`, `jpm --help`, `jpm -h` | Show CLI help. |
 | `jpm --version`, `jpm -v` | Print the installed jpm version. |
 | `jpm create [name]` | Create a Spring MVC project. Use `jpm create hello-jpm --java 21 -y` to skip the wizard. |
-| `jpm init [--java <major>]` | Adopt an existing Spring Boot Maven project (unreleased on main). |
+| `jpm init [--java <major>]` | Adopt an existing Spring Boot Maven project. |
 | `jpm install` | Ask Maven to fetch project dependencies and plugins, and refresh the dependency copy in `package.json`. |
 | `jpm add <group:artifact[@version]> [--scope <scope>] [--optional]` | Add a Maven dependency to `pom.xml` and resolve dependencies. |
 | `jpm remove <group:artifact>` | Remove a direct dependency from `pom.xml`. |
 | `jpm list [--json]` | List direct dependencies declared in `pom.xml`. |
-| `jpm outdated [--json] [-w <module>]` | Development preview. List pinned versions, including Spring Boot, that have newer releases. |
-| `jpm update [group:artifact...] [--latest] [-w <module>]` | Development preview. Update pinned versions within their major version, or to the latest release. |
+| `jpm outdated [--json] [-w <module>]` | List pinned versions, including Spring Boot, that have newer releases. |
+| `jpm update [group:artifact...] [--latest] [-w <module>]` | Update pinned versions within their major version, or to the latest release. |
 | `jpm tree` | Show Maven’s resolved dependency tree, including transitive dependencies. |
 | `jpm sync [--check]` | Refresh the read-only dependency copy in `package.json` from `pom.xml`. `--check` only reports a mismatch. |
 | `jpm dev` | Start Spring Boot and restart it after saved changes compile. |
@@ -77,7 +77,7 @@ Creation fetches a Maven template from the configured Spring Initializr endpoint
 
 ### `jpm init`
 
-> Not released yet. `jpm init`, multi-module builds and running project commands such as `build` from subdirectories are on `main` but not in 0.1.0-alpha.3 or earlier packages, which report `Unknown command: init`.
+> Since 0.1.0-alpha.4. Earlier packages report `Unknown command: init`.
 
 ```sh
 cd existing-spring-app
@@ -121,7 +121,7 @@ Run `jpm list` for the direct dependencies declared in `pom.xml` or `jpm list --
 
 ### `jpm outdated`
 
-> Development preview. Check `jpm --version` and `jpm --help` for availability in the installed CLI.
+> Since 0.1.0-alpha.4.
 
 Like `npm outdated`, `jpm outdated` lists the versions `pom.xml` pins that have a newer stable release on the Maven repository (`JPM_MAVEN_REPOSITORY`): Spring Boot as `org.springframework.boot:spring-boot-starter-parent`, and the versions of dependencies and `dependencyManagement` entries, including those set through a property. It shows the current version, the wanted version (the newest with the same major version) and the latest. It exits with 1 when something is behind. Versions that Spring Boot manages follow Spring Boot. Release candidates and milestones are not offered, and a flavor such as Guava's `-jre` is kept.
 

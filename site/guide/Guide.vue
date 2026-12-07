@@ -26,7 +26,7 @@ jpm install</code></pre>
 <pre><code>jpm add org.springframework.boot:spring-boot-starter-validation
 jpm test
 jpm build</code></pre>
-<p><code>jpm add</code> updates <code>java.dependencies</code> in <code>package.json</code> and regenerates <code>pom.xml</code>. <code>jpm build</code> runs Maven’s package phase, including tests. To launch the resulting JAR from bash or zsh, select the project’s JDK in this shell.</p>
+<p><code>jpm add</code> adds the dependency to <code>pom.xml</code> and refreshes the read-only copy under <code>java.dependencies</code> in <code>package.json</code>. <code>jpm build</code> runs Maven’s package phase, including tests. To launch the resulting JAR from bash or zsh, select the project’s JDK in this shell.</p>
 <pre><code>eval &quot;$(jpm jdk env)&quot;
 java -jar target/hello-jpm-0.0.1-SNAPSHOT.jar</code></pre></section>
 <section class="guide-more"><h2>Keep going</h2><p>Run <code>jpm doctor</code> from the project directory for an environment check. These references cover the individual commands and common setup problems.</p><ul><li><a href="../docs/#command-overview">All commands</a></li>

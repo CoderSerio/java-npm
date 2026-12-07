@@ -75,14 +75,14 @@ jpm build
 }
 ```
 
-You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the copy does not change the build. jpm warns about the difference and prints the `jpm add` command to use instead, and `jpm sync --check` fails on a mismatch, for CI. In 0.1.0-alpha.3 and earlier, jpm generated `pom.xml` from `package.json`; the POM-first behavior is on `main` and not released yet. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
+You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the copy does not change the build. jpm warns about the difference and prints the `jpm add` command to use instead, and `jpm sync --check` fails on a mismatch, for CI. Before 0.1.0-alpha.4, jpm generated `pom.xml` from `package.json`; such projects switch over on the first `jpm install`, `add`, `remove`, `update` or `sync`. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
 
 ## Commands at a glance
 
 | Task | Commands |
 | --- | --- |
 | Start a project | `jpm create` |
-| Manage dependencies | `jpm add`, `jpm remove`, `jpm install`, `jpm list`, `jpm outdated`, `jpm update` (development preview), `jpm tree`, `jpm sync` |
+| Manage dependencies | `jpm add`, `jpm remove`, `jpm install`, `jpm list`, `jpm outdated`, `jpm update`, `jpm tree`, `jpm sync` |
 | Develop and ship | `jpm dev`, `jpm test`, `jpm build` |
 | Set up Java and check the project | `jpm jdk list`, `jpm jdk install`, `jpm jdk use`, `jpm jdk env`, `jpm doctor` |
 
@@ -90,7 +90,7 @@ You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the
 
 ## Working with the alpha
 
-This release targets **Spring Boot Maven projects on Windows, macOS and Linux**, creating new single-module ones with `jpm create`. `jpm init`, for existing Maven Wrapper projects including multi-module builds, is on `main` and not released yet. See the roadmap for Gradle. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
+This release targets **Spring Boot Maven projects on Windows, macOS and Linux**, creating new single-module ones with `jpm create` and adopting existing Maven Wrapper projects, including multi-module builds, with `jpm init`. See the roadmap for Gradle. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
 | When you want to… | Start here |
 | --- | --- |

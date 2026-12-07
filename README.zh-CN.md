@@ -75,14 +75,14 @@ jpm build
 }
 ```
 
-也可以直接编辑 `pom.xml`，之后运行 `jpm sync` 刷新副本。修改副本不会改变构建：jpm 会提示差异，并给出应改用的 `jpm add` 命令；在 CI 中，`jpm sync --check` 遇到不一致时会失败。0.1.0-alpha.3 及更早版本由 `package.json` 生成 `pom.xml`；以 POM 为准的行为已在 `main` 分支上，尚未发布。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
+也可以直接编辑 `pom.xml`，之后运行 `jpm sync` 刷新副本。修改副本不会改变构建：jpm 会提示差异，并给出应改用的 `jpm add` 命令；在 CI 中，`jpm sync --check` 遇到不一致时会失败。0.1.0-alpha.4 之前的版本由 `package.json` 生成 `pom.xml`，这类项目会在第一次执行 `jpm install`、`add`、`remove`、`update` 或 `sync` 时自动切换。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
 
 ## 常用命令
 
 | 要做什么 | 命令 |
 | --- | --- |
 | 创建项目 | `jpm create` |
-| 管理依赖 | `jpm add`、`jpm remove`、`jpm install`、`jpm list`、`jpm outdated`、`jpm update`（开发版）、`jpm tree`、`jpm sync` |
+| 管理依赖 | `jpm add`、`jpm remove`、`jpm install`、`jpm list`、`jpm outdated`、`jpm update`、`jpm tree`、`jpm sync` |
 | 开发、测试和打包 | `jpm dev`、`jpm test`、`jpm build` |
 | 选择 Java 和检查项目 | `jpm jdk list`、`jpm jdk install`、`jpm jdk use`、`jpm jdk env`、`jpm doctor` |
 
@@ -90,7 +90,7 @@ jpm build
 
 ## 使用 alpha 版
 
-当前发布版本支持 **Windows、macOS 和 Linux 上的 Spring Boot Maven 项目**，用 `jpm create` 新建单模块项目。用 `jpm init` 接入带 Maven Wrapper 的已有项目（沿用原有 POM，包括多模块构建）已在 `main` 分支上，尚未发布。Gradle 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
+当前发布版本支持 **Windows、macOS 和 Linux 上的 Spring Boot Maven 项目**，用 `jpm create` 新建单模块项目，用 `jpm init` 接入带 Maven Wrapper 的已有项目（沿用原有 POM，包括多模块构建）。Gradle 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 
 | 想做什么 | 从这里开始 |
 | --- | --- |

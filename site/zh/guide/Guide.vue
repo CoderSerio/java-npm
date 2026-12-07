@@ -26,7 +26,7 @@ jpm install</code></pre>
 <pre><code>jpm add org.springframework.boot:spring-boot-starter-validation
 jpm test
 jpm build</code></pre>
-<p><code>jpm add</code> 更新 <code>package.json</code> 里的 <code>java.dependencies</code>，并生成对应的 <code>pom.xml</code>。<code>jpm build</code> 调用 Maven 执行测试、打包。要在 bash 或 zsh 中运行产出的 JAR，可以先让当前终端使用项目选定的 JDK。</p>
+<p><code>jpm add</code> 把依赖加到 <code>pom.xml</code>，并刷新 <code>package.json</code> 里 <code>java.dependencies</code> 的只读副本。<code>jpm build</code> 调用 Maven 执行测试、打包。要在 bash 或 zsh 中运行产出的 JAR，可以先让当前终端使用项目选定的 JDK。</p>
 <pre><code>eval &quot;$(jpm jdk env)&quot;
 java -jar target/hello-jpm-0.0.1-SNAPSHOT.jar</code></pre></section>
 <section class="guide-more"><h2>继续探索</h2><p>遇到环境问题，可以先在项目目录运行 <code>jpm doctor</code>。下面的文档整理了命令参数、项目配置与常见问题。</p><ul><li><a href="../docs/">命令速查</a></li>
