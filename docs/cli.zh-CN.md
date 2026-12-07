@@ -166,7 +166,7 @@ jpm dev -- -Dspring-boot.run.arguments=--server.port=8081
 
 开发模式需要 Boot DevTools 依赖。它监听 `src/main` 下的 Java 和资源文件，逐次编译，编译成功后触发重启。删除或重命名文件时会清理过期的编译产物。编译出错时修复后再次保存即可重试。修改依赖、JDK 或构建配置后需要重启 jpm。按 Ctrl+C 停止应用和 Maven。
 
-和 Vite 一样，Spring Boot 报告应用启动完成后，jpm 会打印监听地址：`Local` 是本机地址，`Network` 是本机的其他网络地址。端口来自 Spring Boot 的 `server.port`，默认 8080。每次重启也会打印一行带地址的提示。在终端中，Spring Boot 和 Maven 的输出保留颜色；设置 `NO_COLOR` 可关闭。
+和 Vite 一样，Spring Boot 报告应用启动完成后，jpm 会打印监听地址：`Local` 是本机地址，`Network` 是本机的其他网络地址。jpm 会列出所有网卡地址；如果用 `server.address` 把应用绑定到某一个网卡，只有那个地址能访问。端口来自 Spring Boot 的 `server.port`，默认 8080。每次重启也会打印一行带地址的提示。在终端中，Spring Boot 和 Maven 的输出保留颜色；设置 `NO_COLOR` 可关闭。
 
 ### `jpm test`
 

@@ -166,7 +166,7 @@ jpm dev -- -Dspring-boot.run.arguments=--server.port=8081
 
 Dev mode requires the Boot DevTools dependency. It watches Java and resource files under `src/main`, serializes compilation, and triggers a restart after successful compilation. Deleted or renamed files cause stale outputs to be cleaned. Fix a compilation error and save again to retry. Restart jpm after dependency, JDK or build-configuration changes. Ctrl+C stops the app and Maven.
 
-Once Spring Boot reports that the app has started, jpm prints the addresses it listens on, like Vite: `Local` for this machine and `Network` for the machine's other addresses. The port is Spring Boot's `server.port`, 8080 by default. Each restart gets a one-line note with the address. Spring Boot and Maven output keeps its colors in a terminal; `NO_COLOR` turns them off.
+Once Spring Boot reports that the app has started, jpm prints the addresses it listens on, like Vite: `Local` for this machine and `Network` for the machine's other addresses. jpm lists every network interface; if `server.address` binds the app to one interface, only that address answers. The port is Spring Boot's `server.port`, 8080 by default. Each restart gets a one-line note with the address. Spring Boot and Maven output keeps its colors in a terminal; `NO_COLOR` turns them off.
 
 ### `jpm test`
 

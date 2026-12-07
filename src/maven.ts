@@ -80,9 +80,11 @@ function spawnMaven(wrapper: string, cwd: string, args: string[], options: Maven
       throw error;
     }
   };
+  // A forked Spring JVM can outlive Maven and hold the output pipe, so reap the group when Maven exits, not when the pipe closes.
+  const closed = new Promise(resolve => child.once('close', resolve));
   const done = new Promise<number>((resolve, reject) => {
     child.once('error', (error) => { clearTimeout(forceTimer); reject(error); });
-    child.once('close', async (code, signal) => {
+    child.once('exit', async (code, signal) => {
       clearTimeout(forceTimer);
       try {
         // Maven can fork a Spring process; reap the whole group before returning.
@@ -92,6 +94,8 @@ function spawnMaven(wrapper: string, cwd: string, args: string[], options: Maven
           while (alive() && Date.now() < deadline) await delay(50);
           if (alive()) kill('SIGKILL');
         }
+        // Let the last output through; a process that left the group may still hold the pipe.
+        await Promise.race([closed, delay(500)]);
         resolve(requestedSignal ? signalCode(requestedSignal) : code ?? signalCode(signal));
       } catch (error) { reject(error); }
     });
@@ -187,12 +191,14 @@ async function sourceSnapshot(root: string): Promise<Map<string, string>> {
 function readyAnnouncer(began: number) {
   let urls: string[] = [];
   let announced = false;
-  return (raw: string) => {
+  const announce = (raw: string) => {
     const line = stripVTControlCharacters(raw);
-    const server = /\b(?:Tomcat|Jetty|Netty|Undertow) started on port(?:\(s\))?:? (\d+) \((https?)[^)]*\)(?: with context path '([^']*)')?/.exec(line);
+    // Tomcat started on port 8080 (http) with context path '/api'; ports 8080 (http), 8443 (https); Netty started on port(s): 8080.
+    const server = /\b(?:Tomcat|Jetty|Netty|Undertow) started on ports?(?:\(s\))?:? ((?:\d+(?: \([^)]*\))?(?:, )?)+)(?: with context path '([^']*)')?/.exec(line);
     if (server) {
-      const context = (server[3] ?? '').replace(/^\/?/, '/').replace(/\/?$/, '/');
-      urls.push(`${server[2]}://localhost:${server[1]}${context}`);
+      const context = (server[2] ?? '').replace(/^\/?/, '/').replace(/\/?$/, '/');
+      // A port without a protocol is plain HTTP, as Netty logs it.
+      for (const [, port, scheme] of server[1].matchAll(/(\d+)(?: \((https?)[^)]*\))?/g)) urls.push(`${scheme ?? 'http'}://localhost:${port}${context}`);
       return;
     }
     const started = /\bStarted \S+ in ([\d.]+) seconds/.exec(line);
@@ -215,6 +221,8 @@ function readyAnnouncer(began: number) {
     }
     urls = [];
   };
+  // A new app process starts with no addresses; one stopped before it started leaves none behind.
+  return Object.assign(announce, { launch() { urls = []; } });
 }
 
 /** The Spring Boot module of a multi-module build, and the other modules whose sources it watches; paths are relative to the root. */
@@ -294,6 +302,7 @@ export async function runDev(cwd: string, options: MavenOptions & { module?: Dev
         if (code === 0) {
           await mkdir(classes, { recursive: true });
           await writeFile(trigger, `${Date.now()}\n`);
+          ready.launch();
           app = start([...select, 'spring-boot:run', ...extra], ready);
           down = false;
           wake?.();

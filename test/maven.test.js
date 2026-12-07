@@ -313,7 +313,8 @@ if (process.argv.includes('spring-boot:run')) {
   process.stdout.write('2026-12-07T10:23:36.567+08:00  INFO 1 --- [demo] [  restartedMain] c.e.demo.DemoApplication : Started DemoApp');
   setTimeout(() => {
     log('lication in 0.588 seconds (process running for 0.821)');
-    log('Tomcat started on port 8080 (http) with context path \\'/api\\'');
+    // Several connectors, as Spring Boot 3.5+ logs them.
+    log('Tomcat started on ports 8080 (http), 8443 (https) with context path \\'/api\\'');
     log('Started DemoApplication in 0.31 seconds (process running for 9.2)');
     fs.writeFileSync('done', '');
   }, 50);
@@ -334,6 +335,6 @@ if (process.argv.includes('spring-boot:run')) {
   // The app's own output still reaches the terminal, followed by the addresses.
   assert.match(output, /Tomcat started on port 8080/);
   assert.match(output, /jpm dev {2}ready in [\d.]+ s\n\n {2}➜ {2}Local: {3}http:\/\/localhost:8080\/api\//);
-  assert.match(output, /➜ {2}Restarted in 0\.31 s · http:\/\/localhost:8080\/api\//);
+  assert.match(output, /➜ {2}Restarted in 0\.31 s · http:\/\/localhost:8080\/api\/ · https:\/\/localhost:8443\/api\//);
   assert.equal(output.match(/ready in/g).length, 1);
 });
