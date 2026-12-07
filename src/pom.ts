@@ -310,7 +310,8 @@ export function addDependency(xml: string, dependency: PomDependency, name = 'po
     }
     return verified(xml, edited, model => {
       const entry = list(modelSection(model, 'dependencies'), 'dependency')[found.index] as Model;
-      for (const [field, value] of values) entry[field] = [value];
+      // The key already matches groupId and artifactId, which may be written as ${project.groupId}.
+      for (const [field, value] of values) if (field !== 'groupId' && field !== 'artifactId') entry[field] = [value];
     }, name);
   }
   const nl = newline(xml);
@@ -326,7 +327,8 @@ export function addDependency(xml: string, dependency: PomDependency, name = 'po
     const inline = `<dependency>${values.map(([field, value]) => `<${field}>${escape(value)}</${field}>`).join('')}</dependency>`;
     edited = last && oneLine ? xml.slice(0, last.end) + (indentOf(xml, last) ? nl + indent : '') + inline + xml.slice(last.end)
       : last ? xml.slice(0, last.end) + nl + render(indent) + xml.slice(last.end)
-      : xml.slice(0, section.openEnd) + nl + render(indent) + nl + indentOf(xml, section) + xml.slice(section.closeStart);
+      // An empty section can still hold comments; they stay above the first dependency.
+      : xml.slice(0, section.closeStart).replace(/\s*$/, '') + nl + render(indent) + nl + indentOf(xml, section) + xml.slice(section.closeStart);
   } else {
     const indent = childIndent(xml, project, unit);
     const block = `<dependencies>${nl}${render(indent + unit)}${nl}${indent}</dependencies>`;

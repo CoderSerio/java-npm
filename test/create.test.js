@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -129,7 +129,14 @@ test('create uses the configured JDK default and an explicit Java version wins',
   t.mock.restoreAll();
   await rm(first.directory, { recursive: true });
   mockInitializr(t, await archive(t));
-  assert.equal((await createProject('demo', { cwd, java: '21' })).manifest.java.version, '21');
+  const created = await createProject('demo', { cwd, java: '21' });
+  assert.equal(created.manifest.java.version, '21');
+  // A template for another Java version than requested is not published.
+  t.mock.restoreAll();
+  await rm(created.directory, { recursive: true });
+  mockInitializr(t, await archive(t));
+  await assert.rejects(createProject('demo', { cwd, java: '17' }), /returned a project for Java 21, not Java 17/);
+  await assert.rejects(lstat(path.join(cwd, 'demo')), { code: 'ENOENT' });
 });
 
 test('create rejects invalid names and Java packages before making requests', async t => {

@@ -131,11 +131,11 @@ export async function inspectDoctor(cwd: string, options: DoctorOptions = {}) {
       const build = await readBuild(cwd);
       const modules = build.poms.length - 1;
       const poms = modules ? `pom.xml and ${modules} module POM${modules === 1 ? '' : 's'}` : 'pom.xml';
-      const { differences, current } = compareMirror(manifest, build);
+      const { differences, current, unused } = compareMirror(manifest, build);
       const count = (kind: string) => differences.filter(difference => difference.kind === kind).length;
       const declare = modules ? 'declare' : 'declares';
       if (current) add('POM', 'ok', `${poms} ${declare} the dependencies; package.json mirrors them.`);
-      else if (!differences.length) add('POM', 'ok', `${poms} ${declare} the dependencies. package.json still has settings from an older jpm.`, 'Run jpm sync to rewrite package.json from pom.xml.');
+      else if (!differences.length) add('POM', 'ok', `${poms} ${declare} the dependencies. ${unused.length ? 'package.json still has settings from an older jpm.' : 'package.json lists the same dependencies in another order or form.'}`, 'Run jpm sync to rewrite package.json from pom.xml.');
       else add('POM', 'warn', `package.json does not match ${poms}: ${[[count('+'), 'only in package.json'], [count('-'), 'only in pom.xml'], [count('~'), 'different']].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ')}.`,
         'jpm sync --check lists them; jpm sync rewrites package.json from pom.xml. Install dependencies with jpm add, which edits pom.xml.');
     } catch (error) {

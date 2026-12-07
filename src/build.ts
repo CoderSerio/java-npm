@@ -163,7 +163,11 @@ function addCommand(difference: Difference) {
   if (!coordinatePattern.test(difference.coordinate) || !isRecord(entry) || normalize(value).startsWith('invalid')) return undefined;
   const { version, scope, optional } = entry as { version?: string; scope?: string; optional?: boolean };
   if ((version !== undefined && !versionPattern.test(version)) || (scope !== undefined && !isScope(scope))) return undefined;
-  return `jpm add ${difference.coordinate}${version ? `@${version}` : ''}${scope && scope !== 'compile' ? ` --scope ${scope}` : ''}${optional ? ' --optional' : ''}${difference.module && !difference.label.includes(' ') ? ` -w ${cleanText(difference.module)}` : ''}`;
+  // jpm add sets fields; it cannot drop a version or the optional flag, so those changes are made in pom.xml.
+  const declared = typeof difference.declared === 'string' ? { version: difference.declared } : difference.declared ?? {};
+  if ((version === undefined && declared.version !== undefined) || (!optional && declared.optional)) return undefined;
+  const scopeFlag = scope && scope !== 'compile' ? scope : declared.scope && declared.scope !== 'compile' ? 'compile' : undefined;
+  return `jpm add ${difference.coordinate}${version ? `@${version}` : ''}${scopeFlag ? ` --scope ${scopeFlag}` : ''}${optional ? ' --optional' : ''}${difference.module && !difference.label.includes(' ') ? ` -w ${cleanText(difference.module)}` : ''}`;
 }
 
 /**
@@ -216,7 +220,7 @@ export async function refreshMirror(root: string, manifest: ProjectManifest, bui
   for (const pom of build.poms) {
     const xml = withoutGeneratedHeader(pom.xml);
     if (xml !== pom.xml) {
-      await atomicWrite(pom.file, xml);
+      await writePom(pom, xml);
       pom.xml = xml;
     }
   }
@@ -235,8 +239,9 @@ export async function refreshMirror(root: string, manifest: ProjectManifest, bui
   return drift;
 }
 
-/** Write an edited POM. */
+/** Write an edited POM, unless someone saved it since jpm read it. */
 export async function writePom(pom: BuildPom, xml: string) {
+  if (await readFile(pom.file, 'utf8') !== pom.xml) throw new Error(`${pom.label} changed while jpm was editing it, so jpm did not write it. Run the command again.`);
   await atomicWrite(pom.file, withoutGeneratedHeader(xml));
 }
 
@@ -247,18 +252,29 @@ export interface Pin {
   /** Set in dependencyManagement. */ managed: boolean;
 }
 
-/** Where a ${name} used in pom is defined: that POM, or the root it inherits from. */
-function definingPom(build: Build, pom: BuildPom, name: string) {
-  if (Object.hasOwn(pom.pom.properties, name)) return pom;
-  const root = build.poms[0];
-  return pom !== root && Object.hasOwn(root.pom.properties, name) && pom.properties[name] === root.pom.properties[name] ? root : undefined;
+/** The POM of this build that pom names as its parent. */
+function parentOf(build: Build, pom: BuildPom) {
+  const parent = pom.pom.parent;
+  return parent && build.poms.find(candidate => candidate !== pom && candidate.pom.groupId === parent.groupId
+    && candidate.pom.artifactId === parent.artifactId && candidate.pom.version === parent.version);
 }
+
+/** pom and the POMs of this build it inherits from, nearest first. */
+export function lineage(build: Build, pom: BuildPom) {
+  const chain: BuildPom[] = [];
+  for (let current: BuildPom | undefined = pom; current && !chain.includes(current); current = parentOf(build, current)) chain.push(current);
+  return chain;
+}
+
+/** Where a ${name} used in pom is defined: the nearest POM in its parent chain that declares it. */
+const definingPom = (build: Build, pom: BuildPom, name: string) => lineage(build, pom).find(candidate => Object.hasOwn(candidate.pom.properties, name));
 
 /** Every version the POMs set for a library: the parent, dependencies, managed dependencies and the properties they use. */
 export function pinnedVersions(build: Build, only?: BuildPom): Pin[] {
   const internal = buildCoordinates(build);
   const pins = new Map<string, Pin>();
-  const add = (pin: Pin) => { pins.set(`${pin.pom.file}\0${JSON.stringify(pin.target)}`, pins.get(`${pin.pom.file}\0${JSON.stringify(pin.target)}`) ?? pin); };
+  // Libraries that share a property each keep a pin.
+  const add = (pin: Pin) => { const key = `${pin.pom.file}\0${JSON.stringify(pin.target)}\0${pin.coordinate}`; pins.set(key, pins.get(key) ?? pin); };
   for (const pom of only ? [only] : build.poms) {
     const parent = pom.pom.parent;
     const parentCoordinate = `${parent?.groupId}:${parent?.artifactId}`;

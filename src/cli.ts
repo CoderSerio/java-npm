@@ -5,13 +5,13 @@ import { createProject } from './create.js';
 import { resolveJdk, installJdk, listJdks, listRemoteJdks, majorVersion, shellSwitchCommand, shellEnvironment, type Jdk } from './jdk.js';
 import { readJavaConfig, writeJavaConfig } from './config.js';
 import { runMaven, runDev, wrapperPath } from './maven.js';
-import { latestRelease, managedCoordinates } from './repository.js';
+import { compareVersions, latestRelease, managedCoordinates } from './repository.js';
 import { findUpdates, springBootParent } from './outdated.js';
 import { inspectDoctor } from './doctor.js';
 import { findProject, within, parseDependency, isScope, validateManifest } from './project.js';
 import { applicationModels, initProject } from './init.js';
 import { addDependency, declaresDependency, dependencyKey, modelDeclaresDependency, removeDependency, setVersion } from './pom.js';
-import { buildCoordinates, compareMirror, formatDrift, mirrorOf, pinnedVersions, readBuild, refreshMirror, selectPom, writePom, type Build, type BuildPom } from './build.js';
+import { buildCoordinates, compareMirror, lineage, formatDrift, mirrorOf, pinnedVersions, readBuild, refreshMirror, selectPom, writePom, type Build, type BuildPom } from './build.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
@@ -450,14 +450,24 @@ export async function main(args = process.argv.slice(2)) {
       // Check the JDK and the Maven Wrapper before changing any file.
       await selectJdk();
       await wrapperPath(root);
-      const edited = new Map<BuildPom, string>();
+      // Libraries that share a property move together, to the lowest version chosen for any of them.
+      const targetOf = (update: (typeof changes)[number]) => `${update.pin.pom.file}\0${JSON.stringify(update.pin.target)}`;
+      const versions = new Map<string, string>();
       for (const update of changes) {
         const version = values.latest ? update.latest : update.wanted;
+        const chosen = versions.get(targetOf(update));
+        if (!chosen || compareVersions(version, chosen) < 0) versions.set(targetOf(update), version);
+      }
+      const edited = new Map<BuildPom, string>();
+      const written = new Set<string>();
+      for (const update of changes) {
         const pom = update.pin.pom;
-        edited.set(pom, setVersion(edited.get(pom) ?? pom.xml, update.pin.target, version, pom.label));
+        if (written.has(targetOf(update))) continue;
+        written.add(targetOf(update));
+        edited.set(pom, setVersion(edited.get(pom) ?? pom.xml, update.pin.target, versions.get(targetOf(update))!, pom.label));
       }
       for (const [pom, xml] of edited) await writePom(pom, xml);
-      for (const update of changes) console.log(cleanText(`${update.coordinate} ${update.current} → ${values.latest ? update.latest : update.wanted} (${update.location})`));
+      for (const update of changes) console.log(cleanText(`${update.coordinate} ${update.current} → ${versions.get(targetOf(update))} (${update.location})`));
       if (majors) console.log(`${majors} ${majors === 1 ? 'version has' : 'versions have'} a newer major release; jpm update --latest moves to it.`);
       updated = scope ?? rootPom;
       command = 'install';
@@ -483,9 +493,8 @@ export async function main(args = process.argv.slice(2)) {
         version = existing?.version ?? (module.pom.version === pom.pom.version ? '${project.version}' : module.pom.version);
       } else if (dependency.version) {
         // A version set elsewhere stays there: in the property the dependency uses, or in dependencyManagement.
-        // Only the root's dependencyManagement applies to a module whose parent is the root.
-        const parent = pom.pom.parent;
-        const managers = pom === rootPom || `${parent?.groupId}:${parent?.artifactId}` !== `${rootPom.pom.groupId}:${rootPom.pom.artifactId}` ? [pom] : [pom, rootPom];
+        // dependencyManagement applies from the module and the POMs of this build it inherits from.
+        const managers = lineage(reactor, pom);
         const pin = existing?.version !== undefined
           ? pinnedVersions(build, pom).find(candidate => !candidate.managed && candidate.key === coordinate)
           : managers.flatMap(candidate => pinnedVersions(reactor, candidate)).find(candidate => candidate.managed && candidate.key === coordinate);

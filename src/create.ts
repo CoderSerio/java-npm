@@ -160,10 +160,13 @@ export async function createProject(name: string, options: CreateOptions = {}) {
   try {
     const project = await extractArchive(await download(`${initializr}/starter.tgz?${query}`, MAX_ARCHIVE, 'application/x-compress'), staging);
     // Initializr's pom.xml is the project's source of truth; package.json records the JDK and mirrors its dependencies.
+    const build = await readBuild(project);
+    const target = build.poms[0].pom.properties['java.version'];
+    if (target !== javaVersion) throw new Error(`Spring Initializr returned a project for Java ${target ?? 'an unknown version'}, not Java ${javaVersion}.`);
     const manifest = {
       name, private: true,
       scripts: { dev: 'jpm dev', build: 'jpm build', test: 'jpm test' },
-      java: mirrorConfiguration(await readBuild(project), javaVersion),
+      java: mirrorConfiguration(build, javaVersion),
     };
     await writeFile(path.join(project, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx' });
     await writeFile(path.join(project, '.jpmrc'), `# JDK used to run Maven. The compile target is java.version in pom.xml.\njava=${javaVersion}\n`, { flag: 'wx' });
