@@ -301,3 +301,39 @@ if (args.includes('spring-boot:run')) {
   assert.equal(await running, 143);
   assert.deepEqual((await events(cwd)).filter((event) => event !== 'stopping'), ['install', 'app']);
 });
+
+test('dev says where the app listens once it has started, and notes restarts', async (t) => {
+  const cwd = await fixture(t, `
+const fs = require('node:fs');
+if (process.argv.includes('spring-boot:run')) {
+  const log = (line) => process.stdout.write(line + '\\n');
+  log('[INFO] --- spring-boot:4.2.0:run (default-cli) @ demo ---');
+  log('2026-12-07T10:23:36.565+08:00  INFO 1 --- [demo] [  restartedMain] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8080 (http) with context path \\'/api\\'');
+  // Spring's own line arrives in two writes, as from a pipe.
+  process.stdout.write('2026-12-07T10:23:36.567+08:00  INFO 1 --- [demo] [  restartedMain] c.e.demo.DemoApplication : Started DemoApp');
+  setTimeout(() => {
+    log('lication in 0.588 seconds (process running for 0.821)');
+    log('Tomcat started on port 8080 (http) with context path \\'/api\\'');
+    log('Started DemoApplication in 0.31 seconds (process running for 9.2)');
+    fs.writeFileSync('done', '');
+  }, 50);
+  setInterval(() => {}, 1000);
+}
+`);
+  await mkdir(path.join(cwd, 'src/main/java'), { recursive: true });
+  let output = '';
+  const write = process.stdout.write;
+  process.stdout.write = (chunk, ...rest) => { output += String(chunk); return typeof rest.at(-1) === 'function' ? (rest.at(-1)(), true) : true; };
+  const controller = new AbortController();
+  t.after(() => { process.stdout.write = write; controller.abort(); });
+  const running = runDev(cwd, { signal: controller.signal });
+  await until(async () => { try { await readFile(path.join(cwd, 'done')); return /Restarted/.test(output); } catch { return false; } });
+  controller.abort();
+  assert.equal(await running, 143);
+  process.stdout.write = write;
+  // The app's own output still reaches the terminal, followed by the addresses.
+  assert.match(output, /Tomcat started on port 8080/);
+  assert.match(output, /jpm dev {2}ready in [\d.]+ s\n\n {2}➜ {2}Local: {3}http:\/\/localhost:8080\/api\//);
+  assert.match(output, /➜ {2}Restarted in 0\.31 s · http:\/\/localhost:8080\/api\//);
+  assert.equal(output.match(/ready in/g).length, 1);
+});
