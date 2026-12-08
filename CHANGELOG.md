@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `jpm create` reuses a local JDK of the chosen version or downloads Temurin, so a new project starts with `cd` and `jpm dev`. If the JDK cannot be prepared, the project is kept and the next steps include `jpm jdk use`.
+- A failed `jpm build` mentions `jpm build -- -DskipTests` for packaging without running tests.
+
 ## 0.1.0-alpha.4
 
 [Release notes](docs/releases/0.1.0-alpha.4.md)

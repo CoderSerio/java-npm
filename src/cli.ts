@@ -233,7 +233,7 @@ async function create(args: string[]) {
   const defaultJava = java ?? (await readJavaConfig(process.cwd())).version ?? '21';
   const wizard = interactive() && !values.yes;
   if (wizard) {
-    banner(await cliVersion(), 'Create a Spring application', ['Spring MVC · Maven Wrapper', 'No tools or dependencies are installed during creation.']);
+    banner(await cliVersion(), 'Create a Spring application', ['Spring MVC · Maven Wrapper', 'Downloads a JDK only if the chosen version is not installed.']);
     if (!name) name = await question('Project name', 'my-app', value =>
       isProjectName(value) ? undefined : 'Use lowercase letters, numbers, and single hyphens (for example my-app).');
     console.log(`  ${color('✓', 'blue')} Project name  ${cleanText(name)}`);
@@ -253,9 +253,17 @@ async function create(args: string[]) {
   java ??= defaultJava;
   const result = await createProject(name, { java, boot: values.boot, group: values.group, packageName: values['package-name'], initializrUrl: values.initializr,
     onStart: () => console.log(wizard ? `\n  ${color('›', 'blue')} Creating ${cleanText(name)} from Spring Initializr…` : `Creating ${name} from Spring Initializr…`) });
+  // Like npm create vite, leave the user one step from jpm dev: reuse a local JDK or download Temurin now.
+  let jdk: Jdk | undefined;
+  try {
+    jdk = await resolveJdk(java, { installIfMissing: true, onProgress: showDownloadProgress, onInstall: () => console.log(`JDK ${java} is not installed. Downloading Temurin ${java}…`) });
+  } catch (error) {
+    console.error(`jpm: the project is ready, but JDK ${java} could not be prepared: ${errorMessage(error)}`);
+  }
+  const steps = [`cd ${name}`, ...(jdk ? [] : [`jpm jdk use ${java}`]), 'jpm dev'];
   if (wizard) {
-    console.log(`\n  ${color('✓', 'blue')} Created ${cleanText(result.directory)}\n\n  ${color('Next steps', 'text')}\n\n    cd ${name}\n    jpm jdk use ${java}\n    jpm install\n    jpm dev\n\n  After the application starts, open http://localhost:8080.\n  jdk use downloads Temurin only if a matching local JDK is missing.\n`);
-  } else console.log(`\nCreated ${result.directory}\n\n  cd ${name}\n  jpm jdk use ${java}\n  jpm install\n  jpm dev\n\nThen open http://localhost:8080. jdk use downloads Temurin only if a matching local JDK is missing.`);
+    console.log(`\n  ${color('✓', 'blue')} Created ${cleanText(result.directory)}${jdk ? `\n  ${color('✓', 'blue')} ${`JDK ${jdk.version}`.padEnd(13)} ${cleanText(jdk.home)}` : ''}\n\n  ${color('Next steps', 'text')}\n\n${steps.map(step => `    ${step}\n`).join('')}\n  After the application starts, open http://localhost:8080.\n`);
+  } else console.log(`\nCreated ${result.directory}${jdk ? `\nJDK ${jdk.version}: ${jdk.home}` : ''}\n\n${steps.map(step => `  ${step}\n`).join('')}\nThen open http://localhost:8080.`);
 }
 
 export async function main(args = process.argv.slice(2)) {
@@ -571,6 +579,7 @@ export async function main(args = process.argv.slice(2)) {
     if (added && code !== 0) console.error(`jpm: ${added} remains in ${addedTo!.label} and package.json, but dependency resolution did not complete. Fix the Maven error and retry jpm install, or remove it with jpm remove ${added}${addedTo!.path ? ` -w ${addedTo!.path}` : ''}.`);
     if (updated && code !== 0) console.error('jpm: the updated versions remain in pom.xml and package.json, but dependency resolution did not complete. Fix the Maven error and retry jpm install.');
   }
+  if (command === 'build' && code) console.error('jpm: if the tests failed, jpm build -- -DskipTests packages without running them.');
   return code || (incompleteUpdate ? 1 : 0);
 }
 

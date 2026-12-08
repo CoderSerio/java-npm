@@ -71,9 +71,9 @@ jpm create my-app --java 21 -y
 | `--initializr <url>` | Override the Spring Initializr endpoint (https required); defaults to `JPM_INITIALIZR_URL`, then `start.spring.io` |
 | `-y`, `--yes` | Skip interactive questions; provide a project name |
 
-In an interactive terminal, missing name/Java choices are prompted. The Java selector offers the configured default, detected installed versions, and entry of another major version. Selecting a version does not install it; Spring Initializr still validates the requested Java target. Use `-y` and a project name to skip the wizard, including in a terminal.
+In an interactive terminal, missing name/Java choices are prompted. The Java selector offers the configured default, detected installed versions, and entry of another major version. Spring Initializr validates the requested Java target before jpm prepares a JDK for it. Use `-y` and a project name to skip the wizard, including in a terminal.
 
-Creation fetches a Maven template from the configured Spring Initializr endpoint and adds a JSON manifest, `.jpmrc`, hello endpoint, and HTTP test. It refuses an existing destination. It does not install dependencies, install a JDK, or start a server. Completion output lists the next commands only after the project is created.
+Creation fetches a Maven template from the configured Spring Initializr endpoint and adds a JSON manifest, `.jpmrc`, hello endpoint, and HTTP test. It refuses an existing destination. Once the project exists, it reuses a local JDK of the target version or downloads Temurin, as `jpm jdk use` does; `.jpmrc` already selects that version. If the JDK cannot be prepared, the project is kept and the next steps include `jpm jdk use`. Creation does not install dependencies or start a server; `jpm dev` resolves them on its first run.
 
 ### `jpm init`
 
@@ -174,7 +174,7 @@ Run `jpm test` for all Java tests. To select the generated HTTP test, run `jpm t
 
 ### `jpm build`
 
-Run `jpm build` to invoke Maven’s package phase, run tests and write the executable JAR to `target/`. Use `jpm build -- -DskipTests` to skip test execution.
+Run `jpm build` to invoke Maven’s package phase, run tests and write the executable JAR to `target/`. Use `jpm build -- -DskipTests` to skip test execution; jpm suggests it when a build fails.
 
 ### `jpm run`
 

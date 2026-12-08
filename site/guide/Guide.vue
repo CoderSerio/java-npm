@@ -11,17 +11,15 @@ jpm --version</code></pre>
 <p>In PowerShell, if script execution is restricted, use <code>npm.cmd</code> and <code>jpm.cmd</code>. See the <a href="../docs/#windows-powershell">PowerShell commands</a> for selecting Java in your shell.</p>
 <p>On Homebrew, <code>brew install coderserio/tap/jpm</code> installs the CLI and Node together.</p></section>
 <section id="create"><h2>Create the project</h2><pre><code>jpm create hello-jpm --java 21 -y
-cd hello-jpm
-jpm jdk use 21
-jpm install</code></pre>
-<p>Spring Initializr supplies the template and Maven Wrapper. jpm adds a controller and an HTTP test. It picks up a local JDK 21 or downloads Temurin, then Maven resolves your project’s dependencies.</p>
+cd hello-jpm</code></pre>
+<p>Spring Initializr supplies the template and Maven Wrapper. jpm adds a controller and an HTTP test. It picks up a local JDK 21 or downloads Temurin and selects it for this project in <code>.jpmrc</code>, leaving your system Java alone.</p>
 <p><a href="../docs/troubleshooting/#network-and-private-repositories">Troubleshoot a slow or failed first download</a></p></section>
-<section id="dev"><h2>See a change in your browser</h2><p>Start the application and leave this terminal running.</p>
+<section id="dev"><h2>See a change in your browser</h2><p>Start the application and leave this terminal running. The first run downloads the project’s dependencies.</p>
 <pre><code>jpm dev</code></pre>
 <p>Once Spring Boot starts, open <code>localhost:8080</code> or try the endpoint in a second terminal.</p>
 <pre><code>$ curl http://localhost:8080/
 {&quot;message&quot;:&quot;Hello from jpm!&quot;}</code></pre>
-<p>Open <code>src/main/java/com/example/hellojpm/HelloController.java</code> and edit the greeting. Save, wait for compilation and the DevTools restart, then run curl again. Restore the greeting before running tests, or update the matching expectation in <code>JpmHelloTests.java</code>.</p></section>
+<p>Open <code>src/main/java/com/example/hellojpm/HelloController.java</code> and edit the greeting. Save, and <code>jpm dev</code> compiles the change itself, in any editor. Wait for the DevTools restart, then run curl again. Restore the greeting before running tests, or update the matching expectation in <code>JpmHelloTests.java</code>.</p></section>
 <section id="build"><h2>Add a dependency and build</h2><p>Stop the dev server with Ctrl+C. In the project directory, add Spring’s validation starter and run the tests.</p>
 <pre><code>jpm add org.springframework.boot:spring-boot-starter-validation
 jpm test

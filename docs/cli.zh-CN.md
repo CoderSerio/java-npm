@@ -71,9 +71,9 @@ jpm create my-app --java 21 -y
 | `--initializr <url>` | 覆盖 Spring Initializr 地址（必须是 https）；默认取 `JPM_INITIALIZR_URL`，再退回 `start.spring.io` |
 | `-y`, `--yes` | 跳过交互提问；需要提供项目名 |
 
-在交互终端中，缺少的项目名和 Java 版本会通过提示补全。Java 选择器列出已配置的默认版本、检测到的本机版本，也可以输入其他主版本。选择版本不会安装它，Spring Initializr 仍会校验请求的 Java 目标。即使在终端中，也可以用 `-y` 加项目名跳过向导。
+在交互终端中，缺少的项目名和 Java 版本会通过提示补全。Java 选择器列出已配置的默认版本、检测到的本机版本，也可以输入其他主版本。Spring Initializr 会先校验请求的 Java 目标，jpm 再为它准备 JDK。即使在终端中，也可以用 `-y` 加项目名跳过向导。
 
-创建时从配置的 Spring Initializr 地址获取 Maven 模板，并添加 JSON 清单、`.jpmrc`、hello 接口和 HTTP 测试。目标目录已存在时拒绝创建。创建过程不安装依赖、不安装 JDK，也不启动服务。项目创建成功后才会列出接下来要运行的命令。
+创建时从配置的 Spring Initializr 地址获取 Maven 模板，并添加 JSON 清单、`.jpmrc`、hello 接口和 HTTP 测试。目标目录已存在时拒绝创建。项目创建后，jpm 会像 `jpm jdk use` 一样优先使用本机已有的同版本 JDK，找不到时下载 Temurin；`.jpmrc` 已经选定了这个版本。JDK 准备失败时项目照常保留，接下来的步骤里会加上 `jpm jdk use`。创建过程不安装依赖，也不启动服务；`jpm dev` 首次运行时会解析依赖。
 
 ### `jpm init`
 
@@ -174,7 +174,7 @@ jpm dev -- -Dspring-boot.run.arguments=--server.port=8081
 
 ### `jpm build`
 
-`jpm build` 调用 Maven 的 package 阶段，运行测试，并把可执行 JAR 写到 `target/`。用 `jpm build -- -DskipTests` 跳过测试执行。
+`jpm build` 调用 Maven 的 package 阶段，运行测试，并把可执行 JAR 写到 `target/`。用 `jpm build -- -DskipTests` 跳过测试执行；构建失败时 jpm 也会给出这个提示。
 
 ### `jpm run`
 
