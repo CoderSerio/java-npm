@@ -1,0 +1,41 @@
+site/guide/Guide.vue
+  s_37b9d008a9f9ee::t_f83c516e1a0715 14-15,17,22
+site/zh/Home.vue
+  s_37b9d008a9f9ee::t_f83c516e1a0715 95,153
+docs/cli.md
+  s_37b9d008a9f9ee::t_d0bd8e0aa910e5 74,76,177
+README.md
+  s_37b9d008a9f9ee::t_d0bd8e0aa910e5 43,52,76
+src/cli.ts
+  s_37b9d008a9f9ee::t_010aba4ecc79d9 265
+  s_37b9d008a9f9ee::t_e6ff11d27824f9 236,256-263,266,582
+site/zh/guide/Guide.vue
+  s_37b9d008a9f9ee::t_f83c516e1a0715 14-15,17,22
+src/create.ts
+  s_37b9d008a9f9ee::t_e8e1318eb8be37 182
+README.zh-CN.md
+  s_37b9d008a9f9ee::t_d0bd8e0aa910e5 43,52,76
+site/Home.vue
+  s_37b9d008a9f9ee::t_f83c516e1a0715 95,153
+CHANGELOG.md
+  s_37b9d008a9f9ee::t_e8e1318eb8be37 5-7
+docs/cli.zh-CN.md
+  s_37b9d008a9f9ee::t_d0bd8e0aa910e5 74,76
+  s_37b9d008a9f9ee::t_0f35ae4c637aaf 177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "3b5d2ee03735e956233ed44e6346dd5c0740483c",
+  "prompts": {},
+  "sessions": {
+    "s_37b9d008a9f9ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7ee617bc-41a6-4e9d-b92c-d6f8d54edbf4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
