@@ -92,9 +92,7 @@
           <div class="screen">
             <div id="example-create" class="trace trace-create" role="region" aria-labelledby="label-create">
               <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm create hello-jpm --java 21 -y
-<span class="prompt" aria-hidden="true">$ </span>cd hello-jpm
-<span class="prompt" aria-hidden="true">$ </span>jpm jdk use 21
-<span class="prompt" aria-hidden="true">$ </span>jpm install</code></pre>
+<span class="prompt" aria-hidden="true">$ </span>cd hello-jpm</code></pre>
             </div>
             <div id="example-serve" class="trace trace-serve" role="region" aria-labelledby="label-serve">
               <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm dev
@@ -152,7 +150,7 @@
           </details>
           <details class="faq-item">
             <summary>Do I need a JDK or Maven already installed?</summary>
-            <p>Run <code>jpm jdk use 21</code> in the generated project. It uses an installed Java 21 JDK when available and downloads Temurin otherwise. The project includes its Maven Wrapper. First-time setup needs network access.</p>
+            <p>No. <code>jpm create</code> uses an installed JDK for the chosen Java version when available and downloads Temurin otherwise. The project includes its Maven Wrapper. First-time setup needs network access.</p>
           </details>
           <details class="faq-item">
             <summary>Does the finished app need Node.js?</summary>

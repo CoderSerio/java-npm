@@ -92,9 +92,7 @@
           <div class="screen">
             <div id="example-create" class="trace trace-create" role="region" aria-labelledby="label-create">
               <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm create hello-jpm --java 21 -y
-<span class="prompt" aria-hidden="true">$ </span>cd hello-jpm
-<span class="prompt" aria-hidden="true">$ </span>jpm jdk use 21
-<span class="prompt" aria-hidden="true">$ </span>jpm install</code></pre>
+<span class="prompt" aria-hidden="true">$ </span>cd hello-jpm</code></pre>
             </div>
             <div id="example-serve" class="trace trace-serve" role="region" aria-labelledby="label-serve">
               <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm dev
@@ -152,7 +150,7 @@
           </details>
           <details class="faq-item">
             <summary>需要提前安装 JDK 和 Maven 吗？</summary>
-            <p>在新项目里运行 <code>jpm jdk use 21</code>，jpm 会优先使用本机已有的 Java 21 JDK，缺少时再下载 Temurin。项目自带 Maven Wrapper，初次准备环境和依赖时需要联网。</p>
+            <p>不需要。<code>jpm create</code> 会优先使用本机已有的对应版本 JDK，缺少时再下载 Temurin。项目自带 Maven Wrapper，初次准备环境和依赖时需要联网。</p>
           </details>
           <details class="faq-item">
             <summary>运行打好的 JAR 还需要 Node.js 吗？</summary>

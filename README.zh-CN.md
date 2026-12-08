@@ -37,12 +37,10 @@ npm install --global java-npm-cli
 ```sh
 jpm create hello-jpm --java 21 -y
 cd hello-jpm
-jpm jdk use 21
-jpm install
 jpm dev
 ```
 
-首次运行需要从 Spring Initializr 获取模板，并从 Maven 仓库下载依赖。`jpm jdk use 21` 会优先使用本机已有的 JDK 21，找不到时再下载 Temurin。
+首次运行需要从 Spring Initializr 获取模板，并从 Maven 仓库下载依赖。`jpm create` 会优先使用本机已有的 JDK 21，找不到时再下载 Temurin，并在项目的 `.jpmrc` 里选定它，不改动系统的 Java。
 
 等 Spring Boot 启动后，另开一个终端访问首页。
 
@@ -51,7 +49,7 @@ $ curl http://localhost:8080/
 {"message":"Hello from jpm!"}
 ```
 
-试着改一下 `HelloController.java` 里的问候语并保存。编译成功后，Spring DevTools 会重启应用，再运行一次 curl 就能看到改动。如果保留新文案，记得同步修改 `JpmHelloTests.java` 中的预期响应。
+试着改一下 `HelloController.java` 里的问候语并保存。`jpm dev` 会自己编译改动，用什么编辑器都可以，随后 Spring DevTools 重启应用，再运行一次 curl 就能看到改动。如果保留新文案，记得同步修改 `JpmHelloTests.java` 中的预期响应。
 
 ## 从添加依赖到打包
 
@@ -75,7 +73,7 @@ jpm build
 }
 ```
 
-也可以直接编辑 `pom.xml`，之后运行 `jpm sync` 刷新副本。修改副本不会改变构建：jpm 会提示差异，并给出应改用的 `jpm add` 命令；在 CI 中，`jpm sync --check` 遇到不一致时会失败。0.1.0-alpha.4 之前的版本由 `package.json` 生成 `pom.xml`，这类项目会在第一次执行 `jpm install`、`add`、`remove`、`update` 或 `sync` 时自动切换。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
+也可以直接编辑 `pom.xml`，之后运行 `jpm sync` 刷新副本。修改副本不会改变构建：jpm 会提示差异，并给出应改用的 `jpm add` 命令；在 CI 中，`jpm sync --check` 遇到不一致时会失败。`jpm build` 会执行 Maven 的打包阶段，可执行 JAR 在 `target/` 目录下。
 
 ## 常用命令
 

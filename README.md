@@ -37,12 +37,10 @@ Create a single-module Spring MVC app with a working controller and an HTTP test
 ```sh
 jpm create hello-jpm --java 21 -y
 cd hello-jpm
-jpm jdk use 21
-jpm install
 jpm dev
 ```
 
-The first run fetches a template from Spring Initializr and dependencies from Maven repositories. `jpm jdk use 21` reuses a local JDK 21 or downloads Temurin when needed.
+The first run fetches a template from Spring Initializr and dependencies from Maven repositories. `jpm create` reuses a local JDK 21 or downloads Temurin when none is found, and selects it for the project in `.jpmrc` without changing your system Java.
 
 Once Spring Boot starts, try the endpoint in a second terminal.
 
@@ -51,7 +49,7 @@ $ curl http://localhost:8080/
 {"message":"Hello from jpm!"}
 ```
 
-Change the greeting in `HelloController.java` and save. Spring DevTools restarts the app after compilation. Run the same curl command to see your edit. The generated `JpmHelloTests.java` checks the greeting, so update its expectation if you keep the change.
+Change the greeting in `HelloController.java` and save. `jpm dev` compiles the change itself, in any editor, and Spring DevTools restarts the app. Run the same curl command to see your edit. The generated `JpmHelloTests.java` checks the greeting, so update its expectation if you keep the change.
 
 ## From a dependency to a JAR
 
@@ -75,7 +73,7 @@ jpm build
 }
 ```
 
-You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the copy does not change the build. jpm warns about the difference and prints the `jpm add` command to use instead, and `jpm sync --check` fails on a mismatch, for CI. Before 0.1.0-alpha.4, jpm generated `pom.xml` from `package.json`; such projects switch over on the first `jpm install`, `add`, `remove`, `update` or `sync`. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
+You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the copy does not change the build. jpm warns about the difference and prints the `jpm add` command to use instead, and `jpm sync --check` fails on a mismatch, for CI. `jpm build` runs Maven's package phase and puts the executable JAR in `target/`.
 
 ## Commands at a glance
 
