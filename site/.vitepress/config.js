@@ -149,7 +149,7 @@ export default defineConfig({
     const index = [
       "# jpm",
       "",
-      "> An npm-style CLI for Spring Boot Maven projects: create a Spring Boot app with jpm create. Since 0.1.0-alpha.4, jpm init adopts existing projects including multi-module builds, and pom.xml is the source of truth: jpm add, remove and update edit it, and package.json keeps a read-only copy of its dependencies. Check jpm --version and jpm --help before choosing commands.",
+      "> jpm is an npm-style CLI for Spring Boot Maven projects. Use jpm create for a new app or jpm init for an existing Maven Wrapper project, including supported multi-module builds. jpm add, remove and update edit pom.xml. The package.json file keeps a read-only copy of the dependencies. Check jpm --version and jpm --help before choosing commands.",
     ];
     for (const zh of [false, true]) {
       const prefix = zh ? "zh/" : "";

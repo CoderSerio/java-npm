@@ -5,14 +5,14 @@
 <li><a href="#dev">看一次改动生效</a></li>
 <li><a href="#build">添加依赖并打包</a></li></ol></nav></aside>
 <div class="guide-copy"><header><h1>跑起你的第一个 Spring Boot 应用</h1><p class="guide-intro">从一个空目录开始。跟着做完，你会得到一个本地 HTTP 接口、一份能通过的测试，以及一个可以用 Java 直接运行的 JAR。</p></header>
-<section id="install"><h2>安装 jpm</h2><p>准备好 Windows、macOS 或 Linux，以及 Node.js 22 或更高版本。当前 alpha 支持新建单模块 Spring MVC 应用，首次安装和创建项目需要联网。</p>
+<section id="install"><h2>安装 jpm</h2><p>准备好 Windows、macOS 或 Linux，以及 Node.js 22 或更高版本。本教程将创建一个单模块 Spring MVC 应用。首次安装和创建项目需要联网。</p>
 <pre><code>npm install -g java-npm-cli
 jpm --version</code></pre>
 <p>如果 PowerShell 提示禁止运行脚本，可以使用 <code>npm.cmd</code> 和 <code>jpm.cmd</code>。安装和启动命令见 <a href="../docs/#windows-powershell">PowerShell 说明</a>。</p>
 <p>也可以用 <code>brew install coderserio/tap/jpm</code> 一并安装 CLI 和 Node。</p></section>
-<section id="create"><h2>创建项目</h2><pre><code>jpm create hello-jpm --java 21 -y
+<section id="create"><h2>创建项目</h2><pre><code>jpm create hello-jpm -y
 cd hello-jpm</code></pre>
-<p>Spring Initializr 提供项目模板和 Maven Wrapper。jpm 加入控制器和 HTTP 测试。选择 JDK 时会优先使用本机的 JDK 21，找不到就下载 Temurin，并只在本项目的 <code>.jpmrc</code> 里选定它，不改动系统的 Java。</p>
+<p>Spring Initializr 提供项目模板和 Maven Wrapper。jpm 加入控制器和 HTTP 测试。项目的 <code>.jpmrc</code> 会记录选定的 Java 版本，系统的 Java 不受影响。如果创建时提示运行 <code>jpm jdk use</code>，请在项目目录中执行提示中的完整命令，再启动应用。</p>
 <p><a href="../docs/troubleshooting/#network-and-private-repositories">国内首次安装较慢？按下载阶段排查</a></p></section>
 <section id="dev"><h2>看一次改动生效</h2><p>启动开发服务，保持这个终端开启。首次运行会下载项目依赖。</p>
 <pre><code>jpm dev</code></pre>

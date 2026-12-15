@@ -20,7 +20,7 @@ Manage a Spring Boot app's Maven dependencies with npm-style commands such as `j
 
 <!-- publication-status:start -->
 
-Install the [npm alpha](https://www.npmjs.com/package/java-npm-cli) on Windows, macOS or Linux with Node.js 22 or later.
+Install [jpm from npm](https://www.npmjs.com/package/java-npm-cli) on Windows, macOS or Linux with Node.js 22 or later.
 
 In PowerShell, use `npm.cmd` and `jpm.cmd` if script execution is restricted. [Windows quick start](https://coderserio.github.io/java-npm/docs/#windows-powershell)
 
@@ -32,15 +32,15 @@ On macOS or Linux, `brew install coderserio/tap/jpm` installs jpm and Node toget
 
 <!-- publication-status:end -->
 
-Create a single-module Spring MVC app with a working controller and an HTTP test.
+Create a single-module Spring MVC app with a working controller and an HTTP test. If `jpm create` prints a `jpm jdk use` command, run it as shown after `cd` and before `jpm dev`.
 
 ```sh
-jpm create hello-jpm --java 21 -y
+jpm create hello-jpm -y
 cd hello-jpm
 jpm dev
 ```
 
-The first run fetches a template from Spring Initializr and dependencies from Maven repositories. `jpm create` reuses a local JDK 21 or downloads Temurin when none is found, and selects it for the project in `.jpmrc` without changing your system Java.
+The first run fetches a template from Spring Initializr and dependencies from Maven repositories. `jpm create` records the selected Java version in `.jpmrc` without changing your system Java.
 
 Once Spring Boot starts, try the endpoint in a second terminal.
 
@@ -86,7 +86,7 @@ You can edit `pom.xml` yourself; `jpm sync` then refreshes the copy. Editing the
 
 [All commands, aliases and options](https://coderserio.github.io/java-npm/docs/#command-overview)
 
-## Working with the alpha
+## Supported projects
 
 This release targets **Spring Boot Maven projects on Windows, macOS and Linux**, creating new single-module ones with `jpm create` and adopting existing Maven Wrapper projects, including multi-module builds, with `jpm init`. See the roadmap for Gradle. [Roadmap](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [Tested environments](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 

@@ -91,7 +91,7 @@
           </div>
           <div class="screen">
             <div id="example-create" class="trace trace-create" role="region" aria-labelledby="label-create">
-              <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm create hello-jpm --java 21 -y
+              <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm create hello-jpm -y
 <span class="prompt" aria-hidden="true">$ </span>cd hello-jpm</code></pre>
             </div>
             <div id="example-serve" class="trace trace-serve" role="region" aria-labelledby="label-serve">
@@ -139,18 +139,18 @@
     <section class="section" aria-labelledby="faq-heading">
       <div class="wrap faq-grid">
         <div class="rise">
-          <p class="eyebrow">Alpha scope</p>
+          <p class="eyebrow">Project support</p>
           <h2 id="faq-heading">Before you <em>install.</em></h2>
           <a class="text-link" href="./docs/troubleshooting/">Troubleshooting</a>
         </div>
         <div class="rise delay">
           <details class="faq-item">
             <summary>Which projects can I use it for?</summary>
-            <p>Start a new, single-module Spring MVC app on Windows, macOS or Linux. The alpha uses Spring Initializr for the template and Maven for the build. Existing POM imports, Gradle and multi-module projects are outside its current scope.</p>
+            <p>On Windows, macOS or Linux, use <code>jpm create</code> for a new single-module Spring MVC app or <a href="./docs/#cmd-init"><code>jpm init</code></a> for an existing Spring Boot project with a Maven Wrapper, including supported multi-module builds. Gradle and creating multi-module projects are outside the current scope.</p>
           </details>
           <details class="faq-item">
             <summary>Do I need a JDK or Maven already installed?</summary>
-            <p>No. <code>jpm create</code> uses an installed JDK for the chosen Java version when available and downloads Temurin otherwise. The project includes its Maven Wrapper. First-time setup needs network access.</p>
+            <p>No. If <code>jpm create</code> prints a <code>jpm jdk use</code> command, run it in the project directory before <code>jpm dev</code>. It reuses a matching local JDK or downloads Temurin. The project includes its Maven Wrapper. First-time setup needs network access.</p>
           </details>
           <details class="faq-item">
             <summary>Does the finished app need Node.js?</summary>

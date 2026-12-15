@@ -91,7 +91,7 @@
           </div>
           <div class="screen">
             <div id="example-create" class="trace trace-create" role="region" aria-labelledby="label-create">
-              <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm create hello-jpm --java 21 -y
+              <pre><code><span class="prompt" aria-hidden="true">$ </span>jpm create hello-jpm -y
 <span class="prompt" aria-hidden="true">$ </span>cd hello-jpm</code></pre>
             </div>
             <div id="example-serve" class="trace trace-serve" role="region" aria-labelledby="label-serve">
@@ -139,18 +139,18 @@
     <section class="section" aria-labelledby="faq-heading">
       <div class="wrap faq-grid">
         <div class="rise">
-          <p class="eyebrow">alpha 范围</p>
+          <p class="eyebrow">支持范围</p>
           <h2 id="faq-heading">安装前，<em>你可能想知道。</em></h2>
           <a class="text-link" href="./docs/troubleshooting/">常见问题排查</a>
         </div>
         <div class="rise delay">
           <details class="faq-item">
             <summary>适合哪些项目？</summary>
-            <p>当前 alpha 支持在 Windows、macOS 或 Linux 上新建单模块 Spring MVC 应用。项目模板来自 Spring Initializr，构建交给 Maven。导入已有 POM、Gradle 和多模块项目尚不在支持范围内。</p>
+            <p>在 Windows、macOS 或 Linux 上，可以用 <code>jpm create</code> 新建单模块 Spring MVC 应用，也可以用 <a href="./docs/#cmd-init"><code>jpm init</code></a> 接入带 Maven Wrapper 的已有 Spring Boot 项目，包括符合条件的多模块项目。暂不支持 Gradle 或新建多模块项目。</p>
           </details>
           <details class="faq-item">
             <summary>需要提前安装 JDK 和 Maven 吗？</summary>
-            <p>不需要。<code>jpm create</code> 会优先使用本机已有的对应版本 JDK，缺少时再下载 Temurin。项目自带 Maven Wrapper，初次准备环境和依赖时需要联网。</p>
+            <p>不需要。如果 <code>jpm create</code> 提示运行 <code>jpm jdk use</code>，进入项目目录后先执行提示中的完整命令，再运行 <code>jpm dev</code>。它会优先使用本机匹配的 JDK，缺少时再下载 Temurin。项目自带 Maven Wrapper，初次准备环境和依赖时需要联网。</p>
           </details>
           <details class="faq-item">
             <summary>运行打好的 JAR 还需要 Node.js 吗？</summary>
