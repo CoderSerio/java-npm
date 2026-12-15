@@ -5,7 +5,7 @@ Aim for a 45–60 second edited walkthrough. Install jpm with `npm install -g ja
 | Segment | Action | Explanation |
 | --- | --- | --- |
 | 0–8 s | Show `jpm --version`, then `jpm create demo --java 21 -y` | A Spring MVC starting point from Initializr |
-| 8–18 s | `cd demo`, then `jpm jdk use 21`. Show `package.json` and `.jpmrc` | Java dependencies in JSON and a JDK choice for this project |
+| 8–18 s | `cd demo`, then `jpm jdk use 21`. Show `pom.xml`, the dependency copy in `package.json`, and `.jpmrc` | Maven dependencies in the POM, a read-only copy in JSON, and a JDK choice for this project |
 | 18–28 s | `jpm install`, then `jpm doctor` | Maven resolves dependencies; doctor checks the environment |
 | 28–45 s | Start `jpm dev`. In another terminal run `curl http://localhost:8080/`, edit the controller and run curl again | The initial response is `{"message":"Hello from jpm!"}`. After compilation and a DevTools restart, the response shows your edit. |
 | 45–60 s | Stop dev with Ctrl-C, restore the original greeting, run `jpm build`, then show the JAR | The generated HTTP test checks the greeting while Maven packages the application |

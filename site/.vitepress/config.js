@@ -69,6 +69,7 @@ export default defineConfig({
       ? {
           "@type": ["SoftwareApplication", "SoftwareSourceCode"],
           name: "jpm",
+          alternateName: ["java-npm", "java-npm-cli"],
           applicationCategory: "DeveloperApplication",
           operatingSystem: ["Windows", "macOS", "Linux"],
           softwareRequirements: "Node.js >=22",
