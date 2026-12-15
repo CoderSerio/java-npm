@@ -1,8 +1,8 @@
 # Scope and roadmap
 
-The [first npm alpha](releases/0.1.0-alpha.1.md) is available for feedback on the workflow below.
+The [first beta](releases/0.1.0-beta.1.md) focuses on getting a new Spring Boot application running with fewer setup steps.
 
-## Available in the alpha
+## Supported workflows
 
 - New single-module Spring MVC projects through Initializr.
 - npm-style dependency commands that edit `pom.xml`, with a read-only copy of the dependencies in `package.json`.
@@ -25,7 +25,7 @@ Version 0.1.0-alpha.2 adds support for native PowerShell, Maven Wrapper projects
 
 1. Exercise first-time project setup on fresh Windows, macOS and Linux machines, including JDK and Maven downloads.
 2. Gather feedback on installation, failure messages, and the create-to-dev workflow.
-3. Stabilize the supported configuration and document any migrations between alpha releases.
+3. Stabilize the supported configuration and document any migrations between prereleases.
 4. Improve reproducibility and CI coverage where real user reports reveal gaps.
 
 ## Proposals requiring design work

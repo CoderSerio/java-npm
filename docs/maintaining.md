@@ -2,7 +2,7 @@
 
 ## Branch and review policy
 
-`main` is the default branch. Keep feature work on short-lived semantic branches and merge through a PR. Do not use a long-lived `develop` branch for the alpha.
+`main` is the default branch. Keep feature work on short-lived semantic branches and merge through a PR. Do not use a long-lived `develop` branch during the prerelease period.
 
 Repository settings:
 

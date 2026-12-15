@@ -1,5 +1,5 @@
 name: Release
-# Publishes the version in package.json from main: npm (alpha tag, optionally latest),
+# Publishes the version in package.json from main: npm (beta tag, optionally latest),
 # then a GitHub pre-release with the npm archive and the Homebrew bundle. Run it from the Actions tab.
 on:
   workflow_dispatch:
@@ -79,7 +79,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           npm view java-npm-cli dist-tags --json --registry "$REGISTRY"
-          npm publish "$ARCHIVE" --tag alpha --access public --provenance --registry "$REGISTRY"
+          npm publish "$ARCHIVE" --tag beta --access public --provenance --registry "$REGISTRY"
           if [ "$LATEST" = true ]; then npm dist-tag add "java-npm-cli@$VERSION" latest --registry "$REGISTRY"; fi
       - name: Install the published package
         run: |
