@@ -1,6 +1,6 @@
 # Launch kit
 
-Use these materials to introduce jpm or record a short walkthrough. Use Node.js 22+ on Windows, macOS or Linux. The Windows workflow starts with 0.1.0-alpha.2.
+Use these materials to introduce jpm (java-npm) or record a short walkthrough. Use Node.js 22+ on Windows, macOS or Linux. The materials describe 0.1.0-alpha.4.
 
 ## Public links
 
