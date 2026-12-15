@@ -1,0 +1,29 @@
+docs/launch/announcement.md
+  s_052caf4b041ed1::t_06c8354db46080 3,7,9,22,28,30,43
+site/index.md
+  s_052caf4b041ed1::t_882730f11dca10 2-3
+docs/launch/README.md
+  s_052caf4b041ed1::t_06c8354db46080 3
+docs/launch/demo.md
+  s_052caf4b041ed1::t_06c8354db46080 8
+site/zh/index.md
+  s_052caf4b041ed1::t_882730f11dca10 2-3
+site/.vitepress/config.js
+  s_052caf4b041ed1::t_882730f11dca10 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "c05c02887f4e08fe469f87bac20dd18b0e2678d1",
+  "prompts": {},
+  "sessions": {
+    "s_052caf4b041ed1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4bd5e5b7-1499-4af0-8ed2-e081a8db050f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "CoderSerio <79406469+CoderSerio@users.noreply.github.com>"
+    }
+  }
+}
