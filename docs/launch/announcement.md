@@ -19,7 +19,7 @@ jpm dev
 
 在 Windows、macOS 或 Linux 上安装 Node.js 22+ 后就可以开始。`jpm jdk use 21` 会优先使用本机已有的 JDK 21，缺少时下载 Temurin。首次创建和下载依赖需要联网。启动后，另开终端执行 `curl http://localhost:8080/` 就能看到 `{"message":"Hello from jpm!"}`。
 
-`jpm create` 新建单模块 Spring MVC 项目，`jpm init` 接入已有的 Spring Boot Maven Wrapper 项目。对于多模块项目，根 POM 必须在顶层的 `<modules>` 中列出模块，不能在 profile 中声明模块。
+`jpm create` 新建单模块 Spring MVC 项目。[`jpm init`](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.zh-CN.md#jpm-init) 可以接入已有的 Spring Boot Maven Wrapper 项目。如果根 POM 没有继承 `spring-boot-starter-parent`，就需要在根 POM 或子模块 POM 中声明 `spring-boot-maven-plugin`。对于多模块项目，根 POM 必须在顶层的 `<modules>` 中列出模块，不能在 profile 中声明模块。
 
 另外还有 JDK 选择、`jpm outdated`/`jpm update` 版本升级、依赖查看和 `doctor` 环境检查。Gradle 和新建多模块项目还不在支持范围内。Alpha 阶段的命令和配置可能调整，欢迎带着具体场景来试用和反馈。
 
@@ -42,7 +42,7 @@ jpm dev
 
 Start with Node.js 22+ on Windows, macOS or Linux. `jpm jdk use 21` reuses a local JDK 21 or downloads Temurin. The initial setup needs network access. In a second terminal, run `curl http://localhost:8080/` to see `{"message":"Hello from jpm!"}`.
 
-`jpm create` starts new single-module Spring MVC projects, and `jpm init` adopts existing Spring Boot projects that have a Maven Wrapper. For multi-module builds, the root POM must list its modules directly under `<modules>`, outside any profile.
+`jpm create` starts new single-module Spring MVC projects. [`jpm init`](https://github.com/CoderSerio/java-npm/blob/main/docs/cli.md#jpm-init) adopts existing Spring Boot projects that use the Maven Wrapper. If the root POM doesn't inherit from `spring-boot-starter-parent`, the root POM or a module POM must declare `spring-boot-maven-plugin`. For multi-module builds, the root POM must list its modules directly under `<modules>`, outside any profile.
 
 jpm also includes JDK selection, `jpm outdated` and `jpm update` for pinned versions, dependency inspection, and a `doctor` command. Gradle and creating multi-module projects are outside its current scope. Commands and configuration may change during alpha; concrete bug reports and workflow feedback are welcome.
 
