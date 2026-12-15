@@ -19,7 +19,9 @@ jpm dev
 
 在 Windows、macOS 或 Linux 上安装 Node.js 22+ 后就可以开始。`jpm jdk use 21` 会优先使用本机已有的 JDK 21，缺少时下载 Temurin。首次创建和下载依赖需要联网。启动后，另开终端执行 `curl http://localhost:8080/` 就能看到 `{"message":"Hello from jpm!"}`。
 
-`jpm create` 新建单模块 Spring MVC 项目，`jpm init` 接入已有的 Spring Boot Maven Wrapper 项目，包括多模块构建。另外还有 JDK 选择、`jpm outdated`/`jpm update` 版本升级、依赖查看和 `doctor` 环境检查。Gradle 和新建多模块项目还不在支持范围内。Alpha 阶段的命令和配置可能调整，欢迎带着具体场景来试用和反馈。
+`jpm create` 新建单模块 Spring MVC 项目，`jpm init` 接入已有的 Spring Boot Maven Wrapper 项目。对于多模块项目，根 POM 必须在顶层的 `<modules>` 中列出模块，不能在 profile 中声明模块。
+
+另外还有 JDK 选择、`jpm outdated`/`jpm update` 版本升级、依赖查看和 `doctor` 环境检查。Gradle 和新建多模块项目还不在支持范围内。Alpha 阶段的命令和配置可能调整，欢迎带着具体场景来试用和反馈。
 
 [中文主页](https://coderserio.github.io/java-npm/zh/) · [源码与文档](https://github.com/CoderSerio/java-npm) · [npm 包](https://www.npmjs.com/package/java-npm-cli) · MIT 许可
 
@@ -40,6 +42,8 @@ jpm dev
 
 Start with Node.js 22+ on Windows, macOS or Linux. `jpm jdk use 21` reuses a local JDK 21 or downloads Temurin. The initial setup needs network access. In a second terminal, run `curl http://localhost:8080/` to see `{"message":"Hello from jpm!"}`.
 
-`jpm create` starts new single-module Spring MVC projects, and `jpm init` adopts existing Spring Boot projects that have a Maven Wrapper, including multi-module builds. It also includes JDK selection, `jpm outdated` and `jpm update` for pinned versions, dependency inspection, and a `doctor` command. Gradle and creating multi-module projects are outside its current scope. Commands and configuration may change during alpha; concrete bug reports and workflow feedback are welcome.
+`jpm create` starts new single-module Spring MVC projects, and `jpm init` adopts existing Spring Boot projects that have a Maven Wrapper. For multi-module builds, the root POM must list its modules directly under `<modules>`, outside any profile.
+
+jpm also includes JDK selection, `jpm outdated` and `jpm update` for pinned versions, dependency inspection, and a `doctor` command. Gradle and creating multi-module projects are outside its current scope. Commands and configuration may change during alpha; concrete bug reports and workflow feedback are welcome.
 
 [Product page](https://coderserio.github.io/java-npm/) · [Source and docs](https://github.com/CoderSerio/java-npm) · [npm package](https://www.npmjs.com/package/java-npm-cli) · MIT licensed
