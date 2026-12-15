@@ -84,9 +84,10 @@ jobs:
       - name: Install the published package
         run: |
           dir="$RUNNER_TEMP/verify"
-          # The registry can take a moment to serve a new version.
-          for attempt in 1 2 3 4 5 6; do
-            npm install --prefix "$dir" --cache "$dir/cache" --omit=dev --ignore-scripts "java-npm-cli@$VERSION" --registry "$REGISTRY" && break
+          # npm install could not find alpha.4 even 100 seconds after publication.
+          for attempt in {1..16}; do
+            npm install --prefer-online --prefix "$dir" --cache "$dir/cache" --omit=dev --ignore-scripts "java-npm-cli@$VERSION" --registry "$REGISTRY" && break
+            if [ "$attempt" = 16 ]; then exit 1; fi
             sleep 20
           done
           test "$("$dir/node_modules/.bin/jpm" --version)" = "$VERSION"
