@@ -5,14 +5,14 @@
 <li><a href="#dev">See a change in your browser</a></li>
 <li><a href="#build">Add a dependency and build</a></li></ol></nav></aside>
 <div class="guide-copy"><header><h1>Your first Spring Boot app</h1><p class="guide-intro">Start with an empty directory. By the end you’ll have a local HTTP endpoint, a passing test and a JAR you can run with Java.</p></header>
-<section id="install"><h2>Install jpm</h2><p>Use Windows, macOS or Linux with Node.js 22 or newer. The alpha supports new, single-module Spring MVC applications. Allow network access for the first setup.</p>
+<section id="install"><h2>Install jpm</h2><p>Use Windows, macOS or Linux with Node.js 22 or newer. This guide creates a single-module Spring MVC app. Allow network access for the first setup.</p>
 <pre><code>npm install -g java-npm-cli
 jpm --version</code></pre>
 <p>In PowerShell, if script execution is restricted, use <code>npm.cmd</code> and <code>jpm.cmd</code>. See the <a href="../docs/#windows-powershell">PowerShell commands</a> for selecting Java in your shell.</p>
 <p>On Homebrew, <code>brew install coderserio/tap/jpm</code> installs the CLI and Node together.</p></section>
-<section id="create"><h2>Create the project</h2><pre><code>jpm create hello-jpm --java 21 -y
+<section id="create"><h2>Create the project</h2><pre><code>jpm create hello-jpm -y
 cd hello-jpm</code></pre>
-<p>Spring Initializr supplies the template and Maven Wrapper. jpm adds a controller and an HTTP test. It picks up a local JDK 21 or downloads Temurin and selects it for this project in <code>.jpmrc</code>, leaving your system Java alone.</p>
+<p>Spring Initializr supplies the template and Maven Wrapper. jpm adds a controller and an HTTP test. It records the Java version in <code>.jpmrc</code> without changing your system Java. If the output includes a <code>jpm jdk use</code> command, run it as shown in the project directory before starting the app.</p>
 <p><a href="../docs/troubleshooting/#network-and-private-repositories">Troubleshoot a slow or failed first download</a></p></section>
 <section id="dev"><h2>See a change in your browser</h2><p>Start the application and leave this terminal running. The first run downloads the project’s dependencies.</p>
 <pre><code>jpm dev</code></pre>

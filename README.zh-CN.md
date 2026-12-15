@@ -20,7 +20,7 @@
 
 <!-- publication-status:start -->
 
-在 Windows、macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后安装 [npm 上的 alpha 版](https://www.npmjs.com/package/java-npm-cli)。
+在 Windows、macOS 或 Linux 上准备好 Node.js 22 或更高版本，然后从 [npm 安装 jpm](https://www.npmjs.com/package/java-npm-cli)。
 
 如果 PowerShell 提示禁止运行脚本，可以直接使用 `npm.cmd` 和 `jpm.cmd`。[Windows 快速开始](https://coderserio.github.io/java-npm/zh/docs/#windows-powershell)
 
@@ -32,15 +32,15 @@ npm install --global java-npm-cli
 
 <!-- publication-status:end -->
 
-下面几行会创建并启动一个单模块 Spring MVC 应用，里面已经有一个控制器和对应的 HTTP 测试。
+下面几行会创建并启动一个单模块 Spring MVC 应用，里面已经有一个控制器和对应的 HTTP 测试。如果创建时提示运行 `jpm jdk use`，请在 `cd` 之后、`jpm dev` 之前执行提示中的完整命令。
 
 ```sh
-jpm create hello-jpm --java 21 -y
+jpm create hello-jpm -y
 cd hello-jpm
 jpm dev
 ```
 
-首次运行需要从 Spring Initializr 获取模板，并从 Maven 仓库下载依赖。`jpm create` 会优先使用本机已有的 JDK 21，找不到时再下载 Temurin，并在项目的 `.jpmrc` 里选定它，不改动系统的 Java。
+首次运行需要从 Spring Initializr 获取模板，并从 Maven 仓库下载依赖。`jpm create` 会把选定的 Java 版本写入项目的 `.jpmrc`，不改动系统的 Java。
 
 等 Spring Boot 启动后，另开一个终端访问首页。
 
@@ -86,7 +86,7 @@ jpm build
 
 [完整命令、别名和选项](https://coderserio.github.io/java-npm/zh/docs/)
 
-## 使用 alpha 版
+## 支持的项目
 
 当前发布版本支持 **Windows、macOS 和 Linux 上的 Spring Boot Maven 项目**，用 `jpm create` 新建单模块项目，用 `jpm init` 接入带 Maven Wrapper 的已有项目（沿用原有 POM，包括多模块构建）。Gradle 的支持情况可以查阅路线图。[路线图](https://github.com/CoderSerio/java-npm/blob/main/docs/roadmap.md) · [已验证的环境](https://github.com/CoderSerio/java-npm/blob/main/VALIDATION.md)
 

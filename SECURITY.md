@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-jpm is in alpha. Security fixes are developed on `main` and, once releases are published, shipped in the latest alpha. There is no stable release or long-term maintenance branch yet. Upgrade to the latest available alpha when a fix is released.
+jpm is in beta. Security fixes are developed on `main` and shipped in the latest beta. There is no stable release or long-term maintenance branch yet. Upgrade to the latest available beta when a fix is released.
 
 ## Report a vulnerability
 

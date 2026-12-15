@@ -1,6 +1,6 @@
-# Publishing an alpha
+# Publishing a prerelease
 
-Maintainers publish `java-npm-cli` manually. The package installs the `jpm` command. Publish prereleases with `--tag alpha`. Update `latest` when the release is approved for default installation. Record the registry's actual tags before and after publishing.
+Maintainers publish `java-npm-cli` manually. The package installs the `jpm` command. For beta releases, use `--tag beta` and leave the `alpha` tag unchanged. Update `latest` when the release is approved for default installation. Record the registry's actual tags before and after publishing.
 
 ## Publish with the Release workflow
 
@@ -9,7 +9,7 @@ After the release changes are merged (see below), a maintainer runs **Actions â†
 1. Stops if `docs/releases/<version>.md` is missing, the `v<version>` tag exists, or the version is already on npm.
 2. Runs `npm ci` and `npm run check`, packs the archive, checks its file list, and installs it to run `jpm --version` and `jpm --help`.
 3. Builds the Homebrew bundle from the same archive and lockfile.
-4. Publishes the archive with `--tag alpha` and npm provenance, using the `NPM_TOKEN` secret. With the `latest` input left on, it also moves `latest`.
+4. Publishes the archive with `--tag beta` and npm provenance, using the `NPM_TOKEN` secret. With the `latest` input left on, it also moves `latest`.
 5. Installs the published version from the registry, and prints its integrity and dist-tags.
 6. Creates the `v<version>` GitHub pre-release with both archives, using the release notes. The SHA-256 values are in the run summary.
 
@@ -85,7 +85,7 @@ Check the exact candidate version with `npm view java-npm-cli@<version> version`
 Once publication is authorized, publish the exact archive that was inspected above:
 
 ```sh
-npm publish "$release_dir/$archive" --tag alpha --access public --registry=https://registry.npmjs.org/
+npm publish "$release_dir/$archive" --tag beta --access public --registry=https://registry.npmjs.org/
 ```
 
 Do not depend on package lifecycle hooks to validate an already-built tarball. Run the checks explicitly before publishing it. Complete any npm authentication prompt in the maintainer's own terminal/browser.
@@ -93,18 +93,19 @@ Do not depend on package lifecycle hooks to validate an already-built tarball. R
 ## Verify distribution and document the result
 
 ```sh
-npm view java-npm-cli@0.1.0-alpha.1 version dist.integrity dist.tarball --json --registry=https://registry.npmjs.org/
+version=$(node -p 'require("./package.json").version')
+npm view "java-npm-cli@$version" version dist.integrity dist.tarball --json --registry=https://registry.npmjs.org/
 npm view java-npm-cli dist-tags --json --registry=https://registry.npmjs.org/
 verify_dir=$(mktemp -d)
-npm install --prefix "$verify_dir" --cache "$verify_dir/cache" --omit=dev --ignore-scripts java-npm-cli@0.1.0-alpha.1 --registry=https://registry.npmjs.org/
+npm install --prefix "$verify_dir" --cache "$verify_dir/cache" --omit=dev --ignore-scripts "java-npm-cli@$version" --registry=https://registry.npmjs.org/
 "$verify_dir/node_modules/.bin/jpm" --version
 "$verify_dir/node_modules/.bin/jpm" --help
 ```
 
-Replace the example version consistently for later releases. Verify that `alpha` points to that version and compare `latest` with its pre-publish value. Record any unexpected tag change alongside the registry integrity and tested source commit. Verify the CLI from the new registry installation.
+Verify that `beta` points to the published version and `alpha` has not moved. Check that `latest` changed only if requested. Record any unexpected tag change alongside the registry integrity and tested source commit. Verify the CLI from the new registry installation.
 
 With maintainer authorization, tag the released source commit as `v<version>` and publish a GitHub release marked **pre-release**, using the reviewed notes. Do not move an existing release tag. Update the changelog/status and then use the [launch kit](launch/README.md).
 
 ## If publication fails
 
-Inspect registry state before retrying: an interrupted client can still have published successfully. If the version exists, verify it rather than republishing. A broken published release normally needs a new alpha version and a clear migration note. Do not silently replace artifacts, rewrite tags, or unpublish as a routine retry.
+Inspect registry state before retrying: an interrupted client can still have published successfully. If the version exists, verify it rather than republishing. A broken published release normally needs a new prerelease version and a clear migration note. Do not silently replace artifacts, rewrite tags, or unpublish as a routine retry.

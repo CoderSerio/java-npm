@@ -11,7 +11,7 @@ New to jpm? Visit the [product page](https://coderserio.github.io/java-npm/) to 
 | Supported scope and proposed work | [Roadmap](roadmap.md) |
 | Contributing code or docs | [Contributing](../CONTRIBUTING.md) |
 | Branches, reviews, and repository settings | [Maintainer guide](maintaining.md) |
-| Publishing an alpha | [Release guide](releasing.md) |
+| Publishing a prerelease | [Release guide](releasing.md) |
 | npm release and validation | [Windows release](releases/0.1.0-alpha.2.md) · [Changelog](../CHANGELOG.md) · [Validation](../VALIDATION.md) |
 | Presenting jpm | [Launch kit](launch/README.md) |
 
